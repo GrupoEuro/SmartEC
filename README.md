@@ -1,27 +1,46 @@
-# ImportadoraEuro
+# Euro-Ecommerce Production — v1.0.0
+### Plataforma Integral de Comercio Electrónico y Administración Omnicanal (Importadora Euro / TiendaPraxis)
 
-This project was generated with [Angular CLI](https://github.com/angular/angular-cli) version 17.3.17.
+| Campo | Detalle |
+| :--- | :--- |
+| **Sistema** | **Euro-Ecommerce Production** |
+| **Versión** | **v1.0.0 — Release de Producción** |
+| **Arquitectura** | Monorepo Angular 17 + Firebase Cloud Functions (Node.js 22) + Cloud Firestore + BigQuery |
+| **Módulos** | `storefront` (Tienda B2C/B2B) · `internal-app` (ERP Operativo y Command Center) · `core` · `ui-kit` · `functions` |
 
-## Development server
+---
 
-Run `ng serve` for a dev server. Navigate to `http://localhost:4200/`. The application will automatically reload if you change any of the source files.
+## Descripción General del Código Fuente
 
-## Code scaffolding
+Este repositorio concentra la totalidad del código fuente de producción de **Euro-Ecommerce (v1.0.0)** para **Importadora Euro**:
 
-Run `ng generate component component-name` to generate a new component. You can also use `ng generate directive|pipe|service|class|guard|interface|enum|module`.
+1. **Storefront Público (`projects/storefront`)**
+   - Catálogo B2C y Portal Mayorista B2B con buscador inteligente por medida de llanta y aplicación.
+   - Carrito de compras persistente, recuperación de carritos abandonados y checkout integrado con Mercado Pago, ligas de cobro y transferencias.
+   - Portal de autofacturación SAT CFDI 4.0, seguimiento de pedidos en tiempo real, garantías y devoluciones (RMA).
+   - Optimización SEO técnica avanzada (SSR/hidratación, sitemaps dinámicos, Google Shopping Feed, IndexNow y atribución de tráfico).
 
-## Build
+2. **Sistema Interno de Operaciones y Command Center (`projects/internal-app`)**
+   - **Operaciones y Fulfillment:** Cola unificada de órdenes (Web, Mercado Libre Classic, Mercado Libre Full, Amazon, Venta Asistida/Mostrador), asignación de almacén, control de SLA, precarga automática y visor de guías PDF/ZPL2 en caché de Storage, y despacho multicarrier vía SkyDropX.
+   - **Catálogo, Precios y Abastecimiento:** Gestión maestra de productos, kits/bundles, mapeo multicanal de SKUs (Mercado Libre / Amazon / SAP), simulador de costos y precios (OmniEuro), órdenes de compra y recepción de mercancía.
+   - **Atención al Cliente y CRM 360:** Bandeja omnicanal unificada (preguntas y mensajería post-venta de Mercado Libre, WhatsApp, Meta, correo), panel Customer 360, venta asistida (*On Behalf*), gestión de distribuidores B2B y módulo de devoluciones/garantías (RMA).
+   - **Command Center y Analítica Financiera:** Estado de resultados en tiempo real, conciliación de ingresos y costos logísticos (COGS / CFF), pronóstico de demanda y tableros ejecutivos respaldados en BigQuery.
 
-Run `ng build` to build the project. The build artifacts will be stored in the `dist/` directory.
+3. **Librerías Compartidas (`projects/core` y `projects/ui-kit`)**
+   - Modelos de dominio tipados, guardias de seguridad por rol (`SUPER_ADMIN`, `ADMIN`, `MANAGER`, `OPERATIONS`, `STAFF`, `MARKETING`, `CUSTOMER`), servicios transversales y sistema de componentes visuales.
 
-## Running unit tests
+4. **Backend Serverless (`functions/src/`)**
+   - 20 módulos especializados de Cloud Functions para recepción de webhooks en tiempo real (`orders_v2`, `shipments`, `messages`, `questions`, `mpWebhook`), precarga y respaldo de guías de envío en Firebase Storage, timbrado y cancelación CFDI 4.0 (SW Sapien / Facturapi), sincronización con SAP ERP, cotización y generación de guías SkyDropX, notificaciones transaccionales y sincronización analítica con BigQuery.
 
-Run `ng test` to execute the unit tests via [Karma](https://karma-runner.github.io).
+---
 
-## Running end-to-end tests
+## Comandos de Compilación y Despliegue
 
-Run `ng e2e` to execute the end-to-end tests via a platform of your choice. To use this command, you need to first add a package that implements end-to-end testing capabilities.
+```bash
+# Instalación de dependencias
+npm install
+cd functions && npm install && cd ..
 
-## Further help
-
-To get more help on the Angular CLI use `ng help` or go check out the [Angular CLI Overview and Command Reference](https://angular.io/cli) page.
+# Compilación de producción completa (Storefront + Internal App + Cloud Functions)
+npm run build:all
+```

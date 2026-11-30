@@ -1,6 +1,7 @@
 {
   "name": "importadora-euro",
-  "version": "0.0.0",
+  "version": "1.0.0",
+  "description": "Euro-Ecommerce Production v1.0.0 — Plataforma Integral de Comercio Electrónico y Administración Omnicanal (Importadora Euro / TiendaPraxis)",
   "scripts": {
     "ng": "ng",
     "start": "node --max_old_space_size=8192 ./node_modules/@angular/cli/bin/ng serve",

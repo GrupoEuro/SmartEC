@@ -1,5 +1,7 @@
 {
   "name": "functions",
+  "version": "1.0.0",
+  "description": "Euro-Ecommerce Production v1.0.0 — Backend Cloud Functions (Mercado Libre, Pagos, CFDI 4.0, SkyDropX, SAP, BigQuery)",
   "scripts": {
     "lint": "eslint --ext .js,.ts .",
     "build": "tsc && cp src/sku-mapping-data.json lib/sku-mapping-data.json",

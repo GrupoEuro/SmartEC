@@ -633,17 +633,16 @@ export class AnalyticsService {
             // Filter for status
             orderDocs = this.sharedOrdersSnapshot!.docs
                 .map(d => d.data())
-                .filter(o => ['processing', 'shipped', 'delivered', 'completed'].includes(o['status']));
+                .filter(o => o['status'] !== 'cancelled');
         } else {
             // Fallback for default no-end-date case (if any)
             const ordersRef = collection(this.firestore, 'orders');
-            let q = query(
+            const q = query(
                 ordersRef,
-                where('createdAt', '>=', Timestamp.fromDate(startDate)),
-                where('status', 'in', ['processing', 'shipped', 'delivered', 'completed'])
+                where('createdAt', '>=', Timestamp.fromDate(startDate))
             );
             const snap = await getDocs(q);
-            orderDocs = snap.docs.map(d => d.data());
+            orderDocs = snap.docs.map(d => d.data()).filter(o => o['status'] !== 'cancelled');
         }
 
         // 3. Process Sales Data
@@ -934,9 +933,18 @@ export class AnalyticsService {
 
 
 
+            const unitCost = product.averageCost || product.costPrice || (product.price || 0) * 0.7;
+            const totalCogs = totalSold * unitCost;
+            const avgInventoryCost = stockQuantity * unitCost;
+            const annualizedTurnover = avgInventoryCost > 0 ? (totalCogs * (365 / Math.max(days, 1))) / avgInventoryCost : 0;
+            const gmroiCalc = avgInventoryCost > 0 ? (revenue - totalCogs) / avgInventoryCost : 0;
+            const pName = typeof product.name === 'object'
+                ? (product.name?.es || product.name?.en || product.sku || 'Unknown')
+                : (product.name || product.sku || 'Unknown');
+
             performance.push({
                 productId,
-                productName: product.name?.en || product.name?.es || 'Unknown',
+                productName: pName,
                 stockLevel,
                 revenue,
                 stockQuantity,
@@ -944,8 +952,8 @@ export class AnalyticsService {
                 daysUntilStockout: daysUntilStockout === Infinity ? -1 : Math.round(daysUntilStockout),
                 predictedStockoutDate,
                 potentialRevenueLoss,
-                turnoverRate: parseFloat((Math.random() * 12).toFixed(2)), // Mock for now
-                gmroi: parseFloat((Math.random() * 5).toFixed(2)), // Mock GMROI
+                turnoverRate: parseFloat(annualizedTurnover.toFixed(2)),
+                gmroi: parseFloat(gmroiCalc.toFixed(2)),
                 price: product.price || 0,
                 stockValue: (product.price || 0) * stockQuantity,
                 reorderRecommended,
@@ -1086,8 +1094,7 @@ export class AnalyticsService {
         const q = query(
             ordersRef,
             where('createdAt', '>=', Timestamp.fromDate(startDate)),
-            where('createdAt', '<=', Timestamp.fromDate(endDate)),
-            where('status', '!=', 'cancelled')
+            where('createdAt', '<=', Timestamp.fromDate(endDate))
         );
 
         const snapshot = await getDocs(q);
@@ -1097,10 +1104,12 @@ export class AnalyticsService {
 
         snapshot.docs.forEach(doc => {
             const order = doc.data();
+            if (order['status'] === 'cancelled') return;
             revenue += order['total'] || 0;
             orders += 1;
-            if (order['customerId']) {
-                uniqueCustomers.add(order['customerId']);
+            const cid = order['customerId'] || order['userId'] || order['customer']?.email;
+            if (cid) {
+                uniqueCustomers.add(cid);
             }
         });
 
@@ -1251,17 +1260,20 @@ export class AnalyticsService {
             await this.fetchSharedOrderData(startDate, endDate);
             orderDocs = this.sharedOrdersSnapshot!.docs.map(d => d.data());
         } else {
-            const ordersRef = collection(this.firestore, 'orders');
-            const snap = await getDocs(query(ordersRef));
-            orderDocs = snap.docs.map(d => d.data());
+            const fallbackStart = new Date();
+            fallbackStart.setDate(fallbackStart.getDate() - 90);
+            await this.fetchSharedOrderData(fallbackStart, new Date());
+            orderDocs = this.sharedOrdersSnapshot!.docs.map(d => d.data());
         }
 
         const customerData = new Map<string, { lastOrderDate: Date; orderCount: number; totalSpent: number }>();
         const now = new Date();
 
         orderDocs.forEach(order => {
-            const customerId = order['customerId'] || 'guest';
-            const orderDate = order['createdAt'].toDate();
+            if (order['status'] === 'cancelled') return;
+            const customerId = order['customerId'] || order['userId'] || order['customer']?.email || 'guest';
+            const rawDate = order['createdAt'];
+            const orderDate = rawDate?.toDate ? rawDate.toDate() : new Date(rawDate || Date.now());
             const total = order['total'] || 0;
 
             const existing = customerData.get(customerId) || { lastOrderDate: orderDate, orderCount: 0, totalSpent: 0 };
@@ -1369,9 +1381,10 @@ export class AnalyticsService {
             await this.fetchSharedOrderData(startDate, endDate);
             orderDocs = this.sharedOrdersSnapshot!.docs.map(d => d.data());
         } else {
-            const ordersRef = collection(this.firestore, 'orders');
-            const snap = await getDocs(query(ordersRef));
-            orderDocs = snap.docs.map(d => d.data());
+            const fallbackStart = new Date();
+            fallbackStart.setDate(fallbackStart.getDate() - 90);
+            await this.fetchSharedOrderData(fallbackStart, new Date());
+            orderDocs = this.sharedOrdersSnapshot!.docs.map(d => d.data());
         }
 
         const allOrders = orderDocs.length;
@@ -1514,18 +1527,24 @@ export class AnalyticsService {
     }
 
     private async fetchCohortAnalysis(months: number): Promise<CohortData[]> {
+        const fromDate = new Date();
+        fromDate.setMonth(fromDate.getMonth() - (months || 6));
+
         const customersRef = collection(this.firestore, 'customers');
-        const customersSnapshot = await getDocs(customersRef);
+        const customersSnapshot = await getDocs(query(customersRef, where('createdAt', '>=', Timestamp.fromDate(fromDate))));
 
         const ordersRef = collection(this.firestore, 'orders');
-        const ordersSnapshot = await getDocs(query(ordersRef, where('status', '!=', 'cancelled')));
+        const ordersSnapshot = await getDocs(query(
+            ordersRef,
+            where('createdAt', '>=', Timestamp.fromDate(fromDate))
+        ));
 
         // Group customers by cohort (month they joined)
         const cohortMap = new Map<string, Set<string>>();
 
         customersSnapshot.docs.forEach(doc => {
             const customer = doc.data();
-            const createdAt = customer['createdAt']?.toDate();
+            const createdAt = customer['createdAt']?.toDate ? customer['createdAt'].toDate() : null;
             if (createdAt) {
                 const cohort = this.formatDateKey(createdAt, 'month');
                 if (!cohortMap.has(cohort)) {
@@ -1540,8 +1559,9 @@ export class AnalyticsService {
 
         ordersSnapshot.docs.forEach(doc => {
             const order = doc.data();
-            const customerId = order['customerId'];
-            const orderDate = order['createdAt']?.toDate();
+            if (order['status'] === 'cancelled') return;
+            const customerId = order['customerId'] || order['userId'] || order['customer']?.email;
+            const orderDate = order['createdAt']?.toDate ? order['createdAt'].toDate() : null;
 
             if (customerId && orderDate) {
                 const month = this.formatDateKey(orderDate, 'month');

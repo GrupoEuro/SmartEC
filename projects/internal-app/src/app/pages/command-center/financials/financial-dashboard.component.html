@@ -67,15 +67,20 @@
         <!-- Product Strategy Matrix -->
         <div class="chart-card full-width">
             <div class="card-header"
-                style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
+                style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem; flex-wrap: wrap; gap: 0.75rem;">
                 <h3>{{ 'COMMAND_CENTER.FINANCIALS.CHARTS.PRODUCT_STRATEGY' | translate }}</h3>
-                <div style="display: flex; gap: 0.5rem;">
+                <div style="display: flex; gap: 0.5rem; align-items: center;">
+                    <button class="btn-naming-mode" (click)="toggleNamingMode()"
+                            [title]="'Alternar entre nombres clásicos (Vacas/Perros) y nombres ejecutivos corporativos'">
+                        <span class="naming-icon">{{ useCorporateNaming() ? '👔' : '🐄' }}</span>
+                        <span>{{ useCorporateNaming() ? 'Modo Ejecutivo' : 'Modo BCG Clásico' }}</span>
+                    </button>
                     <button class="btn-icon-subtle" (click)="toggleBostonMatrixTable()"
-                        [class.active]="showBostonMatrixTable()" title="View Data">
+                        [class.active]="showBostonMatrixTable()" title="Ver Tabla de Datos">
                         <app-icon name="list" [size]="20"></app-icon>
                     </button>
                     <button class="btn-icon-subtle" (click)="toggleBostonMatrixInfo()"
-                        [class.active]="showBostonMatrixInfo()" title="Info">
+                        [class.active]="showBostonMatrixInfo()" title="Explicación de Cuadrantes">
                         <app-icon name="info" [size]="20"></app-icon>
                     </button>
                 </div>
@@ -85,28 +90,28 @@
             <div class="matrix-info-panel" *ngIf="showBostonMatrixInfo()">
                 <div class="info-grid">
                     <div class="info-item stars">
-                        <span class="icon">⭐</span>
-                        <strong>{{ 'COMMAND_CENTER.FINANCIALS.MATRIX.STARS' | translate }}:</strong>
+                        <span class="icon">{{ useCorporateNaming() ? '🏆' : '⭐' }}</span>
+                        <strong>{{ useCorporateNaming() ? 'Líderes de Mercado' : ('COMMAND_CENTER.FINANCIALS.MATRIX.STARS' | translate) }}:</strong>
                         {{ 'COMMAND_CENTER.FINANCIALS.MATRIX.STARS_DESC' | translate }}
                         {{ 'COMMAND_CENTER.FINANCIALS.MATRIX.STARS_ACTION' | translate }}
                     </div>
                     <div class="info-item cows">
-                        <span class="icon">🐄</span>
-                        <strong>{{ 'COMMAND_CENTER.FINANCIALS.MATRIX.COWS' | translate }}:</strong>
+                        <span class="icon">{{ useCorporateNaming() ? '💰' : '🐄' }}</span>
+                        <strong>{{ useCorporateNaming() ? 'Generadores de Efectivo' : ('COMMAND_CENTER.FINANCIALS.MATRIX.COWS' | translate) }}:</strong>
                         {{ 'COMMAND_CENTER.FINANCIALS.MATRIX.COWS_DESC' | translate }}
-                        {{ 'COMMAND_CENTER.FINANCIALS.MATRIX.COWS_ACTION' | translate }}
+                        {{ useCorporateNaming() ? 'Flujo de caja sólido para reinvertir y financiar inventario.' : ('COMMAND_CENTER.FINANCIALS.MATRIX.COWS_ACTION' | translate) }}
                     </div>
                     <div class="info-item questions">
-                        <span class="icon">❓</span>
-                        <strong>{{ 'COMMAND_CENTER.FINANCIALS.MATRIX.QUESTIONS' | translate }}:</strong>
+                        <span class="icon">{{ useCorporateNaming() ? '🚀' : '❓' }}</span>
+                        <strong>{{ useCorporateNaming() ? 'Alto Potencial' : ('COMMAND_CENTER.FINANCIALS.MATRIX.QUESTIONS' | translate) }}:</strong>
                         {{ 'COMMAND_CENTER.FINANCIALS.MATRIX.QUESTIONS_DESC' | translate }}
                         {{ 'COMMAND_CENTER.FINANCIALS.MATRIX.QUESTIONS_ACTION' | translate }}
                     </div>
                     <div class="info-item dogs">
-                        <span class="icon">🐕</span>
-                        <strong>{{ 'COMMAND_CENTER.FINANCIALS.MATRIX.DOGS' | translate }}:</strong>
+                        <span class="icon">{{ useCorporateNaming() ? '⚠️' : '🐕' }}</span>
+                        <strong>{{ useCorporateNaming() ? 'Revisar Margen / Rotación' : ('COMMAND_CENTER.FINANCIALS.MATRIX.DOGS' | translate) }}:</strong>
                         {{ 'COMMAND_CENTER.FINANCIALS.MATRIX.DOGS_DESC' | translate }}
-                        {{ 'COMMAND_CENTER.FINANCIALS.MATRIX.DOGS_ACTION' | translate }}
+                        {{ useCorporateNaming() ? 'Ajustar precio, rotar o descontinuar.' : ('COMMAND_CENTER.FINANCIALS.MATRIX.DOGS_ACTION' | translate) }}
                     </div>
                 </div>
             </div>
@@ -133,13 +138,13 @@
                             <td class="product-name" style="color: #f1f5f9;">{{ point.productName || 'Unknown' }}</td>
                             <td class="text-center" style="font-size: 1.2rem;">
                                 <span *ngIf="point.quadrant === 'stars'"
-                                    [title]="('COMMAND_CENTER.FINANCIALS.MATRIX.STARS' | translate) + ' (' + ('COMMAND_CENTER.FINANCIALS.MATRIX.STARS_DESC' | translate) + ')'">⭐</span>
+                                    [title]="(useCorporateNaming() ? 'Líderes de Mercado' : ('COMMAND_CENTER.FINANCIALS.MATRIX.STARS' | translate)) + ' (' + ('COMMAND_CENTER.FINANCIALS.MATRIX.STARS_DESC' | translate) + ')'">{{ useCorporateNaming() ? '🏆' : '⭐' }}</span>
                                 <span *ngIf="point.quadrant === 'cows'"
-                                    [title]="('COMMAND_CENTER.FINANCIALS.MATRIX.COWS' | translate) + ' (' + ('COMMAND_CENTER.FINANCIALS.MATRIX.COWS_DESC' | translate) + ')'">🐄</span>
+                                    [title]="(useCorporateNaming() ? 'Generadores de Efectivo' : ('COMMAND_CENTER.FINANCIALS.MATRIX.COWS' | translate)) + ' (' + ('COMMAND_CENTER.FINANCIALS.MATRIX.COWS_DESC' | translate) + ')'">{{ useCorporateNaming() ? '💰' : '🐄' }}</span>
                                 <span *ngIf="point.quadrant === 'questions'"
-                                    [title]="('COMMAND_CENTER.FINANCIALS.MATRIX.QUESTIONS' | translate) + ' (' + ('COMMAND_CENTER.FINANCIALS.MATRIX.QUESTIONS_DESC' | translate) + ')'">❓</span>
+                                    [title]="(useCorporateNaming() ? 'Alto Potencial' : ('COMMAND_CENTER.FINANCIALS.MATRIX.QUESTIONS' | translate)) + ' (' + ('COMMAND_CENTER.FINANCIALS.MATRIX.QUESTIONS_DESC' | translate) + ')'">{{ useCorporateNaming() ? '🚀' : '❓' }}</span>
                                 <span *ngIf="point.quadrant === 'dogs'"
-                                    [title]="('COMMAND_CENTER.FINANCIALS.MATRIX.DOGS' | translate) + ' (' + ('COMMAND_CENTER.FINANCIALS.MATRIX.DOGS_DESC' | translate) + ')'">🐕</span>
+                                    [title]="(useCorporateNaming() ? 'Revisar Margen' : ('COMMAND_CENTER.FINANCIALS.MATRIX.DOGS' | translate)) + ' (' + ('COMMAND_CENTER.FINANCIALS.MATRIX.DOGS_DESC' | translate) + ')'">{{ useCorporateNaming() ? '⚠️' : '🐕' }}</span>
                             </td>
                             <td style="color: #94a3b8;">{{ point.categoryName || ('COMMAND_CENTER.FINANCIALS.TABLE.UNCATEGORIZED' | translate) }}</td>
                             <td class="profit">{{ point.revenue | currency }}</td>

@@ -84,12 +84,20 @@
 /* KPI Grid */
 .mhd-kpi-grid {
     display: grid;
-    grid-template-columns: repeat(7, 1fr);
+    grid-template-columns: repeat(4, 1fr);
     gap: .875rem;
 }
 
 @media (max-width: 1200px) { .mhd-kpi-grid { grid-template-columns: repeat(4, 1fr); }}
 @media (max-width: 640px)  { .mhd-kpi-grid { grid-template-columns: repeat(2, 1fr); }}
+
+/* Dual Row (Web Funnel + Channel Breakdown) */
+.mhd-dual-row {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 1rem;
+}
+@media (max-width: 960px) { .mhd-dual-row { grid-template-columns: 1fr; }}
 
 .mhd-kpi-card {
     background: rgba(255,255,255,.03);

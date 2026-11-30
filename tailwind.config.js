@@ -1,8 +1,14 @@
 /** @type {import('tailwindcss').Config} */
 module.exports = {
     content: [
-        "./src/**/*.{html,ts}",
+        // Internal admin app
         "./projects/internal-app/src/**/*.{html,ts}",
+        // Storefront (customer-facing shop)
+        "./projects/storefront/src/**/*.{html,ts}",
+        // Shared UI kit library
+        "./projects/ui-kit/src/**/*.{html,ts}",
+        // Shared core library
+        "./projects/core/src/**/*.{html,ts}",
     ],
     theme: {
         extend: {

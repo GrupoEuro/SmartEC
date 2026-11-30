@@ -4,11 +4,12 @@ import { RouterLink } from '@angular/router';
 import { trigger, state, style, transition, animate } from '@angular/animations';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { CartService } from '../../../core/services/cart.service';
+import { AppIconComponent } from '../app-icon/app-icon.component';
 
 @Component({
     selector: 'app-cart-drawer',
     standalone: true,
-    imports: [CommonModule, RouterLink, TranslateModule],
+    imports: [CommonModule, RouterLink, TranslateModule, AppIconComponent],
     animations: [
         trigger('slideInOut', [
             state('void', style({ transform: 'translateX(100%)' })),
@@ -29,29 +30,18 @@ import { CartService } from '../../../core/services/cart.service';
                     <!-- Header -->
                     <div class="drawer-header">
                         <h2>{{ 'CART.TITLE' | translate }} ({{ cartService.cartCount() }})</h2>
-                        <button class="close-btn" (click)="close()">✕</button>
-                    </div>
-
-                    <!-- Free Shipping Bar -->
-                    <div class="shipping-progress">
-                        @if (cartService.amountToFreeShipping() > 0) {
-                            <p>{{ 'CART.ADD_MORE_SHIPPING' | translate:{ amount: (cartService.amountToFreeShipping() | currency) } }}</p>
-                            <div class="progress-track">
-                                <div class="progress-fill" [style.width.%]="shippingProgress"></div>
-                            </div>
-                        } @else {
-                            <p class="success-msg">{{ 'CART.FREE_SHIPPING_UNLOCKED' | translate }}</p>
-                            <div class="progress-track">
-                                <div class="progress-fill" style="width: 100%; background: var(--green, #10b981);"></div>
-                            </div>
-                        }
+                        <button class="close-btn" (click)="close()" aria-label="Cerrar carrito">
+                            <app-icon name="x" [size]="20"></app-icon>
+                        </button>
                     </div>
 
                     <!-- Cart Items -->
                     <div class="drawer-content">
                         @if (cartService.cartItems().length === 0) {
                             <div class="empty-state">
-                                <span class="empty-icon">🛒</span>
+                                <span class="empty-icon">
+                                    <app-icon name="cart" [size]="48"></app-icon>
+                                </span>
                                 <p>{{ 'CART.EMPTY_MSG' | translate }}</p>
                                 <button class="btn-primary" (click)="close()">{{ 'CART.START_SHOPPING' | translate }}</button>
                             </div>
@@ -78,11 +68,15 @@ import { CartService } from '../../../core/services/cart.service';
                                         <!-- Remove: inline confirmation instead of browser confirm() -->
                                         @if (confirmingId() === item.product.id) {
                                             <div class="remove-confirm">
-                                                <button class="confirm-yes" (click)="confirmRemove(item.product.id!)">🗑️ Eliminar</button>
+                                                <button class="confirm-yes" (click)="confirmRemove(item.product.id!)">
+                                                    <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="margin-right: 4px; vertical-align: middle;"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>Eliminar
+                                                </button>
                                                 <button class="confirm-no" (click)="cancelRemove()">No</button>
                                             </div>
                                         } @else {
-                                            <button class="remove-btn" (click)="requestRemove(item.product.id!)" title="Eliminar">🗑️</button>
+                                            <button class="remove-btn" (click)="requestRemove(item.product.id!)" title="Eliminar">
+                                                <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>
+                                            </button>
                                         }
                                     </div>
                                 }

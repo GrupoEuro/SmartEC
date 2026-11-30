@@ -2,6 +2,7 @@ import { Injectable, computed, signal, inject } from '@angular/core';
 import { Firestore, collection, getDocs, query, where, doc, updateDoc } from '@angular/fire/firestore';
 import { SettingsService } from '../../../core/services/settings.service';
 import { firstValueFrom } from 'rxjs';
+import { SKU_MAPPING_DATA } from '../../../core/data/sku-mapping-data';
 
 export interface ChannelListing {
   id: string;
@@ -205,6 +206,17 @@ export class PricingSignalContext {
       
       meliSnap.forEach(docSnapshot => {
         const m = docSnapshot.data() as any;
+        const mlmId = docSnapshot.id;
+        const excelEntry = SKU_MAPPING_DATA[mlmId] || SKU_MAPPING_DATA[m.seller_custom_field] || SKU_MAPPING_DATA[m.sku];
+
+        if (excelEntry && excelEntry.components && Array.isArray(excelEntry.components)) {
+            if (excelEntry.components.length > 1) {
+                m.mapped_bundle = excelEntry.components.map((c: any) => ({ sku: c.sapSku, qty: c.qty || 1 }));
+            } else if (excelEntry.components.length === 1) {
+                m.mapped_sku = excelEntry.components[0].sapSku;
+            }
+        }
+
         let sku: string;
 
         if (m.mapped_bundle && Array.isArray(m.mapped_bundle) && m.mapped_bundle.length > 0) {
@@ -227,7 +239,7 @@ export class PricingSignalContext {
                 masterMap.set(sku, {
                     id: sku,
                     sku: sku,
-                    title: m.title || `Custom Kit: ${rawSku}`,
+                    title: m.title || `Kit: ${rawSku}`,
                     base_cost: totalCost,
                     minimum_margin_multiplier: globalDefaults.minAcceptableMargin,
                     manual_shipping_cost: null,
@@ -240,15 +252,15 @@ export class PricingSignalContext {
             const rawSku = m.mapped_sku || m.seller_custom_field || m.sku || `UNKNOWN-${docSnapshot.id}`;
             sku = String(rawSku).trim().toUpperCase();
             
-            // If we don't have a Web Product for this SKU, create a placeholder Master SKU
             if (!masterMap.has(sku)) {
+                // If not in catalog, do not generate bogus orphans if no real catalog product exists
                 const strat = stratMap.get(sku);
                 const baseCost = strat?.cog ?? 0;
                 masterMap.set(sku, {
-                    id: `orphan-${docSnapshot.id}`,
+                    id: docSnapshot.id,
                     sku: String(rawSku),
-                    title: m.title || `Orphan SKU: ${rawSku}`,
-                    base_cost: baseCost, // Unknown cost
+                    title: m.title || `SKU: ${rawSku}`,
+                    base_cost: baseCost,
                     minimum_margin_multiplier: strat?.minAcceptableMargin ?? globalDefaults.minAcceptableMargin,
                     manual_shipping_cost: null,
                     listings: []

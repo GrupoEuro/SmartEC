@@ -46,6 +46,13 @@
                 <app-icon name="download" [size]="16"></app-icon> {{ 'OPERATIONS.CUSTOMERS.EXPORT_CSV' |
                 translate }}
             </button>
+
+            <!-- Create Customer Button -->
+            <button
+                class="flex items-center gap-2 px-3.5 py-2.5 rounded-lg text-sm font-bold bg-indigo-600 hover:bg-indigo-500 text-white transition-all shadow-lg cursor-pointer"
+                (click)="isCreateCustomerModalOpen = true">
+                <app-icon name="plus" [size]="16"></app-icon> Registrar Cliente
+            </button>
         </div>
     </div>
 
@@ -116,13 +123,32 @@
                         {{ formatDate(customer.stats?.lastOrderDate) | date:'mediumDate' }}
                         <span *ngIf="!customer.stats?.lastOrderDate">-</span>
                     </td>
-                    <td class="p-4 actions-cell">
-                        <button
-                            class="flex items-center justify-center p-2 rounded-lg text-blue-400 hover:bg-zinc-700 hover:text-blue-300 transition-colors"
-                            (click)="viewCustomerDetails(customer)"
-                            [title]="'OPERATIONS.CUSTOMERS.VIEW_DETAILS' | translate">
-                            <app-icon name="eye" [size]="18"></app-icon>
-                        </button>
+                    <td class="p-4 text-right whitespace-nowrap">
+                        <div class="flex items-center justify-end gap-1.5">
+                            <!-- Action 0: God Mode Storefront Exact View -->
+                            <button
+                                class="flex items-center justify-center p-2.5 rounded-xl bg-amber-500/10 text-amber-400 hover:bg-amber-500/25 hover:text-amber-300 transition-all border border-amber-500/30 shadow-sm"
+                                (click)="openGodMode(customer, $event)"
+                                title="⚡ Ver Storefront en Modo Dios (Vista exacta del cliente)">
+                                <app-icon name="eye" [size]="17"></app-icon>
+                            </button>
+
+                            <!-- Action 1: Ver Historial / Resumen (Drawer Panel) -->
+                            <button
+                                class="flex items-center justify-center p-2 rounded-lg text-zinc-400 hover:bg-zinc-800 hover:text-white transition-colors"
+                                (click)="viewCustomerDetails(customer)"
+                                title="Ver Historial y Resumen Rápido">
+                                <app-icon name="clock" [size]="17"></app-icon>
+                            </button>
+
+                            <!-- Action 2: Ver Expediente Completo & Datos Fiscales (Direct Navigation) -->
+                            <button
+                                class="flex items-center justify-center p-2.5 rounded-xl bg-sky-500/10 text-sky-400 hover:bg-sky-500/20 hover:text-sky-300 transition-all border border-sky-500/20 shadow-sm"
+                                (click)="openFullCustomerProfile(customer)"
+                                title="Ver Expediente Completo & Datos Fiscales SAT (CFDI 4.0)">
+                                <app-icon name="user" [size]="17"></app-icon>
+                            </button>
+                        </div>
                     </td>
                 </tr>
                 <tr *ngIf="dataSource.displayedData.length === 0">
@@ -148,3 +174,5 @@
 <app-customer-detail-panel [customerId]="selectedCustomerId" [isOpen]="isPanelOpen" (closePanel)="closePanel()"
     (viewFullDetails)="onViewFullDetails($event)">
 </app-customer-detail-panel>
+
+<app-create-customer-modal [isOpen]="isCreateCustomerModalOpen" (close)="isCreateCustomerModalOpen = false" (customerCreated)="onCustomerCreated($event)"></app-create-customer-modal>

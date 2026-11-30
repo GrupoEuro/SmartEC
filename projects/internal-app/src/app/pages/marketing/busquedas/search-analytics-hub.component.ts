@@ -1,30 +1,56 @@
 import { Component, inject, signal, computed, OnInit } from '@angular/core';
 import { CommonModule, CurrencyPipe, DecimalPipe, PercentPipe } from '@angular/common';
 import { RouterModule } from '@angular/router';
+import { TranslateModule } from '@ngx-translate/core';
 import { Functions, httpsCallable } from '@angular/fire/functions';
+import { Firestore, collection, getDocs, query, where, orderBy, limit, Timestamp } from '@angular/fire/firestore';
+import { isRevenueOrder } from '../../../core/models/order.model';
 import {
     SearchReportService, FunnelRow, TopTermRow, ZeroResultRow, TrendingTermRow,
     RevenueAttributionRow, HeatmapRow, DailyVolumeRow
 } from './search-report.service';
 
-type Tab = 'funnel' | 'terms' | 'gaps' | 'trending' | 'revenue' | 'heatmap';
+type Tab = 'demand' | 'funnel' | 'terms' | 'gaps' | 'trending' | 'revenue' | 'heatmap';
 type Range = '7d' | '30d' | 'mtd';
+type DemandFilter = 'all' | 'stockout_risk' | 'friction' | 'top_seller';
+
+export interface ProductDemandRow {
+    id:          string;
+    sku:         string;
+    name:        string;
+    tireSize:    string;
+    stock:       number;
+    price:       number;
+    cartAdds:    number;
+    unitsSold:   number;
+    revenue:     number;
+    convRate:    number;
+    status:      'stockout_risk' | 'friction' | 'top_seller' | 'normal';
+}
+
+export interface TireSizeDemandSummary {
+    size:      string;
+    cartAdds:  number;
+    unitsSold: number;
+    revenue:   number;
+    skusCount: number;
+}
 
 @Component({
     selector: 'app-search-analytics-hub',
     standalone: true,
-    imports: [CommonModule, CurrencyPipe, DecimalPipe, PercentPipe, RouterModule],
+    imports: [CommonModule, CurrencyPipe, DecimalPipe, PercentPipe, RouterModule, TranslateModule],
     template: `
 <div class="hub-page">
   <!-- Header -->
   <div class="hub-header">
     <div>
-      <h1 class="hub-title">🔍 Análisis de Búsquedas</h1>
-      <p class="hub-sub">Comportamiento de búsqueda · Embudo de conversión · Brechas de catálogo</p>
+      <h1 class="hub-title">🔍 {{ 'MARKETING.SEARCH.TITLE' | translate }}</h1>
+      <p class="hub-sub">{{ 'MARKETING.SEARCH.SUBTITLE' | translate }}</p>
     </div>
     <div class="range-pills">
       @for (r of ranges; track r.value) {
-        <button [class.active]="activeRange() === r.value" (click)="setRange(r.value)">{{ r.label }}</button>
+        <button [class.active]="activeRange() === r.value" (click)="setRange(r.value)">{{ r.labelKey | translate }}</button>
       }
     </div>
   </div>
@@ -50,12 +76,122 @@ type Range = '7d' | '30d' | 'mtd';
   <!-- Tabs -->
   <div class="hub-tabs">
     @for (t of tabs; track t.id) {
-      <button [class.active]="activeTab() === t.id" (click)="activeTab.set(t.id)">{{ t.label }}</button>
+      <button [class.active]="activeTab() === t.id" (click)="activeTab.set(t.id)">{{ t.labelKey | translate }}</button>
     }
   </div>
 
   @if (isLoading()) {
-    <div class="loading-state"><div class="spinner"></div><span>Consultando BigQuery…</span></div>
+    <div class="loading-state"><div class="spinner"></div><span>{{ 'MARKETING.SEARCH.LOADING' | translate }}</span></div>
+  } @else if (activeTab() === 'demand') {
+    <!-- TAB: Product & Tire Size Demand Matrix (Firestore-powered, always available) -->
+    <div class="panel">
+      <div class="panel-header" style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:12px">
+        <div>
+          <h2>📦 {{ 'MARKETING.SEARCH.DEMAND.TITLE' | translate }}</h2>
+          <p class="panel-desc">{{ 'MARKETING.SEARCH.DEMAND.SUBTITLE' | translate }}</p>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+          <div class="range-pills">
+            <button [class.active]="demandFilter() === 'all'" (click)="demandFilter.set('all')">
+              {{ 'MARKETING.SEARCH.DEMAND.FILTER_ALL' | translate }} ({{ demandRows().length }})
+            </button>
+            <button [class.active]="demandFilter() === 'stockout_risk'" (click)="demandFilter.set('stockout_risk')">
+              🔴 {{ 'MARKETING.SEARCH.DEMAND.FILTER_STOCKOUT' | translate }} ({{ stockoutRiskCount() }})
+            </button>
+            <button [class.active]="demandFilter() === 'friction'" (click)="demandFilter.set('friction')">
+              🟡 {{ 'MARKETING.SEARCH.DEMAND.FILTER_FRICTION' | translate }} ({{ frictionCount() }})
+            </button>
+            <button [class.active]="demandFilter() === 'top_seller'" (click)="demandFilter.set('top_seller')">
+              🟢 {{ 'MARKETING.SEARCH.DEMAND.FILTER_TOP' | translate }}
+            </button>
+          </div>
+          @if (filteredDemandRows().length > 0) {
+            <button class="backfill-btn" style="padding:6px 14px;font-size:.78rem" (click)="exportDemandCsv()">
+              ⬇ CSV
+            </button>
+          }
+        </div>
+      </div>
+
+      <!-- Top Tire Sizes Demand Strip -->
+      @if (topTireSizes().length > 0) {
+        <div style="margin-bottom:20px">
+          <div style="font-size:.75rem;font-weight:700;color:#a1a1aa;text-transform:uppercase;letter-spacing:.5px;margin-bottom:10px">
+            🛞 {{ 'MARKETING.SEARCH.DEMAND.TOP_SIZES_TITLE' | translate }}
+          </div>
+          <div class="trending-grid">
+            @for (sz of topTireSizes(); track sz.size) {
+              <div class="trending-card" [class.hot]="sz.unitsSold >= 4">
+                <div style="display:flex;justify-content:space-between;align-items:center">
+                  <span class="trend-term" style="font-family:monospace;font-size:1rem">{{ sz.size }}</span>
+                  <span style="font-size:.72rem;color:#a1a1aa">{{ sz.skusCount }} SKUs</span>
+                </div>
+                <div class="trend-ratio" style="font-size:1.25rem;margin-top:4px">
+                  {{ sz.unitsSold }} {{ 'MARKETING.SEARCH.DEMAND.SOLD_UNITS' | translate }}
+                </div>
+                <div class="trend-sub">
+                  🛒 {{ sz.cartAdds }} {{ 'MARKETING.SEARCH.DEMAND.IN_CARTS' | translate }} · {{ sz.revenue | currency:'MXN':'symbol-narrow':'1.0-0' }}
+                </div>
+              </div>
+            }
+          </div>
+        </div>
+      }
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>{{ 'MARKETING.SEARCH.DEMAND.COL_PRODUCT' | translate }}</th>
+              <th>{{ 'MARKETING.SEARCH.DEMAND.COL_SIZE' | translate }}</th>
+              <th style="text-align:right">{{ 'MARKETING.SEARCH.DEMAND.COL_STOCK' | translate }}</th>
+              <th style="text-align:right">{{ 'MARKETING.SEARCH.DEMAND.COL_CART_ADDS' | translate }}</th>
+              <th style="text-align:right">{{ 'MARKETING.SEARCH.DEMAND.COL_SOLD' | translate }}</th>
+              <th style="text-align:right">{{ 'MARKETING.SEARCH.DEMAND.COL_REVENUE' | translate }}</th>
+              <th style="text-align:right">{{ 'MARKETING.SEARCH.DEMAND.COL_CONV' | translate }}</th>
+              <th>{{ 'MARKETING.SEARCH.DEMAND.COL_STATUS' | translate }}</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (row of filteredDemandRows(); track row.id) {
+              <tr>
+                <td>
+                  <div style="font-weight:600;color:#f4f4f5">{{ row.name }}</div>
+                  <div style="font-size:.72rem;color:#71717a;font-family:monospace">{{ row.sku }}</div>
+                </td>
+                <td>
+                  <span class="variants-badge" style="font-family:monospace;font-size:.75rem">{{ row.tireSize }}</span>
+                </td>
+                <td style="text-align:right;font-weight:700" [class.danger]="row.stock <= 2" [class.warn]="row.stock > 2 && row.stock <= 5" [class.good]="row.stock > 5">
+                  {{ row.stock | number }}
+                </td>
+                <td style="text-align:right">{{ row.cartAdds | number }}</td>
+                <td style="text-align:right;font-weight:700">{{ row.unitsSold | number }}</td>
+                <td style="text-align:right" class="revenue-cell">{{ row.revenue | currency:'MXN':'symbol-narrow':'1.0-0' }}</td>
+                <td style="text-align:right" [class.good]="row.convRate >= 0.35" [class.warn]="row.convRate > 0 && row.convRate < 0.2">
+                  {{ row.convRate | percent:'1.0-0' }}
+                </td>
+                <td>
+                  @if (row.status === 'stockout_risk') {
+                    <span class="badge-red">🔴 {{ 'MARKETING.SEARCH.DEMAND.BADGE_STOCKOUT' | translate }}</span>
+                  } @else if (row.status === 'friction') {
+                    <span style="background:rgba(245,158,11,.15);color:#fbbf24;padding:2px 8px;border-radius:20px;font-weight:600;font-size:.72rem">
+                      🟡 {{ 'MARKETING.SEARCH.DEMAND.BADGE_FRICTION' | translate }}
+                    </span>
+                  } @else if (row.status === 'top_seller') {
+                    <span style="background:rgba(16,185,129,.15);color:#34d399;padding:2px 8px;border-radius:20px;font-weight:600;font-size:.72rem">
+                      🟢 {{ 'MARKETING.SEARCH.DEMAND.BADGE_TOP' | translate }}
+                    </span>
+                  } @else {
+                    <span style="color:#71717a;font-size:.72rem">—</span>
+                  }
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </div>
   } @else if (!hasData() && !isBackfilling()) {
     <!-- Empty state: BQ table not yet populated -->
     <div class="empty-state">
@@ -417,20 +553,39 @@ type Range = '7d' | '30d' | 'mtd';
 export class SearchAnalyticsHubComponent implements OnInit {
     private svc = inject(SearchReportService);
     private fns = inject(Functions);
+    private fs  = inject(Firestore);
 
-    isLoading    = signal(true);
+    isLoading     = signal(true);
     isBackfilling = signal(false);
     backfillError = signal<string | null>(null);
-    activeTab    = signal<Tab>('terms');
-    activeRange  = signal<Range>('30d');
+    activeTab     = signal<Tab>('demand');
+    activeRange   = signal<Range>('30d');
+    demandFilter  = signal<DemandFilter>('all');
 
-    funnel            = signal<FunnelRow[]>([]);
-    topTerms          = signal<TopTermRow[]>([]);
-    zeroResults       = signal<ZeroResultRow[]>([]);
-    trendingTerms     = signal<TrendingTermRow[]>([]);
+    funnel             = signal<FunnelRow[]>([]);
+    topTerms           = signal<TopTermRow[]>([]);
+    zeroResults        = signal<ZeroResultRow[]>([]);
+    trendingTerms      = signal<TrendingTermRow[]>([]);
     revenueAttribution = signal<RevenueAttributionRow[]>([]);
-    heatmapRows   = signal<HeatmapRow[]>([]);
-    dailyVolume   = signal<DailyVolumeRow[]>([]);
+    heatmapRows        = signal<HeatmapRow[]>([]);
+    dailyVolume        = signal<DailyVolumeRow[]>([]);
+    demandRows         = signal<ProductDemandRow[]>([]);
+    topTireSizes       = signal<TireSizeDemandSummary[]>([]);
+
+    readonly filteredDemandRows = computed(() => {
+        const f = this.demandFilter();
+        const rows = this.demandRows();
+        if (f === 'all') return rows;
+        return rows.filter(r => r.status === f);
+    });
+
+    readonly stockoutRiskCount = computed(() =>
+        this.demandRows().filter(r => r.status === 'stockout_risk').length
+    );
+
+    readonly frictionCount = computed(() =>
+        this.demandRows().filter(r => r.status === 'friction').length
+    );
 
     readonly hours     = Array.from({length: 24}, (_, i) => i);
     readonly dowLabels = ['Dom','Lun','Mar','Mié','Jue','Vie','Sáb'];
@@ -440,18 +595,19 @@ export class SearchAnalyticsHubComponent implements OnInit {
     private dailyVolumeMax = 0;
 
     ranges = [
-        { value: '7d' as Range,  label: '7 días' },
-        { value: '30d' as Range, label: '30 días' },
-        { value: 'mtd' as Range, label: 'Este mes' },
+        { value: '7d' as Range,  labelKey: 'MARKETING.SEARCH.TF_7D' },
+        { value: '30d' as Range, labelKey: 'MARKETING.WHATSAPP.TF.30D' },
+        { value: 'mtd' as Range, labelKey: 'MARKETING.DASHBOARD.TF.MTD' },
     ];
 
     tabs = [
-        { id: 'terms'   as Tab, label: 'Términos' },
-        { id: 'gaps'    as Tab, label: '🚨 Brechas Catálogo' },
-        { id: 'funnel'  as Tab, label: 'Embudo' },
-        { id: 'trending' as Tab, label: 'Tendencias' },
-        { id: 'revenue' as Tab, label: 'Revenue' },
-        { id: 'heatmap' as Tab, label: 'Horarios' },
+        { id: 'demand'   as Tab, labelKey: 'MARKETING.SEARCH.DEMAND.TAB_LABEL' },
+        { id: 'terms'    as Tab, labelKey: 'MARKETING.SEARCH.SECTIONS.TOP_INTERNAL_QUERIES' },
+        { id: 'gaps'     as Tab, labelKey: 'MARKETING.SEARCH.TABS.GAPS' },
+        { id: 'funnel'   as Tab, labelKey: 'MARKETING.CAMPAIGNS.FUNNEL_TITLE' },
+        { id: 'trending' as Tab, labelKey: 'MARKETING.DASHBOARD.CHARTS.CONV_TREND' },
+        { id: 'revenue'  as Tab, labelKey: 'MARKETING.DASHBOARD.KPI.REVENUE' },
+        { id: 'heatmap'  as Tab, labelKey: 'MARKETING.DASHBOARD.HEATMAP.TITLE' },
     ];
 
     readonly funnelSteps = computed(() => {
@@ -604,6 +760,7 @@ export class SearchAnalyticsHubComponent implements OnInit {
                 this.svc.getRevenueAttribution(fromDate, toDate),
                 is7d ? this.svc.getHeatmap(fromDate, toDate) : Promise.resolve([]),
                 is7d ? Promise.resolve([]) : this.svc.getDailyVolume(fromDate, toDate),
+                this.loadDemandMatrix(fromDate, toDate),
             ]);
             const ok = <T>(r: PromiseSettledResult<T>, fb: T): T =>
                 r.status === 'fulfilled' ? r.value : fb;
@@ -629,5 +786,173 @@ export class SearchAnalyticsHubComponent implements OnInit {
         } finally {
             this.isLoading.set(false);
         }
+    }
+
+    private extractTireSize(text: string, specs?: any): string {
+        if (specs?.width && specs?.aspectRatio && specs?.rim) {
+            return `${specs.width}/${specs.aspectRatio}-${specs.rim}`;
+        }
+        const m = (text || '').match(/\b(\d{2,3}\/\d{2,3}\s*[-R]?\s*\d{2})\b/i);
+        if (m) return m[1].toUpperCase().replace(/\s+/g, '');
+        const m2 = (text || '').match(/\b(\d\.\d{2}\s*-\s*\d{2})\b/i);
+        if (m2) return m2[1].replace(/\s+/g, '');
+        return 'General';
+    }
+
+    private async loadDemandMatrix(fromDate: string, toDate: string) {
+        const fromTs = Timestamp.fromDate(new Date(fromDate + 'T00:00:00'));
+        const toTs   = Timestamp.fromDate(new Date(toDate + 'T23:59:59'));
+
+        const emptySnap = { docs: [] as any[], forEach: (_fn: any) => {} };
+        const [prodSnap, cartSnap, orderSnap] = await Promise.all([
+            getDocs(collection(this.fs, 'products')).catch(() => emptySnap),
+            getDocs(query(
+                collection(this.fs, 'cartSnapshots'),
+                where('createdAt', '>=', fromTs),
+                where('createdAt', '<=', toTs),
+                orderBy('createdAt', 'desc'),
+                limit(1500),
+            )).catch(() => emptySnap),
+            getDocs(query(
+                collection(this.fs, 'orders'),
+                where('createdAt', '>=', fromTs),
+                where('createdAt', '<=', toTs),
+                orderBy('createdAt', 'desc'),
+                limit(1500),
+            )).catch(() => emptySnap),
+        ]);
+
+        const prodMap = new Map<string, {
+            id: string; sku: string; name: string; tireSize: string; stock: number; price: number;
+            cartAdds: number; unitsSold: number; revenue: number;
+        }>();
+
+        prodSnap.forEach(doc => {
+            const d = doc.data() as any;
+            const sku = (d.sku || d.code || doc.id).toString();
+            const name = d.name || d.title || sku;
+            const tireSize = this.extractTireSize(`${name} ${d.description || ''}`, d.specifications || d.specs);
+            const stock = Number(d.stock ?? d.inventory ?? d.quantity ?? 0);
+            const price = Number(d.price ?? d.salePrice ?? 0);
+            prodMap.set(doc.id, { id: doc.id, sku, name, tireSize, stock, price, cartAdds: 0, unitsSold: 0, revenue: 0 });
+            if (sku) prodMap.set(sku.toUpperCase(), prodMap.get(doc.id)!);
+        });
+
+        cartSnap.forEach(doc => {
+            const d = doc.data() as any;
+            const items: any[] = Array.isArray(d.items) ? d.items : (d.product ? [d.product] : []);
+            for (const item of items) {
+                const key = item.productId || item.id || (item.sku ? item.sku.toUpperCase() : '');
+                if (!key) continue;
+                let entry = prodMap.get(key) || (item.sku ? prodMap.get(item.sku.toUpperCase()) : undefined);
+                if (!entry) {
+                    const name = item.name || item.title || key;
+                    entry = {
+                        id: key,
+                        sku: item.sku || key,
+                        name,
+                        tireSize: this.extractTireSize(name),
+                        stock: Number(item.stock ?? 0),
+                        price: Number(item.price ?? 0),
+                        cartAdds: 0,
+                        unitsSold: 0,
+                        revenue: 0,
+                    };
+                    prodMap.set(key, entry);
+                }
+                entry.cartAdds += Number(item.quantity ?? 1);
+            }
+        });
+
+        orderSnap.forEach(doc => {
+            const d = doc.data() as any;
+            if (!isRevenueOrder(d.status)) return;
+            const items: any[] = Array.isArray(d.items) ? d.items : [];
+            for (const item of items) {
+                const key = item.productId || item.id || (item.sku ? item.sku.toUpperCase() : '');
+                if (!key) continue;
+                let entry = prodMap.get(key) || (item.sku ? prodMap.get(item.sku.toUpperCase()) : undefined);
+                if (!entry) {
+                    const name = item.name || item.title || key;
+                    entry = {
+                        id: key,
+                        sku: item.sku || key,
+                        name,
+                        tireSize: this.extractTireSize(name),
+                        stock: 0,
+                        price: Number(item.unitPrice ?? item.price ?? 0),
+                        cartAdds: 0,
+                        unitsSold: 0,
+                        revenue: 0,
+                    };
+                    prodMap.set(key, entry);
+                }
+                const qty = Number(item.quantity ?? 1);
+                const lineRev = Number(item.subtotal ?? item.total ?? (qty * Number(item.unitPrice ?? item.price ?? entry.price ?? 0)));
+                entry.unitsSold += qty;
+                entry.revenue += lineRev;
+            }
+        });
+
+        const uniqueEntries = Array.from(new Set(prodMap.values()))
+            .filter(e => e.cartAdds > 0 || e.unitsSold > 0);
+
+        const rows: ProductDemandRow[] = uniqueEntries.map(e => {
+            const convRate = e.cartAdds > 0 ? Math.min(1, e.unitsSold / e.cartAdds) : (e.unitsSold > 0 ? 1 : 0);
+            let status: ProductDemandRow['status'] = 'normal';
+            if (e.stock <= 2 && (e.cartAdds >= 2 || e.unitsSold >= 2)) {
+                status = 'stockout_risk';
+            } else if (e.cartAdds >= 3 && e.unitsSold === 0) {
+                status = 'friction';
+            } else if (e.unitsSold >= 3) {
+                status = 'top_seller';
+            }
+            return { ...e, convRate, status };
+        }).sort((a, b) => (b.revenue - a.revenue) || (b.cartAdds - a.cartAdds));
+
+        this.demandRows.set(rows);
+
+        // Aggregate by Tire Size
+        const sizeMap = new Map<string, TireSizeDemandSummary>();
+        for (const r of rows) {
+            if (r.tireSize === 'General') continue;
+            const cur = sizeMap.get(r.tireSize) ?? { size: r.tireSize, cartAdds: 0, unitsSold: 0, revenue: 0, skusCount: 0 };
+            cur.cartAdds += r.cartAdds;
+            cur.unitsSold += r.unitsSold;
+            cur.revenue += r.revenue;
+            cur.skusCount += 1;
+            sizeMap.set(r.tireSize, cur);
+        }
+        this.topTireSizes.set(
+            Array.from(sizeMap.values())
+                .sort((a, b) => (b.unitsSold - a.unitsSold) || (b.cartAdds - a.cartAdds))
+                .slice(0, 8)
+        );
+    }
+
+    exportDemandCsv() {
+        const rows = this.filteredDemandRows();
+        if (!rows.length) return;
+        const headers = ['SKU', 'Producto', 'Medida', 'Stock Actual', 'Unidades en Carrito', 'Unidades Vendidas', 'Ingresos (MXN)', 'Conv. Carrito', 'Estado'];
+        const csvRows = rows.map(r => [
+            `"${r.sku.replace(/"/g, '""')}"`,
+            `"${r.name.replace(/"/g, '""')}"`,
+            `"${r.tireSize}"`,
+            r.stock,
+            r.cartAdds,
+            r.unitsSold,
+            r.revenue.toFixed(2),
+            `${Math.round(r.convRate * 100)}%`,
+            r.status,
+        ]);
+        const bom = '\uFEFF';
+        const csv = bom + [headers.join(','), ...csvRows.map(r => r.join(','))].join('\n');
+        const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `demand-matrix-${this.activeRange()}-${new Date().toISOString().slice(0, 10)}.csv`;
+        a.click();
+        URL.revokeObjectURL(url);
     }
 }

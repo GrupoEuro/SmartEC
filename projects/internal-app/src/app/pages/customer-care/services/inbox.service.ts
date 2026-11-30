@@ -6,7 +6,7 @@ import {
 } from '@angular/fire/firestore';
 import { Functions, httpsCallable } from '@angular/fire/functions';
 import { Auth } from '@angular/fire/auth';
-import { Observable, of, switchMap, map } from 'rxjs';
+import { Observable, of, switchMap, map, catchError } from 'rxjs';
 import { UserProfile } from '../../../core/models/user.model';
 
 // ── Types ─────────────────────────────────────────────────────────────────────
@@ -34,7 +34,14 @@ export interface Conversation {
         direction: 'inbound' | 'outbound';
         timestamp: Timestamp;
         agentName?: string;
+        answeredVia?: 'unibox' | 'meli_website';
     };
+    meliAnswered?:       boolean;
+    answeredVia?:        'unibox' | 'meli_website' | null;
+    answeredByName?:     string;
+    answeredAt?:         Timestamp;
+    meliQuestionStatus?: string;
+    lastQuestionId?:     string;
     createdAt:   Timestamp;
     updatedAt:   Timestamp;
     resolvedAt?: Timestamp;
@@ -50,10 +57,134 @@ export interface Message {
     mediaType?: string;
     sentBy?:    string;
     sentByName?: string;
+    answeredVia?: 'unibox' | 'meli_website';
+    meliAnswered?: boolean;
     platformMessageId: string;
     status: 'received' | 'sent' | 'delivered' | 'read' | 'failed';
     errorReason?: string;
     timestamp: Timestamp;
+}
+
+export interface CannedTemplate {
+    id: string;
+    category: 'tires' | 'shipping' | 'billing' | 'installation' | 'warranty';
+    title: string;
+    shortcut: string;
+    text: string;
+}
+
+export const CANNED_TEMPLATES: CannedTemplate[] = [
+    {
+        id: 'tires_sizing',
+        category: 'tires',
+        title: '🛞 Verificación de Medida & Compatibilidad',
+        shortcut: '/medida',
+        text: '¡Hola {cliente_nombre}! Con gusto te ayudamos. Para confirmar la medida exacta para tu vehículo, por favor verifica en el costado de tu neumático actual los números como "205/55R16". ¿Nos podrías confirmar también el año y versión de tu auto?'
+    },
+    {
+        id: 'shipping_status',
+        category: 'shipping',
+        title: '🚚 Estado de Envío & Rastreo',
+        shortcut: '/rastreo',
+        text: '¡Hola {cliente_nombre}! Tu pedido #{numero_pedido} ya cuenta con guía de envío. Puedes rastrear el trayecto en tiempo real con la guía: {guia_rastreo}. El tiempo estimado de entrega a tu domicilio es de 24 a 48 horas hábiles.'
+    },
+    {
+        id: 'billing_cfdi',
+        category: 'billing',
+        title: '🧾 Instrucciones para Facturación CFDI',
+        shortcut: '/factura',
+        text: '¡Hola {cliente_nombre}! Para generar tu factura fiscal CFDI 4.0 de tu compra #{numero_pedido}, por favor compártenos tus datos fiscales: RFC, Razón Social, Régimen Fiscal, Código Postal y Uso de CFDI.'
+    },
+    {
+        id: 'installation_appt',
+        category: 'installation',
+        title: '🔧 Cita de Montaje en Sucursal',
+        shortcut: '/cita',
+        text: '¡Hola {cliente_nombre}! Con tu compra cuentas con servicio de montaje e instalación en nuestras sucursales autorizadas. Te compartimos la ubicación de la sucursal {sucursal_instalacion} y agendamos tu cita en el horario de tu preferencia.'
+    },
+    {
+        id: 'warranty_claim',
+        category: 'warranty',
+        title: '🛡️ Garantía & Revisión Técnica',
+        shortcut: '/garantia',
+        text: '¡Hola {cliente_nombre}! Todas nuestras llantas cuentan con garantía directa de fabricante por defectos de fábrica. Para iniciar tu reporte, por favor compártenos fotos claras del costado de la llanta, número DOT y una breve descripción de lo ocurrido.'
+    }
+];
+
+export interface SlaInfo {
+    status: 'ok' | 'warning' | 'breached';
+    remainingMs: number;
+    remainingText: string;
+    targetMinutes: number;
+}
+
+export function getSlaInfo(conv: Conversation): SlaInfo {
+    const isMeLi = conv.channel === 'mercadolibre';
+    const targetMinutes = isMeLi ? 15 : 10;
+    const targetMs = targetMinutes * 60 * 1000;
+
+    const tsObj = conv.updatedAt || conv.createdAt;
+    let createdAtMs = Date.now();
+    if (tsObj) {
+        if (typeof tsObj.toDate === 'function') {
+            createdAtMs = tsObj.toDate().getTime();
+        } else if (typeof tsObj.seconds === 'number') {
+            createdAtMs = tsObj.seconds * 1000;
+        } else {
+            const parsed = new Date(tsObj as any).getTime();
+            if (!isNaN(parsed)) createdAtMs = parsed;
+        }
+    }
+
+    const elapsedMs = Date.now() - createdAtMs;
+    const remainingMs = targetMs - elapsedMs;
+
+    if (conv.status === 'resolved' || conv.meliAnswered || conv.lastMessage?.direction === 'outbound') {
+        const label = conv.answeredVia === 'meli_website' || conv.lastMessage?.answeredVia === 'meli_website'
+            ? '🌐 ML Web'
+            : 'Resuelto';
+        return { status: 'ok', remainingMs: 0, remainingText: label, targetMinutes };
+    }
+
+    if (remainingMs <= 0) {
+        const pastMins = Math.abs(Math.floor(remainingMs / 60000));
+        return { status: 'breached', remainingMs, remainingText: `Vencido +${pastMins}m`, targetMinutes };
+    }
+
+    const remMins = Math.ceil(remainingMs / 60000);
+    if (remMins <= 5) {
+        return { status: 'warning', remainingMs, remainingText: `${remMins}m rest.`, targetMinutes };
+    }
+
+    return { status: 'ok', remainingMs, remainingText: `${remMins}m rest.`, targetMinutes };
+}
+
+export function computeAutoCustomerTags(profile: UserProfile | null, orders: any[], meliStats: any): string[] {
+    const tags: string[] = [];
+    const totalOrders = orders.length;
+    const totalSpend = orders.reduce((sum, o) => sum + (o.total || 0), 0);
+
+    if (totalSpend >= 20000 || totalOrders >= 5) {
+        tags.push('⭐ VIP');
+    }
+    if (totalOrders >= 3 || (profile?.email && (profile.email.includes('flotilla') || profile.email.includes('empresa')))) {
+        tags.push('🚚 Flotilla B2B');
+    }
+    if (meliStats?.isRecurrent || meliStats?.meliCount > 0) {
+        tags.push('🛒 Recurrente MeLi');
+    }
+
+    const hasPendingInstallation = orders.some(o => {
+        const status = (o.status || '').toLowerCase();
+        const hasServices = o.services && o.services.length > 0;
+        return hasServices && status !== 'completed' && status !== 'cancelled' && status !== 'entregado';
+    });
+
+    if (hasPendingInstallation) {
+        tags.push('🔧 Montaje Pendiente');
+    }
+
+    return tags;
 }
 
 // ── Service ───────────────────────────────────────────────────────────────────
@@ -76,23 +207,56 @@ export class InboxService {
     ): Observable<Conversation[]> {
         const ref = collection(this.fs, 'customer_conversations');
         const constraints: any[] = [];
+        const fetchCap = Math.max(limitCount, 250);
 
-        if (status !== 'all') constraints.push(where('status', '==', status));
-        if (channel)          constraints.push(where('channel', '==', channel));
-
-        if (assignment === 'mine' && agentUid) {
-            constraints.push(where('assignedTo', '==', agentUid));
-        } else if (assignment === 'unassigned') {
-            constraints.push(where('assignedTo', '==', null));
+        if (channel) {
+            // Single-field index on `channel` is automatic in Firestore (never requires a composite index)
+            constraints.push(where('channel', '==', channel));
+            constraints.push(limit(fetchCap));
+        } else if (status !== 'all') {
+            // Composite index (status ASC, updatedAt DESC) is deployed and active
+            constraints.push(where('status', '==', status));
+            constraints.push(orderBy('updatedAt', 'desc'));
+            constraints.push(limit(fetchCap));
+        } else {
+            // Single-field index on `updatedAt` is automatic in Firestore
+            constraints.push(orderBy('updatedAt', 'desc'));
+            constraints.push(limit(fetchCap));
         }
 
-        constraints.push(orderBy('updatedAt', 'desc'));
-        constraints.push(limit(limitCount));
+        const toMs = (ts: any): number => {
+            if (!ts) return 0;
+            if (typeof ts.toDate === 'function') return ts.toDate().getTime();
+            if (typeof ts.seconds === 'number') return ts.seconds * 1000;
+            const parsed = new Date(ts).getTime();
+            return isNaN(parsed) ? 0 : parsed;
+        };
 
-        return collectionData(
+        return (collectionData(
             query(ref, ...constraints),
             { idField: 'id' }
-        ) as Observable<Conversation[]>;
+        ) as Observable<Conversation[]>).pipe(
+            map(list => {
+                return (list || [])
+                    .filter(c => {
+                        if (status !== 'all' && c.status !== status) return false;
+                        if (channel && c.channel !== channel) return false;
+                        if (assignment === 'mine' && agentUid && c.assignedTo !== agentUid) return false;
+                        if (assignment === 'unassigned' && c.assignedTo) return false;
+                        return true;
+                    })
+                    .sort((a, b) => {
+                        const tA = toMs(a.lastMessage?.timestamp || a.updatedAt || a.createdAt);
+                        const tB = toMs(b.lastMessage?.timestamp || b.updatedAt || b.createdAt);
+                        return tB - tA;
+                    })
+                    .slice(0, limitCount);
+            }),
+            catchError(err => {
+                console.error('[InboxService] getConversations error:', err);
+                return of([]);
+            })
+        );
     }
 
     /** Real-time stream of messages in a conversation */
@@ -124,16 +288,6 @@ export class InboxService {
         const ref = collection(this.fs, 'customer_conversations');
         let q = query(ref);
 
-        if (filters.status && filters.status !== 'all') {
-            q = query(q, where('status', '==', filters.status));
-        }
-        if (filters.channel && filters.channel !== 'all') {
-            q = query(q, where('channel', '==', filters.channel));
-        }
-        
-        // Note: Firestore requires ordering by the inequality field first.
-        // If date ranges are provided, we must order by createdAt.
-        // Otherwise, order by updatedAt desc.
         if (filters.dateStart || filters.dateEnd) {
             if (filters.dateStart) {
                 q = query(q, where('createdAt', '>=', filters.dateStart));
@@ -141,15 +295,32 @@ export class InboxService {
             if (filters.dateEnd) {
                 q = query(q, where('createdAt', '<=', filters.dateEnd));
             }
-            q = query(q, orderBy('createdAt', 'desc'));
+            q = query(q, orderBy('createdAt', 'desc'), limit(500));
+        } else if (filters.channel && filters.channel !== 'all') {
+            q = query(q, where('channel', '==', filters.channel), limit(500));
+        } else if (filters.status && filters.status !== 'all') {
+            q = query(q, where('status', '==', filters.status), orderBy('updatedAt', 'desc'), limit(500));
         } else {
-            q = query(q, orderBy('updatedAt', 'desc'));
+            q = query(q, orderBy('updatedAt', 'desc'), limit(500));
         }
 
-        q = query(q, limit(500)); // Cap for safety in the grid
+        const toMs = (ts: any): number => {
+            if (!ts) return 0;
+            if (typeof ts.toDate === 'function') return ts.toDate().getTime();
+            if (typeof ts.seconds === 'number') return ts.seconds * 1000;
+            const parsed = new Date(ts).getTime();
+            return isNaN(parsed) ? 0 : parsed;
+        };
 
         const snap = await getDocs(q);
-        return snap.docs.map(d => ({ id: d.id, ...d.data() } as Conversation));
+        return snap.docs
+            .map(d => ({ id: d.id, ...d.data() } as Conversation))
+            .filter(c => {
+                if (filters.status && filters.status !== 'all' && c.status !== filters.status) return false;
+                if (filters.channel && filters.channel !== 'all' && c.channel !== filters.channel) return false;
+                return true;
+            })
+            .sort((a, b) => toMs(b.updatedAt || b.createdAt) - toMs(a.updatedAt || a.createdAt));
     }
 
     // ── Mutations ──────────────────────────────────────────────────────────────
@@ -219,7 +390,7 @@ export class InboxService {
         const cleanDigits = target.replace(/\D/g, '');
         const cleanPhone = cleanDigits.length >= 10 ? cleanDigits.slice(-10) : '';
         const isEmail = target.includes('@') && !target.endsWith('@mail.mercadolibre.com');
-        const isMeliId = target.startsWith('ml_') || target.startsWith('usr_');
+        const isMeliId = target.startsWith('ml_') || target.startsWith('usr_') || /^\d{6,}$/.test(target);
 
         // Do not attempt lookup if target is not a valid 10-digit phone, clean email, or explicit ID
         if (!cleanPhone && !isEmail && !isMeliId) return null;
@@ -422,10 +593,12 @@ export class InboxService {
                 {
                     direction:         'outbound',
                     type:              'text',
+                    text:              message,
                     content:           message,
                     platformMessageId: `web_reply_${Date.now()}`,
                     sentBy:            agentUid,
                     sentByName:        agentName,
+                    senderName:        agentName,
                     status:            'sent',
                     timestamp:         serverTimestamp(),
                 }
@@ -442,11 +615,42 @@ export class InboxService {
             });
         } else {
             // External channel — route through Cloud Function
-            const fn = httpsCallable<{ conversationId: string; message: string }, { ok: boolean }>(
+            const fn = httpsCallable<{ conversationId: string; message: string }, { ok: boolean; alreadyAnsweredOnMeli?: boolean; errorReason?: string }>(
                 this.fns, 'sendInboxReply'
             );
-            await fn({ conversationId, message });
+            const res = await fn({ conversationId, message });
+            if (res.data && !res.data.ok) {
+                const err: any = new Error(res.data.errorReason || 'Error al enviar respuesta al canal externo');
+                err.alreadyAnsweredOnMeli = res.data.alreadyAnsweredOnMeli;
+                throw err;
+            }
         }
+    }
+
+    /** Trigger on-demand sync/backfill of MercadoLibre questions + answers + post-sale messages */
+    async syncMeliAnswers(): Promise<{ ok: boolean; syncedMessages?: number; refreshedFromApi?: number; resolvedOpenConversations?: number }> {
+        const res = await fetch('https://us-central1-tiendapraxis.cloudfunctions.net/backfillMeliToInbox', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ quickSync: true }),
+        });
+        if (!res.ok) {
+            throw new Error(`HTTP ${res.status}`);
+        }
+        return await res.json();
+    }
+
+    /** Live-verify a single MercadoLibre conversation against MercadoLibre API when opened */
+    async verifyMeliConversation(conversationId: string): Promise<{ ok: boolean; verifiedConversation?: string }> {
+        const res = await fetch('https://us-central1-tiendapraxis.cloudfunctions.net/backfillMeliToInbox', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ conversationId }),
+        });
+        if (!res.ok) {
+            throw new Error(`HTTP ${res.status}`);
+        }
+        return await res.json();
     }
 
     // ── Helpers ────────────────────────────────────────────────────────────────

@@ -61,6 +61,7 @@
                             {{ 'ADMIN.USERS.TABLE.USER' | translate }}
                         </th>
                         <th>{{ 'ADMIN.USERS.TABLE.ROLE' | translate }}</th>
+                        <th>Portales de Acceso</th>
                         <th>{{ 'ADMIN.USERS.TABLE.STATUS' | translate }}</th>
                         <th class="sortable" (click)="onSortChange('lastLogin')">
                             {{ 'ADMIN.USERS.TABLE.LAST_LOGIN' | translate }}
@@ -70,7 +71,7 @@
                 </thead>
                 <tbody>
                     <tr *ngIf="isLoading">
-                        <td colspan="5" class="loading-state">
+                        <td colspan="6" class="loading-state">
                             {{ 'ADMIN.COMMON.LOADING' | translate }}
                         </td>
                     </tr>
@@ -94,7 +95,12 @@
                                         <span class="user-name">{{ user.displayName || 'Set Name' }}</span>
                                         <span class="edit-hint">✎</span>
                                     </div>
-                                    <span class="user-email">{{ user.email }}</span>
+                                    <div class="user-email-wrapper flex items-center gap-1.5 flex-wrap">
+                                        <span class="user-email">{{ user.email }}</span>
+                                        <span *ngIf="isInternalDomain(user.email)" class="internal-badge" title="Dominio corporativo (@importadoraeuro.com / @eurollantas.com)">
+                                            🏢 Interno
+                                        </span>
+                                    </div>
                                 </div>
                             </div>
                         </td>
@@ -106,6 +112,38 @@
                                 [class.editor]="user.role === 'EDITOR'">
                                 <option *ngFor="let r of roles" [value]="r">{{ r }}</option>
                             </select>
+                        </td>
+                        <td>
+                            <div class="portals-cell">
+                                <!-- All portals badge -->
+                                <div *ngIf="getUserPortalsCount(user) === portalDefinitions.length"
+                                    class="all-portals-badge"
+                                    title="Acceso completo a todos los 7 portales del sistema">
+                                    <app-icon name="shield" [size]="13"></app-icon>
+                                    <span>Acceso Total (7 Portales)</span>
+                                </div>
+
+                                <!-- Partial portals pills -->
+                                <div *ngIf="getUserPortalsCount(user) < portalDefinitions.length && getUserPortalsCount(user) > 0"
+                                    class="portal-tags flex flex-wrap gap-1 items-center">
+                                    <ng-container *ngFor="let portal of getUserPortals(user) | slice:0:2">
+                                        <span class="portal-pill" [title]="portal.title">
+                                            <app-icon [name]="portal.icon" [size]="12"></app-icon>
+                                            {{ portal.title }}
+                                        </span>
+                                    </ng-container>
+                                    <span *ngIf="getUserPortalsCount(user) > 2"
+                                        class="portal-pill-more"
+                                        [title]="'Portales adicionales: ' + (getUserPortals(user) | slice:2).length">
+                                        +{{ getUserPortalsCount(user) - 2 }} más
+                                    </span>
+                                </div>
+
+                                <!-- No portals assigned -->
+                                <span *ngIf="getUserPortalsCount(user) === 0" class="text-xs text-zinc-500 italic">
+                                    Sin portales
+                                </span>
+                            </div>
                         </td>
                         <td>
                             <div class="stock-pill" [class.success]="user.isActive" [class.danger]="!user.isActive">
@@ -123,6 +161,25 @@
                         </td>
                         <td class="text-right">
                             <div class="row-actions">
+                                <button *ngIf="isInternalDomain(user.email) || user.role !== 'CUSTOMER'"
+                                    class="btn-portal-config text-amber-400 border-amber-500/30 hover:bg-amber-500/20"
+                                    (click)="openPasswordModal(user)"
+                                    title="Asignación directa de contraseña por personal de TI">
+                                    <app-icon name="lock" [size]="14"></app-icon>
+                                    Clave TI
+                                </button>
+                                <button class="btn-portal-config text-emerald-400 border-emerald-500/30 hover:bg-emerald-500/20" (click)="copyWhatsAppInviteLink(user)" title="Copiar mensaje de acceso formateado para WhatsApp">
+                                    <app-icon name="send" [size]="14"></app-icon>
+                                    Copiar WhatsApp
+                                </button>
+                                <button class="btn-portal-config" (click)="resendEmailInvite(user)" title="Enviar correo de acceso / restablecer contraseña">
+                                    <app-icon name="mail" [size]="14"></app-icon>
+                                    Mail Acceso
+                                </button>
+                                <button class="btn-portal-config" (click)="openPortalModal(user)" title="Configurar acceso a portales">
+                                    <app-icon name="settings" [size]="14"></app-icon>
+                                    Portales
+                                </button>
                                 <button class="btn-icon-ghost" (click)="toggleStatus(user)"
                                     [title]="user.isActive ? ('ADMIN.USERS.ACTIONS.DEACTIVATE' | translate) : ('ADMIN.USERS.ACTIONS.ACTIVATE' | translate)"
                                     [class.danger]="user.isActive" [class.success]="!user.isActive">
@@ -133,7 +190,7 @@
                     </tr>
 
                     <tr *ngIf="paginatedUsers.length === 0 && !isLoading">
-                        <td colspan="5" class="no-data">
+                        <td colspan="6" class="no-data">
                             <div class="empty-state-content">
                                 <span class="empty-icon">👥</span>
                                 <p>{{ 'ADMIN.USERS.NO_USERS' | translate }}</p>
@@ -156,7 +213,7 @@
 
 <!-- Invite Modal -->
 <div *ngIf="showInviteModal" class="modal-overlay" (click)="closeInviteModal()">
-    <div class="glass-modal" (click)="$event.stopPropagation()">
+    <div class="glass-modal invite-modal-large" (click)="$event.stopPropagation()">
         <div class="modal-header">
             <h2>{{ 'ADMIN.USERS.INVITE_TITLE' | translate }}</h2>
             <button class="close-btn" (click)="closeInviteModal()" title="Cerrar">
@@ -168,7 +225,12 @@
             <form [formGroup]="inviteForm" (ngSubmit)="onInvite()">
                 <div class="form-group">
                     <label>{{ 'ADMIN.USERS.EMAIL' | translate }}</label>
-                    <input type="email" formControlName="email" placeholder="colleague@example.com" class="glass-input">
+                    <input type="email" formControlName="email" placeholder="colleague@example.com" class="glass-input" [class.input-error]="!!getEmailErrorMessage()">
+                    
+                    <div *ngIf="getEmailErrorMessage()" class="email-error-feedback flex items-center gap-1.5 mt-2 px-3 py-2 rounded-lg bg-amber-500/10 border border-amber-500/30 text-amber-400 text-xs font-semibold">
+                        <app-icon name="alert-circle" [size]="15" class="shrink-0 text-amber-400"></app-icon>
+                        <span>{{ getEmailErrorMessage() }}</span>
+                    </div>
                 </div>
 
                 <div class="form-group">
@@ -176,6 +238,24 @@
                     <select formControlName="role" class="glass-select">
                         <option *ngFor="let r of roles" [value]="r">{{ r }}</option>
                     </select>
+                </div>
+
+                <!-- Initial Portals Assignment -->
+                <div class="form-group portal-selection-group">
+                    <label class="portal-group-label">Permisos de Portales Iniciales</label>
+                    <p class="portal-group-hint">Selecciona a qué portales podrá ingresar el nuevo usuario:</p>
+                    <div class="portal-checkbox-grid">
+                        <div *ngFor="let portal of portalDefinitions" 
+                            class="portal-checkbox-card" 
+                            [class.active]="inviteSelectedPortals[portal.id]"
+                            (click)="toggleInvitePortal(portal.id)">
+                            <div class="portal-card-header">
+                                <app-icon [name]="portal.icon" [size]="18"></app-icon>
+                                <span class="portal-card-title">{{ portal.title }}</span>
+                            </div>
+                            <input type="checkbox" [checked]="!!inviteSelectedPortals[portal.id]" readonly>
+                        </div>
+                    </div>
                 </div>
 
                 <div class="modal-footer">
@@ -189,6 +269,138 @@
                     </button>
                 </div>
             </form>
+        </div>
+    </div>
+</div>
+
+<!-- Portal Permissions Modal -->
+<div *ngIf="showPortalModal" class="modal-overlay" (click)="closePortalModal()">
+    <div class="glass-modal portal-modal-large" (click)="$event.stopPropagation()">
+        <div class="modal-header">
+            <div>
+                <h2>Permisos de Portales</h2>
+                <p class="modal-subtitle">
+                    Configurar accesos para: <strong>{{ portalModalUser?.displayName || portalModalUser?.email }}</strong>
+                    <span class="user-role-badge">({{ portalModalUser?.role }})</span>
+                </p>
+            </div>
+            <button class="close-btn" (click)="closePortalModal()" title="Cerrar">
+                <app-icon name="x" [size]="18"></app-icon>
+            </button>
+        </div>
+
+        <div class="modal-body">
+            <p class="permissions-info">
+                ℹ️ Los <strong>Super Admins</strong> tienen acceso a todos los portales por defecto. Para otros roles, activar una casilla otorga permiso explícito para ese portal.
+            </p>
+
+            <div class="portal-permission-cards">
+                <div *ngFor="let portal of portalDefinitions" 
+                     class="portal-config-card"
+                     [class.enabled]="selectedPortalsMap[portal.id]"
+                     (click)="togglePortalInModal(portal.id)">
+                    <div class="portal-icon-wrapper">
+                        <app-icon [name]="portal.icon" [size]="24"></app-icon>
+                    </div>
+                    <div class="portal-info">
+                        <div class="portal-title-row">
+                            <span class="portal-name">{{ portal.title }}</span>
+                            <span class="portal-route">{{ portal.route }}</span>
+                        </div>
+                        <p class="portal-desc">{{ portal.description }}</p>
+                    </div>
+                    <div class="portal-toggle-switch">
+                        <input type="checkbox" [checked]="!!selectedPortalsMap[portal.id]" readonly>
+                        <span class="switch-slider"></span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="modal-footer">
+            <button type="button" class="btn-ghost" (click)="closePortalModal()" style="border: 1px solid var(--border-medium); color: white;">
+                Cancelar
+            </button>
+            <button type="button" class="btn-primary-action" [disabled]="isSavingPortals" (click)="savePortals()">
+                <app-icon name="check" [size]="16" *ngIf="!isSavingPortals"></app-icon>
+                {{ isSavingPortals ? 'Guardando...' : 'Guardar Permisos' }}
+            </button>
+        </div>
+    </div>
+</div>
+
+<!-- IT Support Direct Password Assignment Modal -->
+<div *ngIf="showPasswordModal" class="modal-overlay" (click)="closePasswordModal()">
+    <div class="glass-modal it-password-modal" (click)="$event.stopPropagation()">
+        <div class="modal-header">
+            <div>
+                <div class="flex items-center gap-2">
+                    <span class="text-xl">🔑</span>
+                    <h2>Asignar Contraseña Directa (Soporte TI)</h2>
+                </div>
+                <p class="modal-subtitle">
+                    Usuario: <strong>{{ passwordModalUser?.displayName || passwordModalUser?.email }}</strong>
+                    <span class="ml-2 px-2 py-0.5 text-xs font-semibold rounded bg-amber-500/20 text-amber-300 border border-amber-500/30">
+                        {{ isInternalDomain(passwordModalUser?.email) ? '🏢 Dominio Interno' : 'Colaborador Staff' }}
+                    </span>
+                </p>
+            </div>
+            <button class="close-btn" (click)="closePasswordModal()" title="Cerrar">
+                <app-icon name="x" [size]="18"></app-icon>
+            </button>
+        </div>
+
+        <div class="modal-body">
+            <div class="it-support-notice mb-4 p-3 rounded bg-blue-950/40 border border-blue-500/30 text-xs text-blue-200 leading-relaxed">
+                ℹ️ <strong>Soporte de TI:</strong> Esta acción actualiza o aprovisiona de inmediato la contraseña en Firebase Auth para el usuario, permitiendo su acceso directo sin necesidad de que abra o espere un correo electrónico.
+            </div>
+
+            <div class="form-group mb-4">
+                <label class="block text-xs font-semibold text-zinc-300 mb-1">Correo Electrónico:</label>
+                <input type="text" class="glass-input w-full opacity-70 cursor-not-allowed" [value]="passwordModalUser?.email" readonly>
+            </div>
+
+            <div class="form-group mb-4">
+                <div class="flex justify-between items-center mb-1">
+                    <label class="text-xs font-semibold text-zinc-300">Nueva Contraseña Asignada:</label>
+                    <button type="button" class="text-xs text-amber-400 hover:text-amber-300 flex items-center gap-1 bg-transparent border-0 cursor-pointer" (click)="regeneratePassword()">
+                        <span>🎲</span> Generar otra clave
+                    </button>
+                </div>
+                <div class="relative flex items-center">
+                    <input [type]="showAssignedPassword ? 'text' : 'password'"
+                           [(ngModel)]="assignedPassword"
+                           class="glass-input w-full pr-20 font-mono text-sm tracking-wide text-amber-300"
+                           placeholder="Mínimo 6 caracteres">
+                    <button type="button" class="absolute right-2 px-2 py-1 text-xs text-zinc-400 hover:text-white bg-zinc-800/80 rounded border border-zinc-700" (click)="showAssignedPassword = !showAssignedPassword">
+                        {{ showAssignedPassword ? 'Ocultar' : 'Ver' }}
+                    </button>
+                </div>
+            </div>
+
+            <!-- Credentials Copy Box -->
+            <div class="credentials-card p-3 rounded-lg bg-zinc-900/80 border border-zinc-800 mb-2">
+                <div class="flex justify-between items-center mb-2">
+                    <span class="text-xs text-zinc-400 font-semibold uppercase tracking-wider">Formato Listo para WhatsApp / Teams:</span>
+                    <button type="button" class="btn-copy-cred text-xs text-emerald-400 hover:text-emerald-300 flex items-center gap-1 bg-emerald-950/40 border border-emerald-500/30 px-2.5 py-1 rounded cursor-pointer transition" (click)="copyAssignedCredentials()">
+                        <app-icon name="copy" [size]="12"></app-icon>
+                        {{ lastAssignedCredentialsCopied ? '¡Copiado!' : 'Copiar Texto' }}
+                    </button>
+                </div>
+                <pre class="m-0 text-xs font-mono text-zinc-300 bg-black/40 p-2.5 rounded border border-zinc-800/80 whitespace-pre-wrap select-all">Portal: https://app.importadoraeuro.com/admin/login
+Usuario: {{ passwordModalUser?.email }}
+Contraseña: {{ assignedPassword }}</pre>
+            </div>
+        </div>
+
+        <div class="modal-footer">
+            <button type="button" class="btn-ghost" (click)="closePasswordModal()" style="border: 1px solid var(--border-medium); color: white;">
+                Cancelar
+            </button>
+            <button type="button" class="btn-primary-action" [disabled]="isAssigningPassword || !assignedPassword || assignedPassword.length < 6" (click)="onConfirmAssignPassword()">
+                <app-icon name="check" [size]="16" *ngIf="!isAssigningPassword"></app-icon>
+                {{ isAssigningPassword ? 'Asignando en Auth...' : 'Guardar y Asignar Contraseña' }}
+            </button>
         </div>
     </div>
 </div>

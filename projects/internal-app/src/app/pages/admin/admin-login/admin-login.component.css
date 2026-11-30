@@ -228,6 +228,70 @@ input[type="checkbox"] {
   cursor: not-allowed;
 }
 
+/* ONBOARDING WELCOME CARD FOR INVITED USERS */
+.invited-welcome-card {
+  background: linear-gradient(135deg, rgba(110, 97, 242, 0.18) 0%, rgba(16, 185, 129, 0.18) 100%);
+  border: 1px solid rgba(110, 97, 242, 0.4);
+  border-radius: 12px;
+  padding: 16px 20px;
+  margin-bottom: 24px;
+}
+
+.welcome-header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+
+.welcome-icon {
+  font-size: 24px;
+}
+
+.welcome-header strong {
+  color: #ffffff;
+  font-size: 15px;
+  display: block;
+}
+
+.email-badge {
+  display: inline-block;
+  background: rgba(110, 97, 242, 0.3);
+  color: #a78bfa;
+  font-family: monospace;
+  font-size: 12px;
+  padding: 2px 8px;
+  border-radius: 6px;
+  margin-top: 2px;
+}
+
+.welcome-instructions p {
+  color: #cbd5e1;
+  font-size: 13px;
+  margin: 6px 0;
+  line-height: 1.4;
+}
+
+.btn-create-first-pwd {
+  width: 100%;
+  margin-top: 14px;
+  padding: 12px;
+  background: rgba(16, 185, 129, 0.12);
+  color: #34d399;
+  border: 1px dashed rgba(52, 211, 153, 0.4);
+  border-radius: 10px;
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.btn-create-first-pwd:hover {
+  background: rgba(16, 185, 129, 0.25);
+  border-color: #34d399;
+  color: #6ee7b7;
+}
+
 .divider {
   display: flex;
   align-items: center;

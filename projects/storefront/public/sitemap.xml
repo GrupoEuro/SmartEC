@@ -13,28 +13,34 @@
     <xhtml:link rel="alternate" hreflang="x-default" href="https://importadoraeuro.com/"/>
   </url>
 
-  <!-- ── Catalog ───────────────────────────────────────────────────────────── -->
+  <!-- ── Store / Catalog ────────────────────────────────────────────────── -->
   <url>
-    <loc>https://importadoraeuro.com/catalogo</loc>
-    <lastmod>2026-05-01</lastmod>
+    <loc>https://importadoraeuro.com/tienda</loc>
+    <lastmod>2026-10-14</lastmod>
     <changefreq>daily</changefreq>
     <priority>0.95</priority>
-  </url>
-
-  <!-- ── Brand filtered catalog pages ─────────────────────────────────────── -->
-  <url>
-    <loc>https://importadoraeuro.com/catalogo?brand=Praxis</loc>
-    <lastmod>2026-05-01</lastmod>
-    <changefreq>weekly</changefreq>
-    <priority>0.85</priority>
   </url>
 
   <!-- ── Praxis brand page ─────────────────────────────────────────────────── -->
   <url>
     <loc>https://importadoraeuro.com/praxis</loc>
-    <lastmod>2026-05-01</lastmod>
+    <lastmod>2026-10-14</lastmod>
     <changefreq>monthly</changefreq>
-    <priority>0.8</priority>
+    <priority>0.85</priority>
+  </url>
+
+  <!-- ── Company & Documents ───────────────────────────────────────────────── -->
+  <url>
+    <loc>https://importadoraeuro.com/nosotros</loc>
+    <lastmod>2026-10-14</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.75</priority>
+  </url>
+  <url>
+    <loc>https://importadoraeuro.com/biblioteca</loc>
+    <lastmod>2026-10-14</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.75</priority>
   </url>
 
   <!-- ── Blog ─────────────────────────────────────────────────────────────── -->

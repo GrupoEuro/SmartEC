@@ -1,83 +1,38 @@
-<div class="order-assignment-card">
-    <div class="card-header">
-        <h3 class="card-title">
-            <i class="fas fa-user-check"></i>
-            Order Assignment
-        </h3>
+<div class="flex flex-wrap items-center justify-between gap-3 p-3 bg-zinc-950/40 rounded-xl border border-zinc-800 text-xs">
+    <!-- Current Assignment Info (if assigned) -->
+    <div *ngIf="currentAssignment()" class="flex items-center gap-3">
+        <span class="text-zinc-400 font-semibold">Asignado a:</span>
+        <span class="font-bold text-indigo-300 bg-indigo-950/60 border border-indigo-700/50 px-2.5 py-1 rounded-lg">
+            👤 {{ currentAssignment()?.assignedToName }}
+        </span>
+        <span class="text-[11px] text-zinc-500 font-mono">Por {{ currentAssignment()?.assignedByName }}</span>
+        <span class="badge py-0.5 px-2 text-[10px]" [ngClass]="getStatusBadgeClass(currentAssignment()!.status)">
+            {{ currentAssignment()?.status | titlecase }}
+        </span>
+        <button *ngIf="currentAssignment()?.status === 'assigned'" class="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-500 text-white font-bold rounded-lg transition-colors text-[11px]" (click)="updateStatus('in-progress')">
+            Iniciar Trabajo
+        </button>
+        <button *ngIf="currentAssignment()?.status === 'in-progress'" class="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-500 text-white font-bold rounded-lg transition-colors text-[11px]" (click)="updateStatus('completed')">
+            Marcar Completado
+        </button>
     </div>
 
-    <div class="card-body">
-        <!-- Loading State -->
-        <div *ngIf="isLoading()" class="loading-state">
-            <i class="fas fa-spinner fa-spin"></i>
-            Loading assignment...
-        </div>
+    <!-- Empty indicator (if not assigned) -->
+    <div *ngIf="!currentAssignment()" class="flex items-center gap-2 text-zinc-400 font-medium">
+        <span class="w-2 h-2 rounded-full bg-amber-500 animate-pulse"></span>
+        <span>Sin personal asignado a esta orden.</span>
+    </div>
 
-        <!-- Current Assignment -->
-        <div *ngIf="!isLoading() && currentAssignment()" class="current-assignment">
-            <div class="assignment-info">
-                <div class="info-row">
-                    <span class="label">Assigned To:</span>
-                    <span class="value">{{ currentAssignment()?.assignedToName }}</span>
-                </div>
-                <div class="info-row">
-                    <span class="label">Assigned By:</span>
-                    <span class="value">{{ currentAssignment()?.assignedByName }}</span>
-                </div>
-                <div class="info-row">
-                    <span class="label">Assigned At:</span>
-                    <span class="value">{{ formatDate(currentAssignment()?.assignedAt) }}</span>
-                </div>
-                <div class="info-row">
-                    <span class="label">Status:</span>
-                    <span class="badge" [ngClass]="getStatusBadgeClass(currentAssignment()!.status)">
-                        {{ currentAssignment()?.status | titlecase }}
-                    </span>
-                </div>
-            </div>
-
-            <!-- Status Update Buttons -->
-            <div class="status-actions" *ngIf="currentAssignment()?.status !== 'completed'">
-                <button *ngIf="currentAssignment()?.status === 'assigned'" class="btn btn-sm btn-primary"
-                    (click)="updateStatus('in-progress')">
-                    <i class="fas fa-play"></i>
-                    Start Processing
-                </button>
-                <button *ngIf="currentAssignment()?.status === 'in-progress'" class="btn btn-sm btn-success"
-                    (click)="updateStatus('completed')">
-                    <i class="fas fa-check"></i>
-                    Mark Complete
-                </button>
-            </div>
-        </div>
-
-        <!-- No Assignment -->
-        <div *ngIf="!isLoading() && !currentAssignment()" class="no-assignment">
-            <i class="fas fa-user-slash"></i>
-            <p>This order has not been assigned yet</p>
-        </div>
-
-        <!-- Assignment Form -->
-        <div class="assignment-form">
-            <div class="form-group">
-                <label for="staffSelect">
-                    {{ currentAssignment() ? 'Reassign to:' : 'Assign to:' }}
-                </label>
-                <select id="staffSelect" class="form-control" [(ngModel)]="selectedStaffId"
-                    [disabled]="isAssigning() || availableStaff().length === 0">
-                    <option value="">Select staff member...</option>
-                    <option *ngFor="let staff of availableStaff()" [value]="staff.uid">
-                        {{ staff.displayName || staff.email }}
-                        <span *ngIf="staff.role">({{ staff.role }})</span>
-                    </option>
-                </select>
-            </div>
-
-            <button class="btn btn-primary btn-block" (click)="assignOrder()"
-                [disabled]="!selectedStaffId() || isAssigning()">
-                <i class="fas" [ngClass]="isAssigning() ? 'fa-spinner fa-spin' : 'fa-user-check'"></i>
-                {{ isAssigning() ? 'Assigning...' : (currentAssignment() ? 'Reassign Order' : 'Assign Order') }}
-            </button>
-        </div>
+    <!-- Inline Assign Form -->
+    <div class="flex items-center gap-2 ml-auto">
+        <select class="form-control text-xs py-1 px-2.5 max-w-[220px]" [(ngModel)]="selectedStaffId" [disabled]="isAssigning() || availableStaff().length === 0">
+            <option value="">Seleccionar personal...</option>
+            <option *ngFor="let staff of availableStaff()" [value]="staff.uid">
+                {{ staff.displayName || staff.email }} {{ staff.role ? '(' + staff.role + ')' : '' }}
+            </option>
+        </select>
+        <button class="btn-primary text-xs py-1 px-3 whitespace-nowrap" (click)="assignOrder()" [disabled]="!selectedStaffId() || isAssigning()">
+            {{ isAssigning() ? 'Asignando...' : (currentAssignment() ? 'Reasignar' : 'Asignar Orden') }}
+        </button>
     </div>
 </div>

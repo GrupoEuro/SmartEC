@@ -320,6 +320,29 @@ export class OrderService {
     }
 
     /**
+     * Link an existing guest order to a registered customer account.
+     */
+    async linkOrderToCustomer(orderId: string, customerId: string, email?: string): Promise<void> {
+        try {
+            const orderDoc = doc(this.firestore, 'orders', orderId);
+            const updates: any = {
+                'customer.id': customerId,
+                'customer.uid': customerId,
+                userId: customerId,
+                updatedAt: Timestamp.now()
+            };
+            if (email) {
+                updates['customer.email'] = email;
+            }
+            await updateDoc(orderDoc, updates);
+            console.log(`[OrderService] Order ${orderId} linked to customer ${customerId}`);
+        } catch (error) {
+            console.error('[OrderService] Error linking order to customer:', error);
+            throw error;
+        }
+    }
+
+    /**
      * Convert Firestore Timestamps to Date objects
      */
     private convertTimestamps(order: any): Order {

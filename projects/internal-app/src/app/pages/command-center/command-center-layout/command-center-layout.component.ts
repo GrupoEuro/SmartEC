@@ -115,11 +115,11 @@ import { Subscription } from 'rxjs';
                 </nav>
 
                 <div class="sidebar-footer">
-                    <a routerLink="/" class="back-link">
+                    <a routerLink="/portal" class="back-link">
                         <span class="nav-icon">
                             <app-icon name="arrow-left" [size]="18"></app-icon>
                         </span>
-                        <span>{{ 'ADMIN.GO_HOME' | translate }}</span>
+                        <span>{{ 'ADMIN.GO_TO_PORTAL' | translate }}</span>
                     </a>
                 </div>
             </aside>

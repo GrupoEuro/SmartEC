@@ -53,14 +53,20 @@
         .hero-content {
             position: relative;
             z-index: 2;
-            width: 80%;
-            max-width: none;
+            width: 85%;
+            max-width: 1400px;
             margin: 0 auto;
             padding: 0 20px;
             display: grid;
-            grid-template-columns: 1fr;
+            grid-template-columns: 1fr 420px;
             gap: 40px;
             align-items: center;
+        }
+
+        @media (max-width: 1024px) {
+            .hero-content {
+                grid-template-columns: 1fr;
+            }
         }
 
         .hero-text {
@@ -1128,4 +1134,102 @@
                 font-size: 15px;
                 padding: 16px 32px;
             }
+        }
+
+        /* Praxis Store Floating Card */
+        .praxis-store-card {
+            background: rgba(18, 20, 24, 0.85);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border: 1px solid rgba(255, 153, 51, 0.25);
+            border-radius: 20px;
+            padding: 32px 28px;
+            box-shadow: 0 20px 50px rgba(0, 0, 0, 0.6), 0 0 30px rgba(255, 153, 51, 0.15);
+            position: relative;
+            animation: fadeInRight 1s ease-out 0.2s backwards;
+        }
+
+        .praxis-store-card .store-badge {
+            display: inline-block;
+            background: #ff6600;
+            color: #ffffff;
+            font-size: 11px;
+            font-weight: 800;
+            padding: 4px 10px;
+            border-radius: 6px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            margin-bottom: 12px;
+        }
+
+        .praxis-store-card h3 {
+            font-family: 'Aero Matics', sans-serif;
+            font-size: 26px;
+            color: #ffffff;
+            margin: 0 0 8px 0;
+            letter-spacing: 0.5px;
+        }
+
+        .praxis-store-card p {
+            color: #a0a5b0;
+            font-size: 14px;
+            line-height: 1.5;
+            margin: 0 0 24px 0;
+        }
+
+        .store-platforms {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 12px;
+            margin-bottom: 20px;
+        }
+
+        .platform-btn {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            background: rgba(255, 255, 255, 0.06);
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            padding: 12px 14px;
+            border-radius: 12px;
+            color: #ffffff;
+            text-decoration: none;
+            font-size: 13px;
+            font-weight: 600;
+            transition: all 0.25s ease;
+        }
+
+        .platform-btn:hover {
+            background: rgba(255, 255, 255, 0.12);
+            border-color: #ff9933;
+            transform: translateY(-2px);
+        }
+
+        .platform-btn--primary {
+            grid-column: 1 / -1;
+            background: linear-gradient(135deg, #ff6600, #ff8533);
+            border-color: #ff6600;
+            font-weight: 800;
+            color: #ffffff;
+            box-shadow: 0 4px 15px rgba(255, 102, 0, 0.4);
+        }
+
+        .platform-btn--primary:hover {
+            background: linear-gradient(135deg, #ff771a, #ff994d);
+            box-shadow: 0 6px 20px rgba(255, 102, 0, 0.6);
+            transform: translateY(-2px);
+        }
+
+        .free-shipping-tag {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            background: rgba(34, 197, 94, 0.1);
+            border: 1px solid rgba(34, 197, 94, 0.25);
+            color: #4ade80;
+            padding: 8px 14px;
+            border-radius: 9999px;
+            font-size: 12px;
+            font-weight: 600;
         }

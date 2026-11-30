@@ -65,6 +65,7 @@ export {
     meliBackfillShippingCosts,
     meliAnalyzeHistoricalSync,
     meliSyncHistorical,
+    meliRenderZplPreview,
 } from './meli-orders';
 
 // ── MercadoLibre Inventory & Listings ─────────────────────────────────────────
@@ -79,7 +80,9 @@ export {
 } from './meli-inventory';
 
 // ── MercadoLibre Webhooks ──────────────────────────────────────────────────────
-export { meliWebhook, getMeliRawOrderDebug } from './meli-webhook';
+export { meliWebhook, getMeliRawOrderDebug, meliCheckOrders, meliBackfillReadyToShip, meliShipmentPoller, meliResyncOrder } from './meli-webhook';
+
+
 
 // ── MercadoLibre Revenue Reconciliator ────────────────────────────────────────
 export { meliReconciliator, meliForceResync, meliXlsAudit } from './meli-reconciliator';
@@ -92,9 +95,15 @@ export { syncMeliToInbox, backfillMeliToInbox } from './meli-inbox-sync';
 
 // ── MercadoPago Payments ───────────────────────────────────────────────────────
 export {
-    processPayment, createPaymentLink, cancelOrder, refundOrder,
+    processPayment, createPaymentLink, verifyOrderPayment, cancelOrder, refundOrder,
     mpWebhook, mpAuthUrl, mpCallback, mpDiag,
 } from './payments';
+
+// ── Returns & RMA ─────────────────────────────────────────────────────────────
+export {
+    submitReturnRequest, createOnBehalfReturn, reviewReturnRequest,
+    completeWarehouseInspection, resolveReturnFinancials,
+} from './returns';
 
 // ── Skydropx Shipping ─────────────────────────────────────────────────────────
 export {
@@ -102,8 +111,8 @@ export {
     skydropxCreateLabel, skydropxGetTracking,
 } from './skydropx';
 
-// ── User Claims ───────────────────────────────────────────────────────────────
-export { syncUserClaims, backfillUserClaims } from './user-claims';
+// ── User Claims, Password Management & Token Activation ───────────────────────
+export { syncUserClaims, backfillUserClaims, claimUserInvitation, createWhatsAppInviteToken, validateActivationToken, activateUserWithToken, adminSetUserPassword, requestSelfPasswordReset } from './user-claims';
 
 // ── Amazon SP-API ──────────────────────────────────────────────────────────────
 export { amazonManualSync, amazonSyncCron, amazonOAuthCallback } from './amazon';
@@ -114,6 +123,16 @@ export {
     onOrderCompleted, processReviewRequests,
     onReferralOrderCompleted,
 } from './cart-hooks';
+export {
+    onOrderPaidSendEmail,
+    resendOrderConfirmationEmail,
+    resendInternalOrderAlertEmail,
+    onOrderStatusChangedToShipped,
+    resendOrderShippedEmail,
+} from './order-emails';
+export {
+    onDistributorCreated,
+} from './distributor-notifications';
 
 // ── Analytics Cron Jobs ────────────────────────────────────────────────────────
 export {
@@ -137,7 +156,10 @@ export {
 } from './seo';
 
 // ── Invoice / Billing ─────────────────────────────────────────────────────────
-export { generateInvoice, cancelInvoice, testMeliBilling, testSwSapienConnection, testSwSapienStamp } from './invoice';
+export { generateInvoice, generateBatchInvoices, generateGlobalInvoice, cancelInvoice, testMeliBilling, testSwSapienConnection, testSwSapienStamp, testSapConnection, searchFirestoreSapConfig } from './invoice';
+export { scheduledNightlyInvoicing } from './invoice-cron';
+export { sapProxy } from './sap';
+export { cfdiPipelineTest } from './cfdi-pipeline-test';
 
 // ── BigQuery Analytics ────────────────────────────────────────────────────────
 export {
@@ -149,7 +171,7 @@ export { appendOrdersToBQForDate } from './inbox';
 
 // ── Universal Inbox Webhooks ───────────────────────────────────────────────────
 export {
-    metaInboxWebhook, telegramInboxWebhook, emailInboxWebhook,
+    metaInboxWebhook, telegramInboxWebhook, tiktokInboxWebhook, emailInboxWebhook,
     applyInboxChannelConfig, sendInboxReply,
 } from './inbox';
 
@@ -170,4 +192,7 @@ export {
     processPricingUpload,
     commitPricingSimulation
 } from './pricing';
+
+// ── Bicycle Catalog Seeder ───────────────────────────────────────────────────
+export { seedBicycleCatalog } from './seed-bicycle-catalog';
 

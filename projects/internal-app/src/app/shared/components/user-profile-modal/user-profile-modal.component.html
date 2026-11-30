@@ -1,0 +1,84 @@
+<div *ngIf="isOpen" class="modal-overlay" (click)="closeModal()">
+  <div class="modal-card" (click)="$event.stopPropagation()">
+    
+    <button class="btn-close" (click)="closeModal()">✕</button>
+
+    <div class="modal-header">
+      <h2>👤 Editar Mi Perfil</h2>
+      <p class="subtitle">Actualiza tu foto de perfil y datos personales</p>
+    </div>
+
+    <form (ngSubmit)="saveProfile()">
+      
+      <!-- AVATAR UPLOAD SECTION -->
+      <div class="avatar-upload-container">
+        <div class="avatar-ring">
+          <img *ngIf="previewUrl || photoURL" [src]="previewUrl || photoURL" alt="Foto de Perfil" class="avatar-img">
+          <div *ngIf="!previewUrl && !photoURL" class="avatar-placeholder">
+            {{ getUserInitials() }}
+          </div>
+          
+          <label for="avatarInput" class="avatar-overlay-btn" title="Cambiar foto de perfil">
+            📷
+          </label>
+        </div>
+
+        <input type="file" id="avatarInput" accept="image/*" (change)="onFileSelected($event)" class="file-input-hidden">
+        <p class="avatar-help">Haz clic en la cámara para subir una nueva foto (.jpg, .png, max 5MB)</p>
+      </div>
+
+      <div class="form-grid">
+        <!-- NOMBRE -->
+        <div class="form-group">
+          <label>Nombre y Apellidos:</label>
+          <input type="text" [(ngModel)]="displayName" name="displayName" required class="form-input" placeholder="Tu nombre completo">
+        </div>
+
+        <!-- CORREO (READONLY) -->
+        <div class="form-group">
+          <label>Correo Electrónico:</label>
+          <input type="email" [value]="email" readonly class="form-input readonly-input">
+        </div>
+
+        <!-- ROL Y PORTALES (READONLY) -->
+        <div class="form-group">
+          <label>Rol de Sistema:</label>
+          <div class="role-pill">{{ role }}</div>
+        </div>
+
+        <!-- TELÉFONO -->
+        <div class="form-group">
+          <label>Teléfono de Contacto / WhatsApp:</label>
+          <input type="tel" [(ngModel)]="phone" name="phone" class="form-input" placeholder="Ej: 55 1234 5678">
+        </div>
+
+        <!-- CARGO / DEPARTAMENTO -->
+        <div class="form-group full-width">
+          <label>Cargo / Departamento:</label>
+          <input type="text" [(ngModel)]="jobTitle" name="jobTitle" class="form-input" placeholder="Ej: Gerente de Operaciones / Logística">
+        </div>
+      </div>
+
+      <!-- ALLOWED PORTALS BADGES -->
+      <div *ngIf="allowedPortals.length > 0" class="portals-summary">
+        <label>Portales Autorizados:</label>
+        <div class="portal-badges-list">
+          <span *ngFor="let p of allowedPortals" class="portal-badge">
+            🌐 {{ p }}
+          </span>
+        </div>
+      </div>
+
+      <!-- MODAL ACTIONS -->
+      <div class="modal-actions">
+        <button type="button" class="btn-cancel" (click)="closeModal()" [disabled]="isSaving">Cancelar</button>
+        <button type="submit" class="btn-save" [disabled]="isSaving">
+          <span *ngIf="!isSaving">💾 Guardar Cambios</span>
+          <span *ngIf="isSaving">Guardando...</span>
+        </button>
+      </div>
+
+    </form>
+
+  </div>
+</div>

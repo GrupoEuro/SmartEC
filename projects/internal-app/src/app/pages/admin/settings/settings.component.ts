@@ -4,7 +4,7 @@ import { FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angula
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { SettingsService, WebsiteSettings } from '../../../core/services/settings.service';
 import { ToastService } from '../../../core/services/toast.service';
-import { RouterLink } from '@angular/router';
+import { RouterLink, ActivatedRoute } from '@angular/router';
 import { Subject, takeUntil } from 'rxjs';
 import { AdminPageHeaderComponent } from '../shared/admin-page-header/admin-page-header.component';
 import { ToggleSwitchComponent } from '../shared/toggle-switch/toggle-switch.component';
@@ -22,12 +22,13 @@ export class SettingsComponent implements OnInit, OnDestroy {
     private settingsService = inject(SettingsService);
     private toast = inject(ToastService);
     private translate = inject(TranslateService);
+    private route = inject(ActivatedRoute);
     private destroy$ = new Subject<void>();
 
     settingsForm: FormGroup;
     isLoading = true;
     isSaving = false;
-    activeTab: 'general' | 'social' | 'features' | 'approvals' | 'hours' | 'seo' | 'shipping' | 'pricing' = 'general';
+    activeTab: 'general' | 'social' | 'features' | 'approvals' | 'hours' | 'seo' | 'shipping' | 'pricing' | 'returns' = 'general';
     daysOfWeek = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'];
 
     // Character counters
@@ -75,7 +76,12 @@ export class SettingsComponent implements OnInit, OnDestroy {
                 maintenanceMode: [false],
                 showPromoBanner: [false],
                 promoText: [''],
-                enableChatWidget: [true]
+                enableChatWidget: [true],
+                whatsappFloatingLabel: ['¿Dudas? Escríbenos'],
+                whatsappDefaultMessage: ['¡Hola! Vi sus productos Praxis en la página web y me interesa conocer modelos y precios.'],
+                whatsappProductMessage: ['¡Hola! Estoy viendo el producto {{product}} y tengo una pregunta.'],
+                whatsappCartMessage: ['¡Hola! Tengo {{count}} producto(s) en mi carrito ({{items}}) y necesito ayuda.'],
+                institutionalVideoUrl: ['']
             }),
             approvals: this.fb.group({
                 priceChangeThreshold: [15, [Validators.required, Validators.min(1), Validators.max(100)]]
@@ -130,12 +136,27 @@ export class SettingsComponent implements OnInit, OnDestroy {
                     targetNetMargin: [20, [Validators.required, Validators.min(0), Validators.max(100)]],
                     minAcceptableMargin: [12, [Validators.required, Validators.min(0), Validators.max(100)]]
                 })
+            }),
+            returns: this.fb.group({
+                enabled: [true],
+                returnWindowDays: [30, [Validators.required, Validators.min(1), Validators.max(365)]],
+                cancellationWindowHours: [24, [Validators.required, Validators.min(1), Validators.max(168)]],
+                restockFeePercentage: [10, [Validators.required, Validators.min(0), Validators.max(100)]],
+                requirePhotoEvidence: [true],
+                allowStoreDropoff: [true],
+                warrantyWindowMonths: [12, [Validators.required, Validators.min(1), Validators.max(60)]],
+                policySummaryEs: ['']
             })
         });
     }
 
     ngOnInit() {
         this.loadSettings();
+
+        const tabParam = this.route.snapshot.queryParamMap.get('tab') as any;
+        if (tabParam && ['general', 'social', 'features', 'approvals', 'hours', 'seo', 'shipping', 'pricing', 'returns'].includes(tabParam)) {
+            this.activeTab = tabParam;
+        }
 
         // Track character count
         this.settingsForm.get('general.address')?.valueChanges
@@ -167,7 +188,7 @@ export class SettingsComponent implements OnInit, OnDestroy {
         });
     }
 
-    setActiveTab(tab: 'general' | 'social' | 'features' | 'approvals' | 'hours' | 'seo' | 'shipping' | 'pricing') {
+    setActiveTab(tab: 'general' | 'social' | 'features' | 'approvals' | 'hours' | 'seo' | 'shipping' | 'pricing' | 'returns') {
         this.activeTab = tab;
     }
 

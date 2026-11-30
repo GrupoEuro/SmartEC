@@ -62,7 +62,7 @@ export class FinancialDashboardComponent {
             if (sort === 'revenue') return b.totalRevenue - a.totalRevenue;
             if (sort === 'margin') return b.grossMargin - a.grossMargin;
             return b.grossProfit - a.grossProfit;
-        });
+        }).map((item, idx) => ({ ...item, rank: idx + 1 }));
     });
     bostonMatrixData = computed(() => this.financialData()?.bostonMatrix ?? null);
 
@@ -341,6 +341,21 @@ export class FinancialDashboardComponent {
     showBostonMatrixInfo = signal(false);
     showBostonMatrixTable = signal(false);
     hoveredProduct = signal<string | null>(null); // Track hovered product
+
+    // Terminology Mode: 'corporate' (Líderes, Generadores de Efectivo, etc.) vs 'classic' (Estrellas, Vacas, Perros)
+    useCorporateNaming = signal<boolean>(
+        typeof localStorage !== 'undefined' ? localStorage.getItem('matrix_naming_mode') === 'corporate' : false
+    );
+
+    toggleNamingMode() {
+        this.useCorporateNaming.update(current => {
+            const next = !current;
+            if (typeof localStorage !== 'undefined') {
+                localStorage.setItem('matrix_naming_mode', next ? 'corporate' : 'classic');
+            }
+            return next;
+        });
+    }
 
     toggleBostonMatrixInfo() {
         this.showBostonMatrixInfo.update(v => !v);

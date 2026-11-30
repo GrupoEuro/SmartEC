@@ -1,12 +1,24 @@
 <div *ngIf="isLoading()" class="loading-container">
     <div class="spinner"></div>
-    <p>Loading warehouses...</p>
+    <p>Cargando almacenes e inventarios...</p>
 </div>
 
 <div *ngIf="!isLoading()" class="warehouse-container">
-    <app-admin-page-header iconName="warehouse" title="Warehouse Management"
-        subtitle="Manage warehouses, transfers, and stock allocation" variant="operations">
+    <app-admin-page-header iconName="warehouse" title="Gestión de Almacenes e Inventarios"
+        subtitle="Monitoreo de stock por almacén físico y centros de distribución virtuales" variant="operations">
     </app-admin-page-header>
+
+    <!-- Informational Integration Banner -->
+    <div class="warehouse-integration-notice">
+        <div class="notice-icon">ℹ️</div>
+        <div class="notice-body">
+            <h4 class="notice-title">Estado de Sincronización Multi-Almacén</h4>
+            <p class="notice-text">
+                <strong>MercadoLibre Full (FBM):</strong> Sincronizado en tiempo real mediante API oficial de MercadoLibre Envíos.<br>
+                <strong>CEDIS Central y Almacenes Físicos:</strong> Muestran el stock asignado en el sistema. La conciliación automática en tiempo real se completará al enlazar el Kardex ERP (SAP).
+            </p>
+        </div>
+    </div>
 
     <!-- Warehouse Grid -->
     <div class="warehouse-grid">
@@ -19,10 +31,10 @@
                 </div>
                 <div class="warehouse-badges">
                     <span class="badge" [ngClass]="getTypeBadgeClass(warehouse.type)">
-                        {{ warehouse.type }}
+                        {{ warehouse.type === 'PHYSICAL' ? 'FÍSICO' : 'VIRTUAL (FULL)' }}
                     </span>
-                    <span class="badge" [ngClass]="getStatusBadgeClass(warehouse.status)">
-                        {{ warehouse.status }}
+                    <span class="badge badge-active">
+                        {{ warehouse.status === 'ACTIVE' ? 'ACTIVO' : 'INACTIVO' }}
                     </span>
                 </div>
             </div>
@@ -33,23 +45,23 @@
                     <app-icon name="package" [size]="20"></app-icon>
                     <div class="metric-info">
                         <span class="metric-value">{{ warehouse.metrics?.totalProducts || 0 }}</span>
-                        <span class="metric-label">Products</span>
+                        <span class="metric-label">Productos</span>
                     </div>
                 </div>
 
-                <div class="metric">
+                <div class="metric highlight">
                     <app-icon name="box" [size]="20"></app-icon>
                     <div class="metric-info">
                         <span class="metric-value">{{ warehouse.metrics?.totalUnits || 0 }}</span>
-                        <span class="metric-label">Total Units</span>
+                        <span class="metric-label">Unidades Físicas</span>
                     </div>
                 </div>
 
-                <div class="metric">
+                <div class="metric" [class.warning]="(warehouse.metrics?.lowStockCount || 0) > 0">
                     <app-icon name="alert-triangle" [size]="20"></app-icon>
                     <div class="metric-info">
                         <span class="metric-value">{{ warehouse.metrics?.lowStockCount || 0 }}</span>
-                        <span class="metric-label">Low Stock</span>
+                        <span class="metric-label">Stock Crítico</span>
                     </div>
                 </div>
 
@@ -57,7 +69,7 @@
                     <app-icon name="truck" [size]="20"></app-icon>
                     <div class="metric-info">
                         <span class="metric-value">{{ warehouse.metrics?.activeTransfers || 0 }}</span>
-                        <span class="metric-label">Active Transfers</span>
+                        <span class="metric-label">Transferencias</span>
                     </div>
                 </div>
             </div>
@@ -66,11 +78,11 @@
             <div class="warehouse-actions">
                 <button class="btn-action">
                     <app-icon name="eye" [size]="16"></app-icon>
-                    View Details
+                    Ver Inventario
                 </button>
-                <button class="btn-action">
+                <button class="btn-action" *ngIf="warehouse.type === 'PHYSICAL'">
                     <app-icon name="arrow-right-left" [size]="16"></app-icon>
-                    Transfers
+                    Traspasos
                 </button>
             </div>
         </div>
@@ -79,11 +91,11 @@
     <!-- Empty State -->
     <div *ngIf="warehouses().length === 0" class="empty-state">
         <app-icon name="warehouse" [size]="64"></app-icon>
-        <h3>No Warehouses Found</h3>
-        <p>Get started by adding your first warehouse</p>
+        <h3>No se encontraron almacenes</h3>
+        <p>Comienza agregando tu primer almacén o centro de distribución.</p>
         <button class="btn-primary">
             <app-icon name="plus" [size]="16"></app-icon>
-            Add Warehouse
+            Agregar Almacén
         </button>
     </div>
 </div>

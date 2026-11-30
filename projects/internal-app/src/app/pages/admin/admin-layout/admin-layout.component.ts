@@ -9,10 +9,12 @@ import { HasRoleDirective } from '../../../core/directives/has-role.directive';
 import { AppIconComponent } from '../../../shared/components/app-icon/app-icon.component';
 import { ADMIN_NAVIGATION, NavItem } from '../../../core/config/admin-navigation.config';
 
+import { UserProfileModalComponent } from '../../../shared/components/user-profile-modal/user-profile-modal.component';
+
 @Component({
   selector: 'app-admin-layout',
   standalone: true,
-  imports: [CommonModule, RouterModule, TranslateModule, HasRoleDirective, AppIconComponent, SidebarComponent],
+  imports: [CommonModule, RouterModule, TranslateModule, HasRoleDirective, AppIconComponent, SidebarComponent, UserProfileModalComponent],
   templateUrl: './admin-layout.component.html',
   styleUrls: ['./admin-layout.component.css', '../admin-tables.css']
 })
@@ -34,6 +36,7 @@ export class AdminLayoutComponent {
   isSidebarCollapsed = false;
   isUserMenuOpen = false;
   isLangMenuOpen = false;
+  isProfileModalOpen = false;
 
   constructor() {
     this.initSidebarState();

@@ -56,14 +56,18 @@
                             <span class="d-email">{{ user.email }}</span>
                         </div>
                         <div class="dropdown-divider"></div>
-                        <a href="https://www.importadoraeuro.com" target="_blank" rel="noopener" class="dropdown-item">
-                            <span class="icon"><app-icon name="globe" [size]="15"></app-icon></span>
-                            {{ 'ADMIN.GO_TO_WEBSITE' | translate }}
-                            <span class="ext-icon">↗</span>
-                        </a>
+                        <button class="dropdown-item" (click)="isProfileModalOpen = true; isUserMenuOpen = false">
+                            <span class="icon"><app-icon name="user" [size]="15"></app-icon></span>
+                            Editar Mi Perfil
+                        </button>
                         <a routerLink="/portal" class="dropdown-item" (click)="isUserMenuOpen = false">
                             <span class="icon"><app-icon name="layout-dashboard" [size]="15"></app-icon></span>
                             {{ 'ADMIN.GO_TO_PORTAL' | translate }}
+                        </a>
+                        <a href="https://importadoraeuro.com" target="_blank" rel="noopener" class="dropdown-item">
+                            <span class="icon"><app-icon name="globe" [size]="15"></app-icon></span>
+                            {{ 'ADMIN.GO_TO_WEBSITE' | translate }}
+                            <span class="ext-icon">↗</span>
                         </a>
                         <div class="dropdown-divider"></div>
                         <button (click)="logout()" class="dropdown-item logout-item">
@@ -82,3 +86,5 @@
         </div>
     </main>
 </div>
+
+<app-user-profile-modal [isOpen]="isProfileModalOpen" (close)="isProfileModalOpen = false"></app-user-profile-modal>

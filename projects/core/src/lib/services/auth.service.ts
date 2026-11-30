@@ -1,7 +1,7 @@
 import { Injectable, inject, PLATFORM_ID, signal, DestroyRef, isDevMode } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { isPlatformBrowser } from '@angular/common';
-import { Auth, GoogleAuthProvider, signInWithPopup, signOut, user, User, signInWithEmailAndPassword, createUserWithEmailAndPassword, updateProfile } from '@angular/fire/auth';
+import { Auth, GoogleAuthProvider, signInWithPopup, signOut, user, User, signInWithEmailAndPassword, createUserWithEmailAndPassword, updateProfile, sendPasswordResetEmail } from '@angular/fire/auth';
 import { Firestore, doc, setDoc, updateDoc, deleteDoc, collection, query, where, getDocs, getDoc } from '@angular/fire/firestore';
 import { Router } from '@angular/router';
 import { Observable, of, switchMap, firstValueFrom } from 'rxjs';
@@ -10,6 +10,9 @@ import { ToastService } from './toast.service';
 import { UserProfile } from '../models/user.model';
 import { DevConfigService } from './dev-config.service';
 import { StateRegistryService } from './state-registry.service';
+
+import { CustomerImpersonationService } from './customer-impersonation.service';
+import { effect } from '@angular/core';
 
 @Injectable({
   providedIn: 'root'
@@ -24,6 +27,7 @@ export class AuthService {
   private devConfig = inject(DevConfigService);
   private stateRegistry = inject(StateRegistryService);
   private destroyRef = inject(DestroyRef);
+  public impersonation = inject(CustomerImpersonationService);
 
   /** Read attribution from localStorage without injecting AttributionService (avoids cross-lib deps) */
   private readAttribution(): Record<string, any> | null {
@@ -45,11 +49,31 @@ export class AuthService {
   // Full User Profile from Firestore
   userProfile$: Observable<UserProfile | null>;
 
-  // Inspector Signals
+  // Inspector & Context Signals
   readonly currentUser = signal<User | null>(null);
+  readonly realAdminProfile = signal<UserProfile | null>(null);
   readonly currentProfile = signal<UserProfile | null>(null);
 
+  getEffectiveUid(): string | null {
+    return this.impersonation.isImpersonating()
+      ? this.impersonation.impersonatedUid()
+      : (this.currentUser()?.uid || null);
+  }
+
+  get isImpersonating(): boolean {
+    return this.impersonation.isImpersonating();
+  }
+
   constructor() {
+    effect(() => {
+      if (this.impersonation.isImpersonating()) {
+        const imp = this.impersonation.impersonatedProfile();
+        if (imp) this.currentProfile.set(imp);
+      } else {
+        this.currentProfile.set(this.realAdminProfile());
+      }
+    }, { allowSignalWrites: true });
+
     if (isPlatformBrowser(this.platformId)) {
       this.user$ = user(this.auth);
 
@@ -58,6 +82,7 @@ export class AuthService {
         switchMap(firebaseUser => {
           this.currentUser.set(firebaseUser); // Update Inspector
           if (!firebaseUser) {
+            this.realAdminProfile.set(null);
             this.currentProfile.set(null); // Update Inspector
             return of(null);
           }
@@ -69,10 +94,15 @@ export class AuthService {
               .then(snapshot => {
                 if (snapshot.exists()) {
                   const profile = snapshot.data() as UserProfile;
-                  this.currentProfile.set(profile); // Update Inspector
+                  this.realAdminProfile.set(profile);
+                  this.impersonation.initFromSession(profile);
+                  if (!this.impersonation.isImpersonating()) {
+                    this.currentProfile.set(profile); // Update Inspector
+                  }
                   observer.next(profile);
                 } else {
                   if (isDevMode()) console.log('[Auth] No profile document found for uid:', firebaseUser.uid);
+                  this.realAdminProfile.set(null);
                   this.currentProfile.set(null); // Update Inspector
                   observer.next(null);
                 }
@@ -80,6 +110,8 @@ export class AuthService {
               })
               .catch(err => {
                 if (isDevMode()) console.error('[Auth] Firestore profile fetch error:', err);
+                this.realAdminProfile.set(null);
+                this.currentProfile.set(null);
                 observer.next(null);
                 observer.complete();
               });
@@ -181,6 +213,22 @@ export class AuthService {
 
     } catch (error: any) {
       this.handleAuthError(error, 'Registration');
+    }
+  }
+
+  async sendPasswordReset(email: string): Promise<void> {
+    if (!isPlatformBrowser(this.platformId)) return;
+    try {
+      await sendPasswordResetEmail(this.auth, email.trim().toLowerCase());
+      this.toast.success('Se ha enviado un correo con instrucciones para restablecer tu contraseña.');
+    } catch (error: any) {
+      console.error('[AuthService] Send password reset error:', error);
+      let msg = error.message || 'Error desconocido';
+      if (error.code === 'auth/user-not-found') {
+        msg = 'No encontramos una cuenta registrada con este correo.';
+      }
+      this.toast.error('Error al enviar recuperación de contraseña: ' + msg);
+      throw error;
     }
   }
 

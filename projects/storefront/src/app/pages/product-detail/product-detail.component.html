@@ -3,7 +3,7 @@
     <nav class="breadcrumb">
         <a routerLink="/">{{ 'PRODUCT_DETAIL.BREADCRUMB_HOME' | translate }}</a>
         <span class="separator">›</span>
-        <a routerLink="/catalogo">{{ 'PRODUCT_DETAIL.BREADCRUMB_CATALOG' | translate }}</a>
+        <a routerLink="/comprar">{{ 'PRODUCT_DETAIL.BREADCRUMB_CATALOG' | translate }}</a>
         <span class="separator">›</span>
         <span class="current">{{ product.name[activeLang] || product.name.es }}</span>
     </nav>
@@ -50,22 +50,46 @@
             </div>
 
             <!-- Tech Specs Bar (Compact) -->
-            <div class="tech-specs-bar">
-                <div class="tech-spec-item">
+            <div class="tech-specs-bar" *ngIf="product.specifications['width'] || product.specifications['diameter']">
+                <div class="tech-spec-item" *ngIf="product.specifications['width'] || product.specifications['diameter']">
                     <span class="tech-label">{{ 'PRODUCT_DETAIL.TIRE_SIZE' | translate }}</span>
-                    <span class="tech-value">{{ product.specifications['width'] }}/{{
-                        product.specifications['aspectRatio'] }}R{{ product.specifications['diameter'] }}</span>
+                    <span class="tech-value">
+                        <ng-container *ngIf="product.specifications['aspectRatio']; else bikeTechSize">
+                            {{ product.specifications['width'] }}/{{ product.specifications['aspectRatio'] }}R{{ product.specifications['diameter'] }}
+                        </ng-container>
+                        <ng-template #bikeTechSize>
+                            {{ product.specifications['diameter'] ? product.specifications['diameter'] + ' × ' : '' }}{{ product.specifications['width'] }}
+                        </ng-template>
+                    </span>
                 </div>
-                <div class="tech-divider"></div>
-                <div class="tech-spec-item">
-                    <span class="tech-label">{{ 'PRODUCT_DETAIL.LOAD_INDEX' | translate }}</span>
-                    <span class="tech-value">{{ product.specifications['loadIndex'] }}</span>
-                </div>
-                <div class="tech-divider"></div>
-                <div class="tech-spec-item">
-                    <span class="tech-label">{{ 'PRODUCT_DETAIL.SPEED_RATING' | translate }}</span>
-                    <span class="tech-value">{{ product.specifications['speedRating'] }}</span>
-                </div>
+                <ng-container *ngIf="product.specifications['loadIndex']">
+                    <div class="tech-divider"></div>
+                    <div class="tech-spec-item">
+                        <span class="tech-label">{{ 'PRODUCT_DETAIL.LOAD_INDEX' | translate }}</span>
+                        <span class="tech-value">{{ product.specifications['loadIndex'] }}</span>
+                    </div>
+                </ng-container>
+                <ng-container *ngIf="product.specifications['speedRating']">
+                    <div class="tech-divider"></div>
+                    <div class="tech-spec-item">
+                        <span class="tech-label">{{ 'PRODUCT_DETAIL.SPEED_RATING' | translate }}</span>
+                        <span class="tech-value">{{ product.specifications['speedRating'] }}</span>
+                    </div>
+                </ng-container>
+                <ng-container *ngIf="product.specifications['classification']">
+                    <div class="tech-divider"></div>
+                    <div class="tech-spec-item">
+                        <span class="tech-label">Tipo</span>
+                        <span class="tech-value">{{ product.specifications['classification'] }}</span>
+                    </div>
+                </ng-container>
+                <ng-container *ngIf="product.specifications['tubeless'] !== undefined">
+                    <div class="tech-divider"></div>
+                    <div class="tech-spec-item">
+                        <span class="tech-label">Tubeless</span>
+                        <span class="tech-value">{{ product.specifications['tubeless'] ? 'Sí (TLR)' : 'No (Cámara)' }}</span>
+                    </div>
+                </ng-container>
             </div>
 
             <div class="divider-line"></div>
@@ -81,7 +105,7 @@
 
                 <!-- Add to Cart (Gradient) -->
                 <button class="btn-add-cart-large" (click)="addToCart(product)" [disabled]="!product.inStock">
-                    <span class="btn-icon">🛒</span>
+                    <span class="btn-icon"><app-icon name="cart" [size]="22"></app-icon></span>
                     <span class="btn-text">{{ 'PRODUCT_DETAIL.ADD_TO_CART' | translate }}</span>
                 </button>
 
@@ -101,7 +125,9 @@
             <!-- Trust Signals (MercadoPago) -->
             <div class="trust-signals-row mercadopago-theme">
                 <div class="trust-capsule mp-capsule">
-                    <span class="trust-icon">🛡️</span>
+                    <span class="trust-icon">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path></svg>
+                    </span>
                     <div class="trust-content">
                         <span class="trust-title">Mercado Pago</span>
                         <span class="trust-subtitle">{{ 'PRODUCT_DETAIL.SECURE_PAYMENT' | translate }}</span>
@@ -109,11 +135,15 @@
                 </div>
                 <!-- <div class="trust-divider"></div> -->
                 <div class="trust-capsule">
-                    <span class="trust-icon">💳</span>
+                    <span class="trust-icon">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="1" y="4" width="22" height="16" rx="2" ry="2"></rect><line x1="1" y1="10" x2="23" y2="10"></line></svg>
+                    </span>
                     <span class="trust-text">{{ 'COMMON.TRUST.MSI' | translate }}</span>
                 </div>
                 <div class="trust-capsule">
-                    <span class="trust-icon">🔒</span>
+                    <span class="trust-icon">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg>
+                    </span>
                     <span class="trust-text">{{ 'COMMON.TRUST.PROTECTED' | translate }}</span>
                 </div>
             </div>
@@ -138,34 +168,42 @@
     <div class="specifications-section">
         <h2 class="section-title">{{ 'PRODUCT_DETAIL.SPECIFICATIONS' | translate }}</h2>
         <div class="specs-grid">
-            <div class="spec-row">
+            <div class="spec-row" *ngIf="product.specifications['width']">
                 <span class="spec-label">{{ 'PRODUCT_DETAIL.SPEC_WIDTH' | translate }}</span>
-                <span class="spec-value">{{ product.specifications['width'] }} mm</span>
+                <span class="spec-value">{{ product.specifications['width'] }}</span>
             </div>
-            <div class="spec-row">
+            <div class="spec-row" *ngIf="product.specifications['aspectRatio']">
                 <span class="spec-label">{{ 'PRODUCT_DETAIL.SPEC_ASPECT_RATIO' | translate }}</span>
                 <span class="spec-value">{{ product.specifications['aspectRatio'] }}%</span>
             </div>
-            <div class="spec-row">
+            <div class="spec-row" *ngIf="product.specifications['diameter']">
                 <span class="spec-label">{{ 'PRODUCT_DETAIL.SPEC_DIAMETER' | translate }}</span>
-                <span class="spec-value">{{ product.specifications['diameter'] }}"</span>
+                <span class="spec-value">{{ product.specifications['diameter'] }}</span>
             </div>
-            <div class="spec-row">
+            <div class="spec-row" *ngIf="product.specifications['loadIndex']">
                 <span class="spec-label">{{ 'PRODUCT_DETAIL.SPEC_LOAD_INDEX' | translate }}</span>
                 <span class="spec-value">{{ product.specifications['loadIndex'] }}</span>
             </div>
-            <div class="spec-row">
+            <div class="spec-row" *ngIf="product.specifications['speedRating']">
                 <span class="spec-label">{{ 'PRODUCT_DETAIL.SPEC_SPEED_RATING' | translate }}</span>
                 <span class="spec-value">{{ product.specifications['speedRating'] }}</span>
             </div>
-            <div class="spec-row">
+            <div class="spec-row" *ngIf="product.specifications['construction']">
                 <span class="spec-label">{{ 'PRODUCT_DETAIL.SPEC_CONSTRUCTION' | translate }}</span>
                 <span class="spec-value">{{ product.specifications['construction'] }}</span>
             </div>
-            <div class="spec-row">
+            <div class="spec-row" *ngIf="product.specifications['tubeless'] !== undefined">
                 <span class="spec-label">{{ 'PRODUCT_DETAIL.SPEC_TUBELESS' | translate }}</span>
                 <span class="spec-value">{{ product.specifications['tubeless'] ? ('PRODUCT_DETAIL.SPEC_TUBELESS_YES' |
                     translate) : ('PRODUCT_DETAIL.SPEC_TUBELESS_NO' | translate) }}</span>
+            </div>
+            <div class="spec-row" *ngIf="product.specifications['classification']">
+                <span class="spec-label">Clasificación / Uso</span>
+                <span class="spec-value">{{ product.specifications['classification'] }}</span>
+            </div>
+            <div class="spec-row" *ngIf="product.specifications['ean']">
+                <span class="spec-label">Código EAN</span>
+                <span class="spec-value">{{ product.specifications['ean'] }}</span>
             </div>
         </div>
     </div>

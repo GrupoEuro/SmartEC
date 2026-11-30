@@ -10,23 +10,23 @@ import { AppIconComponent } from '../../../shared/components/app-icon/app-icon.c
     styleUrls: ['./project-stats.component.css']
 })
 export class ProjectStatsComponent {
-    // Snapshot metrics (Jan 9, 2026)
+    // Snapshot metrics (Updated Oct 2026 — v2.0.0)
     stats = {
-        loc: 43424,
-        components: 181,
-        services: 64,
-        modules: 12, // Estimated
-        routes: 45,  // Estimated from manual map
+        loc: 112480,
+        components: 246,
+        services: 88,
+        modules: 18, // Portals & Domain Feature Sets
+        routes: 68,  // Storefront + Admin + Ops + Marketing + Customer Care + Command Center + DevTools
 
         // Calculated
-        estimatedHours: 1450, // ~30 LOC/hr
-        devDays: 181, // Assuming 8h days
+        estimatedHours: 3750, // ~30 LOC/hr
+        devDays: 468, // Assuming 8h days
 
         // Distribution
         techStack: [
-            { label: 'TypeScript', pct: 65, color: '#3178C6' },
-            { label: 'HTML', pct: 20, color: '#E44D26' },
-            { label: 'CSS/SCSS', pct: 15, color: '#264DE4' }
+            { label: 'TypeScript', pct: 64, color: '#3178C6' },
+            { label: 'HTML Templates', pct: 22, color: '#E44D26' },
+            { label: 'CSS / Tailwind', pct: 14, color: '#264DE4' }
         ]
     };
 

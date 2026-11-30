@@ -15,7 +15,8 @@
     "FIRST": "Primera Página",
     "PREVIOUS": "Página Anterior",
     "NEXT": "Página Siguiente",
-    "LAST": "Última Página"
+    "LAST": "Última Página",
+    "ITEMS_PER_PAGE": "Elementos por página"
   },
   "NAVBAR": {
     "HOME": "Inicio",
@@ -27,7 +28,8 @@
     "DISTRIBUTOR_CTA": "¿Quieres ser Distribuidor?",
     "SEARCH_PLACEHOLDER": "Buscar por marca, medida o modelo...",
     "NO_RESULTS": "No encontramos resultados para",
-    "TRY_SEARCH": "Intenta con \"Michelin\", \"205/55\" o \"Deportiva\""
+    "TRY_SEARCH": "Intenta con \"Michelin\", \"205/55\" o \"Deportiva\"",
+    "MY_ACCOUNT": "Mi Cuenta"
   },
   "AUTH": {
     "WELCOME_BACK": "Bienvenido de nuevo",
@@ -70,7 +72,8 @@
     "SUBTOTAL": "Subtotal",
     "TAX_NOTE": "Impuestos y envío calculados al finalizar compra",
     "CHECKOUT_SECURELY": "Pagar de forma Segura 🔒",
-    "CONFIRM_REMOVE": "¿Eliminar este producto del carrito?"
+    "CONFIRM_REMOVE": "¿Eliminar este producto del carrito?",
+    "TOTAL": "Total del Carrito"
   },
   "PRODUCT_DETAIL": {
     "BREADCRUMB_HOME": "Inicio",
@@ -98,8 +101,8 @@
     "SPEC_SPEED_RATING": "Velocidad",
     "SPEC_CONSTRUCTION": "Construcción",
     "SPEC_TUBELESS": "Tipo de Montaje",
-    "SPEC_TUBELESS_YES": "Tubeless (Sin Cámara)",
-    "SPEC_TUBELESS_NO": "Tube Type (Con Cámara)",
+    "SPEC_TUBELESS_YES": "Sin Cámara (Tubeless)",
+    "SPEC_TUBELESS_NO": "Requiere Cámara",
     "TABS": {
       "OVERVIEW": "Descripción General",
       "FEATURES": "Características Clave",
@@ -160,7 +163,16 @@
     "BUY_AGAIN": "Comprar de nuevo",
     "MANAGE_LOCATIONS": "Administrar direcciones",
     "EDIT_PROFILE": "Editar perfil",
-    "SECURE_SSL": "Pago Seguro SSL"
+    "SECURE_SSL": "Pago Seguro SSL",
+    "CONTINUE_SHIPPING_OPTION": "Continuar a Métodos de Envío",
+    "SHIPPING_METHOD": "Método de Envío",
+    "CALCULATING_RATES": "Calculando tarifas de envío...",
+    "RETRY": "Reintentar",
+    "FREE_SHIPPING_QUALIFIED": "¡Califica para Envío Gratis!",
+    "EMPTY_CART": "Tu carrito está vacío",
+    "COUPON_PLACEHOLDER": "Código de cupón...",
+    "APPLY": "Aplicar",
+    "DISCOUNT": "Descuento"
   },
   "CATALOG_QUICK_VIEW_BTN": "Vista Rápida",
   "PORTAL": {
@@ -184,8 +196,8 @@
       "DESC": "Gestión de usuarios, seguridad y configuración del sistema."
     },
     "HELP": {
-      "TITLE": "Ayuda y Soporte",
-      "DESC": "Recursos, guías y documentación del sistema."
+      "TITLE": "Centro de Ayuda y Operaciones",
+      "DESC": "Manual Maestro de Operación, guías de procesos y glosario técnico de Grupo Euro."
     },
     "DEV_TOOLS": {
       "TITLE": "Herramientas de Desarrollador",
@@ -264,7 +276,9 @@
       "COUNT": "Cantidad",
       "PRODUCT": "Producto",
       "SEGMENT": "Segmento",
-      "UNITS": "Unidades"
+      "UNITS": "Unidades",
+      "NEW_CUSTOMERS": "Clientes Nuevos",
+      "RETURNING_CUSTOMERS": "Clientes Recurrentes"
     },
     "TRENDS": {
       "TODAY": "Hoy",
@@ -378,7 +392,7 @@
       },
       "PRIORITY": {
         "LOW": "Baja",
-        "NORMAL": "Normal",
+        "NORMAL": "Prioridad Normal",
         "HIGH": "Alta",
         "URGENT": "Urgente"
       },
@@ -652,7 +666,7 @@
       "POTENTIAL_LOSS": "Pérdida Potencial",
       "DEAD_STOCK_REPORT": "Reporte de Stock Muerto",
       "STAGNANT_PRODUCTS": "productos estancados",
-      "STOCK": "Stock",
+      "STOCK": "Existencias",
       "VALUE_EST": "Valor Est.",
       "STATUS": "Estado",
       "ZERO_SALES": "0 Ventas (90 días)",
@@ -665,9 +679,9 @@
         "OUT_OF_STOCK": "Sin Stock"
       },
       "REPORT": {
-        "TITLE": "Reporte de Análisis de Inventario",
+        "TITLE": "Reporte de Analíticas de Inventario",
         "GENERATED": "Generado el",
-        "SECTION_METRICS": "Métricas Clave",
+        "SECTION_METRICS": "Métricas Principales",
         "SECTION_LOW_STOCK": "Alertas de Stock Bajo",
         "SECTION_REORDER": "Recomendaciones de Recompra",
         "COL_PRODUCT": "Producto",
@@ -2540,6 +2554,7 @@
         "WAREHOUSES": "Almacenes",
         "COMMERCIAL": "Comercial",
         "CUSTOMERS": "Clientes",
+        "DISTRIBUTORS": "Solicitudes de Distribuidores",
         "PROMOTIONS": "Promociones",
         "PROCUREMENT": "Compras",
         "PURCHASE_ORDERS": "Órdenes de Compra"
@@ -3925,7 +3940,17 @@
         "CHAT_HINT": "Habilita el widget de chat de soporte al cliente en la tienda.",
         "PROMO": "Barra de Anuncios",
         "PROMO_TEXT": "Texto del Anuncio",
-        "PROMO_TEXT_PLACEHOLDER": "Ej. ¡Envío gratis en compras mayores a $999!"
+        "PROMO_TEXT_PLACEHOLDER": "Ej. ¡Envío gratis en compras mayores a $999!",
+        "WA_CONFIG_TITLE": "Botón de WhatsApp y Mensajes Prellenados",
+        "WA_CONFIG_SUB": "Personaliza la etiqueta del botón flotante y las plantillas de mensaje cuando un cliente escribe desde la tienda",
+        "WA_FLOATING_LABEL": "Etiqueta del Botón Flotante",
+        "WA_FLOATING_HINT": "Texto que se muestra en la píldora flotante de WhatsApp (ej. ¿Dudas? Escríbenos).",
+        "WA_DEFAULT_MSG": "Mensaje General Predeterminado",
+        "WA_DEFAULT_HINT": "Mensaje prellenado al hacer clic desde Inicio, Catálogo, Encabezado o el botón flotante con carrito vacío.",
+        "WA_PRODUCT_MSG": "Plantilla desde Página de Producto",
+        "WA_PRODUCT_HINT": "Usa {{product}} para insertar automáticamente el nombre y SKU de la llanta que está viendo el cliente.",
+        "WA_CART_MSG": "Plantilla con Carrito Activo",
+        "WA_CART_HINT": "Usa {{count}} para el total de piezas y {{items}} para el listado de llantas en su carrito."
       },
       "SEO": {
         "TITLE": "SEO y Metadatos",
@@ -3970,14 +3995,14 @@
           "SEGMENT": "Segmento",
           "DAYS_SINCE": "Días Desde",
           "ORDERS": "Pedidos",
-          "LTV": "Ltv"
+          "LTV": "Valor Acumulado (LTV)"
         }
       },
       "COHORTS": {
         "TITLE": "Mapa de Retención (Cohortes)",
         "INFO_TITLE": "Info Title",
         "INFO_DESC": "Info Desc",
-        "LEGEND": "Legend",
+        "LEGEND": "Leyenda de Cohortes",
         "TABLE": {
           "COHORT": "Cohorte",
           "USERS": "Usuarios",
@@ -3994,9 +4019,9 @@
         }
       },
       "CHARTS": {
-        "ACQUISITION": "Acquisition",
+        "ACQUISITION": "Adquisición de Clientes",
         "ACQUISITION_DESC": "Acquisition Desc",
-        "SEGMENTATION": "Segmentation"
+        "SEGMENTATION": "Segmentación de Clientes"
       }
     },
     "SUBTITLE": "Panel de control y análisis de negocio"
@@ -4057,7 +4082,7 @@
       }
     },
     "ORDERS": {
-      "ORDERS": "pedidos",
+      "ORDERS": "Pedidos",
       "CREATE_ORDER": "Crear Pedido",
       "ORDER_NUMBER": "Núm. Pedido",
       "DATE": "Fecha",
@@ -4104,7 +4129,8 @@
         "PENDING_PAYMENT": "Pago Pendiente",
         "PAID": "Pagado",
         "PAYMENT_FAILED": "Pago Rechazado",
-        "REFUND_PENDING": "Reembolso en Revisión"
+        "REFUND_PENDING": "Reembolso en Revisión",
+        "NOT_DELIVERED": "No Entregado"
       },
       "QUICK_ACTIONS": "Acciones Rápidas",
       "START_PROCESSING": "Iniciar Proceso",
@@ -4244,7 +4270,9 @@
       "SEARCH_PLACEHOLDER": "Buscar promociones...",
       "COUNT_LABEL": "promociones",
       "ITEMS_PER_PAGE": "Por página",
-      "SHOWING_ITEMS": "Mostrando {{start}}–{{end}} de {{total}} promociones"
+      "SHOWING_ITEMS": "Mostrando {{start}}–{{end}} de {{total}} promociones",
+      "ACTIVE_STATUS": "Activa",
+      "INACTIVE_STATUS": "Inactiva"
     },
     "TITLE": "Operaciones",
     "LOGOUT": "Cerrar Sesión",
@@ -4267,6 +4295,8 @@
       "TITLE": "Operaciones",
       "FULFILLMENT": "Cumplimiento de Pedidos",
       "ORDER_QUEUE": "Cola de Pedidos",
+      "INVOICING": "Facturación",
+      "CHANNEL_LISTINGS": "Mapeo de SKUs por Canal",
       "INVENTORY": "Inventario",
       "LOOKUP": "Búsqueda de Inventario",
       "KARDEX": "Kardex",
@@ -4292,6 +4322,7 @@
       "SMART_PRICE_GRID": "Cuadrícula Inteligente de Precios",
       "COMMERCIAL": "Comercial",
       "CUSTOMERS": "Clientes",
+      "DISTRIBUTORS": "Solicitudes de Distribuidores",
       "PROMOTIONS": "Promociones"
     },
     "DASHBOARD_TITLE": "Tablero de Operaciones",
@@ -4426,7 +4457,8 @@
       "MANAGE": "Administrar",
       "CHANGES_DISCARDED": "Cambios descartados",
       "CREATE": "Crear",
-      "UPDATE": "Actualizar"
+      "UPDATE": "Actualizar",
+      "ITEMS_PER_PAGE": "Elementos por página"
     },
     "BLOG": {
       "FORM": {
@@ -4505,7 +4537,20 @@
     },
     "CATALOG_OVERVIEW": {
       "TITLE": "Resumen del Catálogo",
-      "SUBTITLE": "Visualización jerárquica de todos los productos"
+      "SUBTITLE": "Visualización jerárquica de todos los productos y estructuras del catálogo",
+      "NODES": {
+        "SYSTEM_ANOMALIES": "Anomalías del Sistema",
+        "UNUSED_BRANDS": "Marcas Sin Uso",
+        "UNUSED_CATEGORIES": "Categorías Sin Uso",
+        "UNKNOWN_TYPE": "Productos de Tipo Desconocido",
+        "NO_BRAND": "Sin Marca Asignada",
+        "NO_CATEGORY": "Sin Categoría Asignada",
+        "UNCATEGORIZED": "Sin Categorizar"
+      },
+      "TOTAL_BRANDS": "Total de Marcas",
+      "TOTAL_CATEGORIES": "Total de Categorías",
+      "TOTAL_PRODUCTS": "Total de Productos",
+      "ANOMALIES_DETECTED": "Anomalías Detectadas"
     },
     "CATEGORIES": {
       "SECTION_BASIC": "Información Básica",
@@ -4719,9 +4764,12 @@
         "FILTER_ORDER": "Órdenes",
         "FILTER_CART": "Carrito",
         "FILTER_QR": "QR",
+        "FILTER_QR_SCAN": "Escaner QR",
         "FILTER_WA": "WhatsApp",
+        "FILTER_WHATSAPP": "WhatsApp",
         "FILTER_ACCOUNT": "Cuenta",
         "FILTER_NEWS": "Newsletter",
+        "FILTER_NEWSLETTER": "Newsletter",
         "EMPTY_TITLE": "No hay actividad registrada aún",
         "EMPTY_DETAIL": "Los eventos aparecerán aquí a medida que el cliente interactúe con la tienda.",
         "SEE_ORDER": "Ver orden →",
@@ -5111,7 +5159,33 @@
       "TRY_ADJUSTING_FILTERS": "Intenta ajustar los filtros de búsqueda",
       "ADD_TO_CART": "Agregar al Carrito",
       "VIEW_DETAILS": "Ver Detalles",
-      "SEARCH_PLACEHOLDER": "Buscar productos..."
+      "SEARCH_PLACEHOLDER": "Buscar productos...",
+      "AVAILABILITY": "Disponibilidad",
+      "IN_STOCK_ONLY": "Solo en Stock",
+      "PRODUCT_FOUND_SINGULAR": "producto encontrado",
+      "PRODUCT_FOUND_PLURAL": "productos encontrados",
+      "GRID_VIEW": "Vista de Cuadrícula",
+      "LIST_VIEW": "Vista de Lista",
+      "BADGE_NEW": "NUEVO",
+      "BADGE_HOT": "POPULAR",
+      "REMOVE_FAVORITE": "Quitar de Favoritos",
+      "ADD_FAVORITE": "Agregar a Favoritos",
+      "COMBOS_TITLE": "Combos y Paquetes de Llantas",
+      "COMBO_SUBTITLE": "Ahorra comprando pares o juegos completos",
+      "COMBO_LABEL": "COMBO ETIQUETA",
+      "PRODUCTS_INCLUDED": "Productos Incluidos",
+      "IVA_INCLUDED": "IVA Incluido",
+      "COMBO_INCLUDES": "Incluye",
+      "MORE": "más",
+      "COMBO_VIEW_BTN": "Ver Combo",
+      "SHOWING": "Mostrando",
+      "OF": "de",
+      "PRODUCTS": "productos",
+      "PREVIOUS_PAGE": "Página Anterior",
+      "PREVIOUS": "Anterior",
+      "NEXT_PAGE": "Página Siguiente",
+      "NEXT": "Siguiente",
+      "BACK_TOP": "Volver arriba"
     },
     "SEO_PREVIEW": {
       "DESCRIPTION": "Descripción",
@@ -5225,7 +5299,7 @@
     "DASHBOARD_V2": {
       "BUTTONS": {
         "SMART_BUILDER": "Smart Builder",
-        "CALENDAR": "Calendar"
+        "CALENDAR": "Calendario"
       },
       "LOADING": "Cargando",
       "KPIS": {
@@ -5240,10 +5314,10 @@
       "CHARTS": {
         "MARGIN_DISTRIBUTION": "Margin Distribution",
         "LEGEND": {
-          "CRITICAL": "Critical",
-          "LOW": "Low",
-          "HEALTHY": "Healthy",
-          "HIGH": "High"
+          "CRITICAL": "Crítico",
+          "LOW": "Bajo",
+          "HEALTHY": "Saludable",
+          "HIGH": "Alto"
         }
       },
       "ATTENTION": {
@@ -5258,105 +5332,111 @@
     }
   },
   "PRODUCT_TYPES": {
+    "TITLE": "Tipos de Producto",
+    "SUBTITLE": "Gestión de plantillas de tipos de producto y sus especificaciones",
+    "NEW_TYPE": "Nuevo Tipo de Producto",
+    "SEARCH_PLACEHOLDER": "Buscar tipo de producto...",
+    "SYSTEM_TYPES": "Tipos del Sistema",
+    "PROTECTED_BADGE": "Protegido",
+    "SYSTEM_DESCRIPTION": "Tipos predefinidos del sistema que no pueden eliminarse",
+    "CUSTOM_TYPES": "Tipos Personalizados",
+    "CUSTOM_DESCRIPTION": "Tipos de producto creados a la medida para el catálogo",
+    "NO_SYSTEM_FOUND": "No se encontraron tipos del sistema para {{ query }}",
+    "NO_CUSTOM_FOUND": "No se encontraron tipos personalizados para {{ query }}",
+    "NO_CUSTOM_YET": "Aún no hay tipos personalizados",
+    "CREATE_FIRST": "Crea tu primer tipo de producto personalizado para expandir tu catálogo",
+    "ACTIONS": {
+      "VIEW": "Ver",
+      "EDIT": "Editar",
+      "DUPLICATE": "Duplicar",
+      "HIDE": "Ocultar",
+      "SHOW": "Mostrar",
+      "DELETE": "Eliminar"
+    },
     "FORM": {
-      "BACK": "Back",
-      "LOADING": "Cargando",
-      "BASIC_INFO": "Basic Info",
-      "TEMPLATE_ID": "Template Id",
-      "TEMPLATE_ID_HINT": "Template Id Hint",
-      "NAME_EN": "Name En",
-      "NAME_ES": "Name Es",
-      "ICON": "Icon",
-      "ICON_HINT": "Icon Hint",
-      "ACTIVE_STATUS": "Active Status",
-      "SPEC_FIELDS": "Spec Fields",
-      "SPEC_DESCRIPTION": "Spec Description",
-      "ADD_CUSTOM": "Add Custom",
-      "QUICK_TEMPLATES": "Quick Templates",
-      "TEMPLATE_DESCRIPTION": "Template Description",
+      "EDIT_TITLE": "Editar Tipo de Producto",
+      "EDIT_SUBTITLE": "Personaliza el esquema de especificaciones y campos técnicos de este tipo de producto",
+      "NEW_TITLE": "Crear Nuevo Tipo de Producto",
+      "NEW_SUBTITLE": "Define un nuevo tipo de producto con su plantilla de especificaciones",
+      "SHOW_TEMPLATES": "Ver Plantillas Rápidas",
+      "HIDE_TEMPLATES": "Ocultar Plantillas",
+      "BACK": "Volver",
+      "LOADING": "Cargando esquema...",
+      "BASIC_INFO": "Información Básica",
+      "TEMPLATE_ID": "ID de Plantilla",
+      "TEMPLATE_ID_HINT": "Identificador único en minúsculas sin espacios (ej. tire, rim, helmet)",
+      "NAME_EN": "Nombre en Inglés",
+      "NAME_ES": "Nombre en Español",
+      "ICON": "Icono Emoji",
+      "ICON_HINT": "Emoji representativo para este tipo de producto (ej. 🛞, 🛞, 🪖, 🔋)",
+      "ACTIVE_STATUS": "Estado del Tipo de Producto",
+      "SPEC_FIELDS": "Campos de Especificaciones Técnicas",
+      "SPEC_DESCRIPTION": "Estructura de atributos técnicos y filtros para este tipo de producto",
+      "ADD_CUSTOM": "+ Agregar Campo Personalizado",
+      "QUICK_TEMPLATES": "Plantillas Rápidas Predefinidas",
+      "TEMPLATE_DESCRIPTION": "Selecciona una plantilla para cargar especificaciones automáticamente",
       "STATS": {
-        "TOTAL": "Total",
-        "REQUIRED": "Required",
-        "SEARCHABLE": "Searchable",
-        "FILTERABLE": "Filterable"
+        "TOTAL": "Campos Totales",
+        "REQUIRED": "Obligatorios",
+        "SEARCHABLE": "Buscables",
+        "FILTERABLE": "Filtrables"
       },
       "FIELD": {
-        "LABEL_EN": "Label En",
-        "LABEL_ES": "Label Es",
-        "KEY": "Key",
-        "KEY_HINT": "Key Hint",
-        "TYPE": "Type",
-        "UNIT": "Unit",
-        "UNIT_HINT": "Unit Hint",
-        "DISPLAY_ORDER": "Display Order",
-        "DISPLAY_ORDER_HINT": "Display Order Hint",
-        "OPTIONS": "Options",
-        "OPTIONS_HINT": "Options Hint",
-        "MIN_VALUE": "Min Value",
-        "MAX_VALUE": "Max Value",
-        "REQUIRED": "Required",
-        "SEARCHABLE": "Searchable",
-        "FILTERABLE": "Filterable"
+        "LABEL_EN": "Etiqueta en Inglés",
+        "LABEL_ES": "Etiqueta en Español",
+        "KEY": "Clave del Campo",
+        "KEY_HINT": "Identificador único de propiedad (ej. load_index, speed_rating)",
+        "TYPE": "Tipo de Dato",
+        "UNIT": "Unidad de Medida",
+        "UNIT_HINT": "Ej. mm, kg, V, Ah, PSI",
+        "DISPLAY_ORDER": "Orden de Visualización",
+        "DISPLAY_ORDER_HINT": "Posición del campo en los formularios",
+        "OPTIONS": "Opciones Seleccionables",
+        "OPTIONS_HINT": "Valores separados por comas",
+        "MIN_VALUE": "Valor Mínimo",
+        "MAX_VALUE": "Valor Máximo",
+        "REQUIRED": "Campo Obligatorio",
+        "SEARCHABLE": "Incluir en Búsqueda",
+        "FILTERABLE": "Mostrar como Filtro"
       },
       "EMPTY_STATE": {
         "TITLE": "Construyamos el esquema de tu producto",
-        "DESCRIPTION": "Description",
-        "ADD_FIRST": "Add First",
-        "EXAMPLES": "Examples",
-        "EXAMPLE_1": "Example 1",
-        "EXAMPLE_2": "Example 2",
-        "EXAMPLE_3": "Example 3",
-        "EXAMPLE_4": "Example 4",
-        "EXAMPLE_5": "Example 5",
-        "EXAMPLE_6": "Example 6"
+        "DESCRIPTION": "Agrega campos técnicos o selecciona una plantilla predefinida para comenzar",
+        "ADD_FIRST": "+ Agregar Primer Campo",
+        "EXAMPLES": "Plantillas de Ejemplo",
+        "EXAMPLE_1": "Neumáticos / Llantas",
+        "EXAMPLE_2": "Cascos de Protección",
+        "EXAMPLE_3": "Baterías Automotrices",
+        "EXAMPLE_4": "Rines y Alumnio",
+        "EXAMPLE_5": "Refacciones y Partes",
+        "EXAMPLE_6": "Accesorios Generales"
       },
       "ACTIONS": {
         "CANCEL": "Cancelar",
         "CREATE": "Crear Tipo de Producto",
         "SAVE": "Guardar Cambios",
-        "SAVED": "¡Guardado!",
+        "SAVED": "¡Guardado Exitosamente!",
         "SAVING": "Guardando..."
       },
       "HELP": {
-        "FIELD_KEY": "Field Key",
-        "TYPE": "Type",
-        "UNIT": "Unit",
-        "OPTIONS": "Options",
-        "MIN_MAX": "Min Max",
-        "REQUIRED": "Required",
-        "SEARCHABLE": "Searchable",
-        "FILTERABLE": "Filterable"
+        "FIELD_KEY": "Identificador único que se guardará en la base de datos",
+        "TYPE": "Formatos permitidos: Texto, Número, Selección o Booleano",
+        "UNIT": "Símbolo de unidad que se mostrará junto al valor",
+        "OPTIONS": "Opciones válidas para desplegables",
+        "MIN_MAX": "Límites numéricos para validación",
+        "REQUIRED": "El producto no podrá guardarse sin este campo",
+        "SEARCHABLE": "Permite encontrar productos buscando por este atributo",
+        "FILTERABLE": "Aparecerá en los filtros laterales de la tienda"
       },
-      "DUPLICATE_WARNING": "Duplicate Warning",
+      "DUPLICATE_WARNING": "Ya existe una plantilla con este ID o nombre",
       "ACTIVE": "Activo",
       "HIDDEN": "Oculto"
-    },
-    "TITLE": "Tipos de Producto",
-    "SUBTITLE": "Gestión de plantillas de tipos de producto y sus especificaciones",
-    "NEW_TYPE": "New Type",
-    "SYSTEM_TYPES": "System Types",
-    "PROTECTED_BADGE": "Protected Badge",
-    "SYSTEM_DESCRIPTION": "System Description",
-    "ACTIONS": {
-      "VIEW": "View",
-      "DUPLICATE": "Duplicate",
-      "EDIT": "Editar",
-      "DELETE": "Eliminar",
-      "HIDE": "Ocultar",
-      "SHOW": "Mostrar"
-    },
-    "CUSTOM_TYPES": "Custom Types",
-    "CUSTOM_DESCRIPTION": "Custom Description",
-    "NO_CUSTOM_YET": "No Custom Yet",
-    "CREATE_FIRST": "Create First",
-    "SEARCH_PLACEHOLDER": "Buscar tipos de producto...",
-    "NO_SYSTEM_FOUND": "No System Found",
-    "NO_CUSTOM_FOUND": "No Custom Found"
+    }
   },
   "WEBSITE_SETTINGS": {
     "TABS": {
-      "GENERAL": "General",
-      "SOCIAL": "Social",
+      "GENERAL": "Configuración General",
+      "SOCIAL": "Redes Sociales",
       "HOURS": "Horario",
       "FEATURES": "Funciones",
       "SEO": "SEO",
@@ -5364,7 +5444,7 @@
     },
     "GENERAL": {
       "TITLE": "Información General",
-      "COMPANY": "Company",
+      "COMPANY": "Información de la Empresa",
       "COMPANY_HELP": "Company Help",
       "BRAND_ASSETS": "Brand Assets",
       "LOGO": "Logo",
@@ -5373,7 +5453,7 @@
       "FAVICON": "Favicon",
       "FAVICON_HINT": "Favicon Hint",
       "PHONE": "Teléfono",
-      "WHATSAPP": "Whatsapp",
+      "WHATSAPP": "Número de WhatsApp",
       "EMAIL": "Correo Electrónico",
       "EMAIL_SUGGESTION": "Email Suggestion",
       "ADDRESS": "Dirección",
@@ -5416,11 +5496,11 @@
       "PRESET_24X7": "Preset 24x7",
       "COPY_TO_WEEKDAYS": "Copy To Weekdays",
       "SET_ALL_SAME": "Set All Same",
-      "RESET": "Reset",
+      "RESET": "Restablecer Horarios",
       "INVALID_TIME_RANGE": "Invalid Time Range",
       "PREVIEW_TITLE": "Preview Title",
       "PREVIEW_SUBTITLE": "Preview Subtitle",
-      "CLOSED": "Closed",
+      "CLOSED": "Cerrado",
       "APPLIED_TO_ALL": "Horario aplicado a todos los días",
       "COPIED_TO_WEEKDAYS": "Horario copiado de lunes a días de semana",
       "INVALID_FORMAT": "Formato inválido. Usa HH:MM - HH:MM",
@@ -5432,13 +5512,23 @@
     },
     "FEATURES": {
       "TITLE": "Características y Extras",
-      "MAINTENANCE_HINT": "Maintenance Hint",
-      "CHAT_HINT": "Chat Hint",
-      "PROMO_TEXT": "Promo Text",
-      "MAINTENANCE": "Maintenance",
-      "CHAT": "Chat",
-      "PROMO": "Promo",
-      "PROMO_TEXT_PLACEHOLDER": "Texto promocional"
+      "MAINTENANCE_HINT": "Activa esto para cerrar temporalmente la tienda al público. Solo los administradores podrán acceder.",
+      "CHAT_HINT": "Habilita el widget de chat de soporte al cliente en la tienda.",
+      "PROMO_TEXT": "Texto del Anuncio",
+      "MAINTENANCE": "Modo Mantenimiento",
+      "CHAT": "Chat de Soporte en Vivo",
+      "PROMO": "Barra Promocional de la Tienda",
+      "PROMO_TEXT_PLACEHOLDER": "Ej. ¡Envío gratis en compras mayores a $999!",
+      "WA_CONFIG_TITLE": "Botón de WhatsApp y Mensajes Prellenados",
+      "WA_CONFIG_SUB": "Personaliza la etiqueta del botón flotante y las plantillas de mensaje cuando un cliente escribe desde la tienda",
+      "WA_FLOATING_LABEL": "Etiqueta del Botón Flotante",
+      "WA_FLOATING_HINT": "Texto que se muestra en la píldora flotante de WhatsApp (ej. ¿Dudas? Escríbenos).",
+      "WA_DEFAULT_MSG": "Mensaje General Predeterminado",
+      "WA_DEFAULT_HINT": "Mensaje prellenado al hacer clic desde Inicio, Catálogo, Encabezado o el botón flotante con carrito vacío.",
+      "WA_PRODUCT_MSG": "Plantilla desde Página de Producto",
+      "WA_PRODUCT_HINT": "Usa {{product}} para insertar automáticamente el nombre y SKU de la llanta que está viendo el cliente.",
+      "WA_CART_MSG": "Plantilla con Carrito Activo",
+      "WA_CART_HINT": "Usa {{count}} para el total de piezas y {{items}} para el listado de llantas en su carrito."
     },
     "SEO": {
       "TITLE": "SEO y Metadatos",
@@ -5479,11 +5569,11 @@
     "AUTO_SAVING": "Auto Saving",
     "ALL_SAVED": "All Saved",
     "SAVE_ERROR": "Save Error",
-    "UNDO": "Undo",
-    "REDO": "Redo"
+    "UNDO": "Deshacer",
+    "REDO": "Rehacer"
   },
   "COMMON": {
-    "BACK": "Back",
+    "BACK": "Volver",
     "IVA_INCLUDED": "VAT Included",
     "CURRENCY": "MXN",
     "TRUST": {
@@ -5494,7 +5584,9 @@
       "NEW": "New",
       "BESTSELLER": "Bestseller"
     },
-    "REQUIRED": "Requerido"
+    "REQUIRED": "Requerido",
+    "ITEMS_PER_PAGE": "Elementos por página",
+    "ORDER_NUMBER": "Número de Pedido"
   },
   "CLIENTS": {
     "OVERLINE": "Our Clients",
@@ -5550,7 +5642,8 @@
     "PAYMENT_METHODS": "Métodos de Pago",
     "LEGAL": "Legal",
     "COPYRIGHT": "© 2024 Importadora Euro - Part of Grupo Euro. All rights reserved.",
-    "HOURS_TEXT": "Mon-Fri: 9:00am - 7:00pm<br>Saturday: 9:00am - 2:00pm<br>Sunday: Closed"
+    "HOURS_TEXT": "Mon-Fri: 9:00am - 7:00pm<br>Saturday: 9:00am - 2:00pm<br>Sunday: Closed",
+    "LOCATION_TEXT": "Sucursales y Centros de Distribución en México"
   },
   "DISTRIBUTOR": {
     "OVERLINE": "Join Us",
@@ -5575,13 +5668,16 @@
       "VOLUME": "Estimated Monthly Volume",
       "VOLUME_PLACEHOLDER": "Select an option",
       "COMMENTS": "Additional Comments",
-      "COMMENTS_PLACEHOLDER": "Tell us about your business, experience, or any questions you have..."
+      "COMMENTS_PLACEHOLDER": "Tell us about your business, experience, or any questions you have...",
+      "SUBMIT": "Enviar Solicitud"
     }
   },
   "FAQ": {
     "OVERLINE": "FAQ",
     "TITLE": "HAVE QUESTIONS?",
-    "DESCRIPTION": "Answers to the most common questions from our distributors"
+    "DESCRIPTION": "Answers to the most common questions from our distributors",
+    "BTN_LESS": "Ver Menos",
+    "BTN_MORE": "Ver Más"
   },
   "BRANDS": {
     "TITLE": "OUR BRANDS",
@@ -5789,7 +5885,8 @@
     "SUBSCRIBE": {
       "TITLE": "Subscribe",
       "DESC": "Receive the best offers and tips in your inbox.",
-      "PLACEHOLDER": "Your email address"
+      "PLACEHOLDER": "Your email address",
+      "BTN": "Suscribirse"
     },
     "LOADING": "Loading article..."
   },
@@ -5803,7 +5900,8 @@
         "ADDRESSES_TITLE": "Addresses",
         "ADDRESSES_DESC": "Manage shipping locations",
         "PROFILE_TITLE": "Profile",
-        "PROFILE_DESC": "Edit login & name"
+        "PROFILE_DESC": "Edit login & name",
+        "OVERVIEW_TITLE": "Panel Principal"
       },
       "RECENT_ORDERS": {
         "TITLE": "Recent Orders",
@@ -5861,7 +5959,9 @@
       "RESET_PASSWORD": "Reset Password via Email",
       "PHONE_PLACEHOLDER": "+52 55 ...",
       "RFC_PLACEHOLDER": "XAXX010101000",
-      "LEGAL_NAME_PLACEHOLDER": "Your Company S.A. de C.V."
+      "LEGAL_NAME_PLACEHOLDER": "Your Company S.A. de C.V.",
+      "SAVE": "Guardar Cambios",
+      "SAVING": "Guardando..."
     },
     "ADDRESS_BOOK": {
       "TITLE": "Address Book",
@@ -5884,8 +5984,26 @@
         "REF": "Reference / Instructions",
         "SET_DEFAULT": "Set as default address",
         "CANCEL": "Cancel",
-        "SAVE": "Save Address"
-      }
+        "SAVE": "Save Address",
+        "ADD_TITLE": "Agregar Nueva Dirección",
+        "EDIT_TITLE": "Editar Dirección"
+      },
+      "SUCCESS_ADD": "Dirección agregada correctamente",
+      "ERROR_ADD": "Error al agregar la dirección",
+      "SUCCESS_UPDATE": "Dirección actualizada correctamente",
+      "ERROR_UPDATE": "Error al actualizar la dirección",
+      "CONFIRM_DELETE": "¿Estás seguro de que deseas eliminar esta dirección?",
+      "SUCCESS_DELETE": "Dirección eliminada correctamente",
+      "ERROR_DELETE": "Error al eliminar la dirección"
+    },
+    "WISHLIST": {
+      "SUBTITLE": "Productos guardados en tu lista de deseos",
+      "EMPTY_TITLE": "Tu lista de deseos está vacía",
+      "EMPTY_MSG": "Explora nuestro catálogo y guarda las llantas que más te gusten.",
+      "BROWSE_CATALOG": "Explorar Catálogo",
+      "ADD_TO_CART": "Agregar al Carrito",
+      "CLEAR_ALL": "Limpiar Todo",
+      "TITLE": "Lista de Deseos"
     }
   },
   "VALIDATION": {
@@ -5928,23 +6046,32 @@
   },
   "ATTRIBUTION": {
     "TITLE": "Reporte de Atribución",
-    "SUBTITLE": "Ingresos por canal de marketing — modelo de primer toque",
+    "SUBTITLE": "Ingresos y embudo por canal de marketing — modelo de primer toque (órdenes válidas)",
     "LOADING": "Cargando datos de atribución...",
     "KPI": {
-      "SESSIONS": "Sesiones Totales",
-      "CHANNELS": "Canales Rastreados",
-      "ORDERS": "Órdenes Convertidas",
+      "SESSIONS": "Sesiones Web",
+      "CHANNELS": "Canales Activos",
+      "ORDERS": "Órdenes Totales",
+      "WEB_ORDERS": "Órdenes Tienda Web",
       "REVENUE": "Ingresos Atribuidos",
-      "CONV_RATE": "Conversión General",
-      "TOP_SOURCE": "Principal Fuente"
+      "WEB_REVENUE": "Ingresos Tienda Web",
+      "AOV": "Ticket Promedio (AOV)",
+      "CONV_RATE": "Conversión Tienda Web",
+      "TOP_SOURCE": "Fuente Principal"
+    },
+    "MIX": {
+      "STOREFRONT": "Tienda en Línea (Web)",
+      "MARKETPLACE": "Marketplaces (MeLi / Amazon)",
+      "DIRECT_SALES": "POS / Venta Asistida (WhatsApp / Social)"
     },
     "TABLE": {
-      "TITLE": "Desglose por Canal",
+      "TITLE": "Desglose por Canal y Campaña",
       "CHANNEL": "Fuente / Canal",
       "MEDIUM": "Medio",
       "CAMPAIGN": "Campaña",
       "SESSIONS": "Sesiones",
       "CART_ADDS": "Al Carrito",
+      "CART_RATE": "% Carrito",
       "ORDERS": "Órdenes",
       "REVENUE": "Ingresos",
       "AOV": "Ticket Promedio",
@@ -5971,14 +6098,49 @@
       "L6M": "Últ. 6 Meses",
       "L12M": "Últ. 12 Meses",
       "ALL": "Todo el Tiempo"
+    },
+    "MODEL": {
+      "LAST_TOUCH": "Último Toque",
+      "LAST_TOUCH_DESC": "Acredita la orden al último canal antes de la compra",
+      "FIRST_TOUCH": "Primer Toque",
+      "FIRST_TOUCH_DESC": "Acredita la orden al primer canal que descubrió al cliente",
+      "ASSISTED": "Ventas Asistidas",
+      "ASSISTED_DESC": "Órdenes con cupón, WhatsApp o múltiples sesiones previas"
     }
   },
   "MARKETING": {
     "TITLE": "Marketing Hub",
     "SUBTITLE": "Inteligencia de Crecimiento",
     "TOGGLE_SIDEBAR": "Colapsar Menú",
+    "EDIT_PROFILE": "Editar Mi Perfil",
+    "COMMON": {
+      "EXPORT_CSV": "Exportar CSV",
+      "REFRESH": "Actualizar",
+      "LOADING": "Cargando datos...",
+      "VS_PREV": "vs periodo anterior",
+      "GUEST": "Invitado",
+      "REGISTERED": "Registrado",
+      "ALL": "Todos",
+      "NONE": "Ninguno",
+      "YES": "Sí",
+      "NO": "No",
+      "SAVE": "Guardar",
+      "CANCEL": "Cancelar",
+      "BACK": "Volver",
+      "EDIT": "Editar",
+      "VIEW": "Ver",
+      "CLOSE": "Cerrar",
+      "ORDERS": "órdenes",
+      "SESSIONS": "sesiones",
+      "CLICKS": "clics",
+      "IMPRESSIONS": "impresiones",
+      "DAYS": "días",
+      "TOTAL_DAYS": "días totales",
+      "REVENUE": "Ingresos",
+      "AOV": "Ticket Prom."
+    },
     "SIDEBAR": {
-      "DASHBOARD": "Resumen",
+      "DASHBOARD": "Resumen Ejecutivo",
       "SECTION_CAMPAIGNS": "Campañas",
       "CAMPAIGNS": "Todas las Campañas",
       "COUPONS": "Cupones y QR",
@@ -5987,30 +6149,72 @@
       "ATTRIBUTION": "Atribución",
       "WHATSAPP": "WhatsApp Engagement",
       "ABANDONED_CARTS": "Carritos Abandonados",
+      "SEARCH": "Búsquedas y SEO",
       "SECTION_INTELLIGENCE": "Inteligencia de Cliente",
-      "SEGMENTS": "Segmentos"
+      "SEGMENTS": "Segmentos RFM"
     },
     "DASHBOARD": {
-      "TITLE": "Resumen de Marketing",
-      "SUBTITLE": "Resumen de rendimiento en todos los canales de marketing",
-      "LOADING": "Cargando datos de marketing...",
+      "TITLE": "Resumen Ejecutivo de Marketing",
+      "SUBTITLE": "Rendimiento omnicanal, embudo de conversión web y atribución en tiempo real",
+      "LOADING": "Cargando inteligencia de marketing...",
+      "ERROR_LOAD": "No se pudieron cargar los datos. Verifica tus permisos o conexión.",
+      "RETRY": "Reintentar",
       "PERIOD": "Últimos 30 días",
-      "QUICK_TITLE": "Acceso Rápido",
+      "QUICK_TITLE": "Acceso Rápido a Módulos",
+      "VS_PREV": "vs periodo anterior",
       "KPI": {
-        "SESSIONS": "Sesiones",
+        "SESSIONS": "Sesiones Web",
+        "SESSIONS_SUB": "Visitantes únicos en tienda",
         "CART_ADDS": "Al Carrito",
-        "ORDERS": "Órdenes",
-        "REVENUE": "Ingresos",
-        "CONV_RATE": "Tasa Conv.",
-        "ABANDONED": "Abandonados",
+        "CART_ADDS_SUB": "Eventos de intención de compra",
+        "ORDERS": "Órdenes Totales",
+        "ORDERS_WEB_SUB": "Tienda Web",
+        "REVENUE": "Ingresos Totales",
+        "REVENUE_WEB_SUB": "Tienda Web",
+        "AOV": "Ticket Promedio",
+        "AOV_SUB": "Valor promedio por orden",
+        "CONV_RATE": "Conv. Tienda Web",
+        "CONV_RATE_SUB": "Órdenes Web / Sesiones",
+        "ABANDONED": "Carritos Abandonados",
+        "ABANDONED_SUB": "Ingreso en riesgo",
+        "WHATSAPP": "Clics WhatsApp",
+        "WHATSAPP_SUB": "Interacciones de venta asistida",
         "TOP_SOURCE": "Principal Fuente"
+      },
+      "FUNNEL": {
+        "TITLE": "Embudo de Conversión Tienda Web",
+        "SUBTITLE": "Progresión desde visita hasta orden pagada en el periodo seleccionado",
+        "SESSIONS": "Sesiones Iniciadas",
+        "CART_ADDS": "Agregaron al Carrito",
+        "CHECKOUT": "Iniciaron Checkout",
+        "ORDERS": "Órdenes Completadas",
+        "DROP": "caída",
+        "OVERALL_CONV": "Conversión punta a punta"
+      },
+      "SPLIT": {
+        "TITLE": "Composición de Ingresos Omnicanal",
+        "STOREFRONT": "Tienda en Línea (Web)",
+        "MERCADOLIBRE": "MercadoLibre (Full / Classic / Flex)",
+        "POS_SOCIAL": "POS / WhatsApp / Venta Asistida"
+      },
+      "AI_CARD": {
+        "TITLE": "Visibilidad en IA",
+        "VIEW_DETAIL": "Ver detalle →",
+        "LOADING": "Cargando tráfico de motores IA...",
+        "SESSIONS": "Sesiones desde IA",
+        "OF_TOTAL": "% del Tráfico Total",
+        "TOP_ENGINE": "Motor Principal",
+        "CONVERTED": "Usuarios Identificados"
       },
       "QUICK": {
         "ATTRIBUTION": "Reporte de Atribución",
         "ABANDONED_CARTS": "Carritos Abandonados",
         "CAMPAIGNS": "Campañas",
         "COUPONS": "Cupones y QR",
-        "SEGMENTS": "Segmentos"
+        "SEGMENTS": "Segmentos RFM",
+        "WHATSAPP": "WhatsApp Engagement",
+        "AI_ANALYTICS": "Visibilidad en IA",
+        "SEARCH": "Búsquedas y SEO"
       },
       "CHART_SOON": {
         "CHANNEL_MIX": "Mezcla de Canales — Próximamente",
@@ -6032,54 +6236,455 @@
         "CONV_TREND_SUB": "Órdenes por día",
         "SESSION_TIMELINE": "Historial de Sesiones",
         "SESSION_TIMELINE_SUB": "Sesiones únicas por día"
+      },
+      "HEATMAP": {
+        "TITLE": "Mapa de Calor de Ventas",
+        "COMPARE_SUB": "Comparación de canales · actividad por día",
+        "ALL_CHANNELS": "Todos los canales",
+        "VIEW_DAYS": "Días",
+        "VIEW_HOURLY": "Por hora",
+        "VIEW_DAY_HOUR": "Día/Hora",
+        "VIEW_WEEKS": "Semanas",
+        "VIEW_MONTHS": "Meses",
+        "COMPARE": "Comparar",
+        "CHANNEL_COL": "Canal",
+        "TOTAL_COL": "Total",
+        "DAY_HOUR_CORNER": "Día / Hora",
+        "ZONE_DAWN": "Madrugada",
+        "ZONE_MORNING": "Mañana",
+        "ZONE_AFTERNOON": "Tarde",
+        "ZONE_NIGHT": "Noche",
+        "LESS": "Menos",
+        "MORE": "Más",
+        "OPACITY_HINT": "Opacidad = intensidad de ventas por día",
+        "OPACITY_DOW_HINT": "Opacidad = órdenes acumuladas en ese día y hora del período",
+        "ORDERS_UNIT": "órdenes",
+        "DAYS_SHORT": {
+          "MON": "Lun",
+          "TUE": "Mar",
+          "WED": "Mié",
+          "THU": "Jue",
+          "FRI": "Vie",
+          "SAT": "Sáb",
+          "SUN": "Dom"
+        }
+      }
+    },
+    "AI_ANALYTICS": {
+      "TITLE": "Analítica de Visibilidad en IA",
+      "SUBTITLE": "Tráfico, carritos e ingresos generados desde ChatGPT, Perplexity, Claude, Gemini y motores de búsqueda IA",
+      "LOADING": "Cargando datos de visibilidad en IA...",
+      "TF": {
+        "MTD": "Este Mes",
+        "PAST_MONTH": "Mes Anterior",
+        "YTD": "Año Actual",
+        "L6M": "Últ. 6 Meses",
+        "ALL": "Todo el Tiempo"
+      },
+      "KPI": {
+        "SESSIONS": "Sesiones desde IA",
+        "OF_TOTAL": "del Total de Sesiones",
+        "REGISTERED": "Identificados (Login)",
+        "CONV_RATE": "tasa de conversión",
+        "CART_ADDS": "Carritos desde IA",
+        "CART_VALUE": "en intención de compra",
+        "ORDERS_REV": "Ingresos Atribuidos IA",
+        "ORDERS_COUNT": "órdenes completadas",
+        "TOP_SOURCE": "Principal Motor IA",
+        "SESSIONS_FROM_SOURCE": "sesiones de esta fuente"
+      },
+      "CHARTS": {
+        "TIMELINE": "Sesiones de IA en el Tiempo",
+        "SOURCE_BREAKDOWN": "Desglose por Motor de IA"
+      },
+      "TABLES": {
+        "TOP_LANDING": "Principales Páginas de Aterrizaje",
+        "TOP_LOCATIONS": "Principales Ubicaciones",
+        "DEVICE_SPLIT": "Distribución por Dispositivo",
+        "SESSION_LOG": "Registro de Sesiones desde IA",
+        "SESSIONS_UNIT": "sesiones",
+        "COL_SOURCE": "Motor IA",
+        "COL_LANDING": "Página de Entrada",
+        "COL_DEVICE": "Dispositivo",
+        "COL_LOCATION": "Ubicación",
+        "COL_CART": "Carrito",
+        "COL_STATUS": "Estado",
+        "COL_DATE": "Fecha",
+        "STATUS_ORDER": "Compró",
+        "STATUS_CART": "Con Carrito",
+        "STATUS_REGISTERED": "Registrado",
+        "STATUS_ANONYMOUS": "Anónimo"
+      },
+      "EMPTY": {
+        "TITLE": "Aún no se detectan sesiones desde IA en este periodo",
+        "BODY": "Las sesiones provenientes de ChatGPT, Perplexity, Claude, Gemini, Copilot y otros motores aparecerán aquí automáticamente."
+      }
+    },
+    "WHATSAPP": {
+      "TITLE": "WhatsApp Engagement",
+      "SUBTITLE": "Clics en el botón flotante de WhatsApp — atribución, valor de carrito y ventas asistidas",
+      "CONFIGURE_BTN": "Configurar Mensajes",
+      "LOADING": "Cargando eventos de WhatsApp...",
+      "TF": {
+        "7D": "Últimos 7 días",
+        "30D": "Últimos 30 días",
+        "MTD": "Mes Actual",
+        "YTD": "Año Actual",
+        "ALL": "Todo el Tiempo"
+      },
+      "KPI": {
+        "TOTAL_CLICKS": "Clics Totales",
+        "UNIQUE_SESSIONS": "Sesiones Únicas",
+        "MOBILE_PCT": "Desde Móvil",
+        "WITH_CART": "Con Carrito Activo",
+        "OF_CLICKS": "de los clics",
+        "AVG_CART": "Valor Prom. Carrito",
+        "TOTAL_CART_AT_CLICK": "Total en Carritos al Clic",
+        "IDENTIFIED_USERS": "Usuarios con Cuenta",
+        "ASSISTED_ORDERS": "Órdenes WhatsApp / Asistidas",
+        "ASSISTED_REVENUE": "Ingresos Asistidos"
+      },
+      "SECTIONS": {
+        "ORIGIN_PAGES": "Páginas de Origen",
+        "ORIGIN_PAGES_SUB": "¿En qué página estaban cuando hicieron clic?",
+        "TRAFFIC_SOURCE": "Fuente de Tráfico",
+        "TRAFFIC_SOURCE_SUB": "¿Cómo llegaron al sitio antes de contactar?",
+        "RECENT_ACTIVITY": "Actividad Reciente",
+        "RECENT_ACTIVITY_SUB": "Últimos 50 clics registrados"
+      },
+      "TABLE": {
+        "DATE": "Fecha",
+        "PAGE": "Página",
+        "DEVICE": "Dispositivo",
+        "SOURCE": "Fuente / UTM",
+        "CART": "Carrito",
+        "USER": "Usuario",
+        "ORDER_STATUS": "Conversión",
+        "EMPTY_CART": "Vacío",
+        "GUEST": "Visitante",
+        "CONVERTED": "Compró",
+        "NO_DATA": "Sin datos aún",
+        "NO_CLICKS": "No hay clics de WhatsApp en este período"
+      }
+    },
+    "ABANDONED_CARTS": {
+      "TITLE": "Carritos Abandonados",
+      "SUBTITLE": "Recuperación de ingresos — identifica, analiza y contacta clientes con intención de compra",
+      "LIVE": "En vivo",
+      "REFRESH": "Actualizar",
+      "EXPORT_CSV": "Exportar CSV",
+      "KPI": {
+        "TOTAL": "Total Abandonados",
+        "GUEST_SPLIT": "invitados",
+        "AUTH_SPLIT": "registrados",
+        "REVENUE_RISK": "Ingresos en Riesgo",
+        "CHECKOUT_PCT": "llegaron al checkout",
+        "RECOVERABLE": "Contactables Directos",
+        "RECOVERABLE_SUB": "Con email, teléfono o cuenta activa",
+        "AVG_TIME": "Tiempo Prom. en Carrito",
+        "AVG_TIME_SUB": "Desde 1er producto hasta última actividad",
+        "QR_SOURCED": "Origen QR / Cupón",
+        "QR_SOURCED_SUB": "Escaneos físicos con carrito activo"
+      },
+      "FILTERS": {
+        "AUDIENCE": "Audiencia",
+        "ALL": "Todos",
+        "GUEST": "Invitados",
+        "REGISTERED": "Registrados",
+        "TIMEFRAME": "Periodo",
+        "PAST_MONTH": "Mes Ant.",
+        "CART_VALUE": "Valor del Carrito",
+        "SOURCE": "Fuente",
+        "SHOWING": "Mostrando",
+        "CARTS": "carrito(s)"
+      },
+      "TOP_PRODUCTS": {
+        "TITLE": "Productos Más Abandonados",
+        "SUBTITLE": "Ordenados por unidades retenidas en carritos abandonados del periodo",
+        "ABANDONED_TIMES": "unidades abandonadas",
+        "AT_RISK": "en riesgo"
+      },
+      "TABLE": {
+        "SESSION_USER": "Sesión / Cliente",
+        "PRODUCTS": "Productos",
+        "VALUE": "Valor",
+        "STAGE": "Etapa",
+        "SOURCE": "Fuente",
+        "LOCATION": "Ubicación",
+        "LAST_SEEN": "Última Vez",
+        "ACTIONS": "Acciones",
+        "STAGE_CHECKOUT": "Inició Checkout",
+        "STAGE_BROWSING": "En Carrito",
+        "ITEMS": "artículo(s)",
+        "QTY": "Cant.",
+        "TOTAL": "Total",
+        "FIRST_ADDED": "Primer producto agregado",
+        "SESSION_ID": "ID de Sesión",
+        "CAMPAIGN": "Campaña",
+        "TIME_IN_CART": "Tiempo activo",
+        "SESSION_TRAIL": "Ver Recorrido",
+        "WHATSAPP": "WhatsApp",
+        "EMAIL": "Correo"
+      },
+      "EMPTY": {
+        "TITLE": "No se encontraron carritos abandonados",
+        "SUBTITLE": "Intenta ampliar el periodo o ajustar los filtros seleccionados."
+      },
+      "JOURNEY": {
+        "TITLE": "Recorrido de la Sesión",
+        "DURATION": "de sesión",
+        "EVENTS": "evento(s)",
+        "LOADING": "Reconstruyendo el recorrido del cliente…",
+        "EMPTY": "No se encontraron eventos detallados para esta sesión.",
+        "RECOVER_WA": "Recuperar por WhatsApp",
+        "SEND_EMAIL": "Enviar Correo de Recuperación"
       }
     },
     "COUPONS": {
       "MIRROR_TITLE": "Gestión de Cupones y QR",
-      "MIRROR_BODY": "La gestión y creación de cupones está disponible en el panel de administración. La integración completa en Marketing Hub está prevista para la Fase 2.",
+      "MIRROR_BODY": "La gestión y creación de cupones está disponible en el panel de administración.",
       "MIRROR_GO_ADMIN": "Abrir Gestor de Cupones",
       "PHASE2_NOTE": "Fase 2: Los cupones y análisis de QR se integrarán aquí.",
       "TITLE": "Cupones y QR",
-      "SUBTITLE": "Rendimiento de cupones y análisis de escaneos QR",
+      "SUBTITLE": "Rendimiento de cupones promocionales, ingresos atribuidos y análisis de escaneos QR",
       "NEW": "Nuevo Cupón",
+      "TAB_COUPONS": "Cupones",
+      "TAB_QR_REPORT": "Reporte QR",
       "KPI_ACTIVE": "Activos",
       "KPI_USES": "Total Usos",
       "KPI_SCANS": "Escaneos QR",
       "KPI_CONV": "Conv. Escaneo",
+      "KPI_REVENUE": "Ingresos con Cupón",
+      "KPI_DISCOUNT": "Descuento Otorgado",
       "FILTER_ALL": "Todos",
       "FILTER_ACTIVE": "Activos",
       "FILTER_INACTIVE": "Inactivos",
       "FILTER_EXPIRED": "Expirados",
-      "SEARCH": "Buscar código…",
+      "SEARCH": "Buscar código o descripción…",
       "EMPTY": "No se encontraron cupones.",
-      "EDIT": "Editar"
+      "EDIT": "Editar",
+      "CARD": {
+        "STATUS_EXPIRED": "Expirado",
+        "STATUS_INACTIVE": "Inactivo",
+        "STATUS_ACTIVE": "Activo",
+        "MIN_PURCHASE": "Compra mín",
+        "PER_USER": "Por usuario",
+        "MAX_USES": "Usos máx",
+        "EXPIRES": "Vence",
+        "USES": "Usos",
+        "NO_LIMIT": "Sin límite",
+        "SCANS": "Escaneos",
+        "CONV": "Conv.",
+        "REVENUE": "Ingresos",
+        "DISCOUNT": "Descuento",
+        "ORDERS": "Órdenes",
+        "AVG_DISC": "Desc. Prom.",
+        "NO_ORDERS": "Sin órdenes registradas con este cupón aún",
+        "VIEW_SCANS": "Ver escaneos",
+        "DOWNLOAD_QR": "Descargar QR PNG"
+      },
+      "QR_REPORT": {
+        "TF_7D": "7 días",
+        "TF_30D": "30 días",
+        "TF_90D": "90 días",
+        "TF_ALL": "Todo",
+        "EXPORT_CSV": "Exportar CSV",
+        "LOADING": "Analizando escaneos QR...",
+        "KPI_SCANS": "Escaneos Totales",
+        "KPI_SESSIONS": "Sesiones Únicas",
+        "KPI_CART": "Agregaron al Carrito",
+        "KPI_ORDERS": "Órdenes Completadas",
+        "KPI_REVENUE": "Ingresos Atribuidos",
+        "KPI_CONV": "Conversión QR → Orden",
+        "FUNNEL_TITLE": "Embudo de Conversión QR",
+        "STEP_SCANS": "Escaneos QR",
+        "STEP_CART": "Agregaron al Carrito",
+        "STEP_CHECKOUT": "Iniciaron Checkout",
+        "STEP_ORDERS": "Órdenes Completadas",
+        "DROP": "caída",
+        "BY_COUPON_TITLE": "Rendimiento por Cupón",
+        "COL_COUPON": "Cupón",
+        "COL_SCANS": "Escaneos",
+        "COL_CART": "Carritos",
+        "COL_CHECKOUT": "Checkout",
+        "COL_ORDERS": "Órdenes",
+        "COL_REVENUE": "Ingresos",
+        "COL_CONV": "Conv.",
+        "DEVICE_TITLE": "Dispositivos",
+        "CITIES_TITLE": "Principales Ciudades",
+        "NO_GEO": "Sin datos de ubicación",
+        "EMPTY": "No se encontraron escaneos QR en el período seleccionado."
+      },
+      "SCAN_DETAIL": {
+        "BACK": "Volver a Cupones",
+        "SUBTITLE": "Detalle de escaneos QR y conversiones",
+        "EXPORT_CSV": "Exportar CSV",
+        "LOADING": "Cargando escaneos...",
+        "KPI_SCANS": "Escaneos Totales",
+        "KPI_SESSIONS": "Sesiones Únicas",
+        "KPI_CART": "Con Carrito",
+        "KPI_CHECKOUT": "En Checkout",
+        "KPI_ORDERS": "Con Orden",
+        "KPI_REVENUE": "Ingresos Atribuidos",
+        "CHARTS_TIMELINE": "Escaneos por Día (Últimos 30 días)",
+        "CHARTS_DEVICES": "Dispositivos",
+        "CHARTS_CITIES": "Top Ciudades",
+        "CHARTS_BROWSERS": "Navegadores",
+        "LOG_TITLE": "Registro Individual de Escaneos",
+        "FILTER_ALL": "Todos",
+        "FILTER_CONVERTED": "Con Orden",
+        "FILTER_CART": "Con Carrito",
+        "FILTER_BOUNCED": "Sin Acción",
+        "COL_DATE": "Fecha / Hora",
+        "COL_STATUS": "Estado",
+        "COL_USER": "Cliente",
+        "COL_DEVICE": "Dispositivo",
+        "COL_LOCATION": "Ubicación",
+        "COL_CART": "Valor Carrito",
+        "COL_ORDER": "Orden / Ingreso",
+        "STATUS_ORDER": "Orden Completada",
+        "STATUS_CHECKOUT": "Inició Checkout",
+        "STATUS_CART": "Agregó al Carrito",
+        "STATUS_SCAN": "Solo Escaneo",
+        "EMPTY": "No hay escaneos que coincidan con el filtro."
+      },
+      "FORM": {
+        "EDIT_TITLE": "Editar Cupón",
+        "CREATE_TITLE": "Crear Nuevo Cupón",
+        "SUBTITLE": "Configura las reglas de descuento, vigencia y código QR descargable",
+        "BACK": "Volver a Cupones",
+        "DETAILS_SECTION": "Detalles del Cupón",
+        "CODE_LABEL": "Código del Cupón *",
+        "CODE_PLACEHOLDER": "ej. VERANO25",
+        "GENERATE_BTN": "Generar",
+        "CODE_ERROR": "El código es obligatorio (mín. 3 caracteres)",
+        "TYPE_LABEL": "Tipo de Descuento *",
+        "TYPE_PCT": "Porcentaje (%)",
+        "TYPE_FIXED": "Monto Fijo ($ MXN)",
+        "VALUE_LABEL": "Valor del Descuento *",
+        "MIN_ORDER_LABEL": "Compra Mínima ($ MXN)",
+        "MIN_ORDER_PLACEHOLDER": "0 = sin mínimo",
+        "DESC_LABEL": "Descripción (Interna)",
+        "DESC_PLACEHOLDER": "ej. Promo de verano para clientes VIP",
+        "LIMITS_SECTION": "Límites de Uso y Vigencia",
+        "MAX_USES_LABEL": "Usos Totales Máximos",
+        "UNLIMITED_PLACEHOLDER": "Ilimitado",
+        "USES_PER_USER_LABEL": "Usos por Cliente",
+        "START_DATE_LABEL": "Fecha de Inicio *",
+        "EXP_DATE_LABEL": "Fecha de Expiración *",
+        "ACTIVE_LABEL": "Cupón Activo",
+        "ACTIVE_HINT": "Los clientes pueden aplicar este cupón inmediatamente",
+        "QR_PREVIEW": "Vista Previa del QR en Vivo",
+        "OFF_SUFFIX": "DE DESC.",
+        "MIN_ORDER_HINT": "Compra mínima",
+        "SCAN_HINT": "Escanear este QR abre la tienda y aplica el cupón automáticamente",
+        "DOWNLOAD_PNG": "Descargar PNG",
+        "SAVING": "Guardando...",
+        "UPDATE_BTN": "Actualizar Cupón",
+        "CREATE_BTN": "Crear Cupón",
+        "CANCEL_BTN": "Cancelar"
+      },
+      "POSTER": {
+        "BTN": "Póster QR",
+        "TITLE": "Generador de Póster y Sticker QR",
+        "SUBTITLE": "Diseño listo para imprimir en mostrador, taller o empaque con rastreo UTM automático",
+        "BRAND_THEME": "Tema de Marca",
+        "FORMAT": "Formato de Impresión",
+        "FORMAT_POSTER": "Póster Mostrador (Vertical)",
+        "FORMAT_STICKER": "Sticker Cuadrado (1:1)",
+        "HEADLINE": "Titular de Descuento",
+        "CALLOUT": "Mensaje Secundario",
+        "PRINT_BTN": "Imprimir",
+        "DOWNLOAD_BTN": "Descargar PNG Alta Res."
+      }
     },
     "SEGMENTS": {
       "COMING_SOON": "Próximamente",
-      "TITLE": "Segmentos de Clientes",
+      "TITLE": "Segmentos de Clientes (RFM)",
       "BODY": "Segmenta a tus clientes por comportamiento, historial de compras y etapa del ciclo de vida para potenciar campañas personalizadas y flujos automatizados.",
       "F1": "Puntuación RFM (Recencia, Frecuencia, Monetario)",
       "F2": "Constructor de segmentos personalizados con filtros",
       "F3": "Campañas automatizadas por WhatsApp por segmento",
-      "SUBTITLE_LIVE": "Análisis RFM — actualizado automáticamente del historial de pedidos",
-      "KPI_CUSTOMERS": "Clientes",
+      "SUBTITLE_LIVE": "Análisis RFM (Recencia, Frecuencia, Monetario) — calculado en vivo sobre órdenes válidas",
+      "KPI_CUSTOMERS": "Clientes Únicos",
       "KPI_REVENUE": "Ingresos Totales",
       "KPI_AOV": "Ticket Promedio",
+      "KPI_REPEAT_RATE": "Tasa de Recompra",
+      "KPI_REPLENISHMENT": "Ciclo Prom. Recompra",
+      "KPI_LTV": "Valor por Cliente (LTV)",
+      "COHORT": {
+        "TITLE": "Matriz de Retención por Cohorte Mensual y Ciclo de Recompra",
+        "SUBTITLE": "Porcentaje de clientes nuevos por mes que vuelven a comprar en M+1, M+2, M+3 y su valor de vida (LTV)",
+        "DAYS": "días entre compras",
+        "COL_MONTH": "Cohorte (1ª Compra)",
+        "COL_NEW": "Clientes Nuevos",
+        "COL_M1": "Mes +1",
+        "COL_M2": "Mes +2",
+        "COL_M3": "Mes +3",
+        "COL_REPEAT": "Recompra Total",
+        "COL_LTV": "LTV Promedio"
+      },
       "FILTER_ALL": "Todos",
       "CREATE_CAMPAIGN_FOR": "Crear Campaña para",
       "EMPTY_SEGMENT": "No hay clientes en este segmento para el período seleccionado.",
       "COL_CUSTOMER": "Cliente",
       "COL_SEGMENT": "Segmento",
+      "COL_CHANNEL": "Canal Principal",
       "COL_ORDERS": "Órdenes",
-      "COL_REVENUE": "Ingresos",
+      "COL_REVENUE": "Ingresos (LTV)",
+      "COL_AOV": "Ticket Prom.",
       "COL_LAST_ORDER": "Último Pedido",
-      "COL_SCORE": "Puntaje",
-      "KPI_CHAMPIONS": "Champions",
-      "DOCS_PROCESSED": "Órdenes procesadas"
+      "COL_SCORE": "Puntaje RFM",
+      "KPI_CHAMPIONS": "Campeones",
+      "DOCS_PROCESSED": "Órdenes válidas procesadas",
+      "EXPORT_CSV": "Exportar CSV",
+      "SEARCH_PLACEHOLDER": "Buscar por nombre, email o teléfono...",
+      "SHOWING": "Mostrando",
+      "OF": "de",
+      "CUSTOMERS_UNIT": "clientes",
+      "DAYS_AGO": "hace {{days}}d",
+      "TF": {
+        "MTD": "Mes Actual",
+        "PAST_MONTH": "Mes Ant.",
+        "YTD": "Año Actual",
+        "6M": "Últ. 6 Meses",
+        "12M": "Últ. 12 Meses",
+        "ALL": "Todo el Tiempo"
+      },
+      "META": {
+        "champions": {
+          "LABEL": "Campeones",
+          "DESC": "Compraron recientemente, compran seguido y gastan más"
+        },
+        "loyal": {
+          "LABEL": "Clientes Leales",
+          "DESC": "Compran con regularidad y responden bien a promociones"
+        },
+        "at_risk": {
+          "LABEL": "En Riesgo",
+          "DESC": "Solían comprar seguido pero llevan tiempo sin regresar"
+        },
+        "lost": {
+          "LABEL": "Perdidos",
+          "DESC": "Sin compras recientes y baja frecuencia histórica"
+        },
+        "new": {
+          "LABEL": "Nuevos Clientes",
+          "DESC": "Primera compra muy reciente, alto potencial de retención"
+        },
+        "potential": {
+          "LABEL": "Leales Potenciales",
+          "DESC": "Compradores recientes con gasto superior al promedio"
+        },
+        "promising": {
+          "LABEL": "Prometedores",
+          "DESC": "Compraron hace poco pero aún con frecuencia baja"
+        }
+      }
     },
     "CAMPAIGNS": {
       "TITLE": "Campañas",
-      "SUBTITLE": "Programa tomas visuales y campañas estacionales",
+      "SUBTITLE": "Programa tomas visuales, temas estacionales, cupones y seguimiento de pauta publicitaria",
       "NEW": "Nueva Campaña",
       "ACTIVE": "Activas",
       "UPCOMING": "Próximas",
@@ -6088,16 +6693,182 @@
       "ACTIVE_NOW": "Activas Ahora",
       "UPCOMING_LABEL": "Próximas",
       "PAST_LABEL": "Campañas Pasadas",
-      "EMPTY_UPCOMING": "No hay campañas próximas.",
+      "EMPTY_UPCOMING": "No hay campañas próximas programadas.",
       "ENDS_IN": "Termina en",
       "DAYS_PLURAL": "días",
+      "TOTAL_DAYS": "días totales",
       "PRIORITY": "Prioridad",
       "STARTS": "Inicia",
+      "LAUNCHES_IN": "Lanza en",
+      "UPCOMING_BADGE": "PRÓXIMA",
+      "ENDED_BADGE": "TERMINADA",
       "EDIT": "Editar",
       "VIEW": "Ver",
       "NO_ACTIVE": "Ninguna campaña activa en este momento.",
       "NEW_SHORT": "+ Nueva campaña",
-      "PREVIEW": "Ver en tienda"
+      "PREVIEW": "Ver en tienda",
+      "NO_BANNER": "Sin banner configurado",
+      "SLIDES": "slides",
+      "WITH_CTA": "con CTA",
+      "IMPRESSIONS": "impresiones",
+      "CLICKS": "clics",
+      "ORDERS": "órdenes",
+      "FUNNEL_TITLE": "Embudo de conversión",
+      "FUNNEL_IMPRESSIONS": "Impresiones",
+      "FUNNEL_CLICKS": "Clics",
+      "FUNNEL_CART": "Carrito",
+      "FUNNEL_ORDERS": "Órdenes",
+      "ATTRIBUTED_REV": "Ingreso atribuido",
+      "AD_INSIGHTS": {
+        "TITLE": "Datos de pauta (ayer)",
+        "LOADING": "Cargando métricas de pauta...",
+        "TOTAL_SPEND": "Inversión total",
+        "ATTRIBUTED_REV": "Ingresos atribuidos",
+        "IMPRESSIONS": "Impresiones",
+        "CLICKS": "Clics",
+        "SPEND": "Inversión",
+        "REACH": "Alcance",
+        "CONVERSIONS": "Conv.",
+        "META_CLAIMS": "Conv. reportadas por Meta"
+      },
+      "FORM": {
+        "BREADCRUMB": "Campañas",
+        "EDIT_TITLE": "Editar Campaña",
+        "NEW_TITLE": "Nueva Campaña",
+        "SUBTITLE": "Configura el tema visual, banners del carrusel, vigencia e integración con Meta/Google Ads.",
+        "CANCEL": "Cancelar",
+        "INFO_SECTION": "Información de la Campaña",
+        "NAME_LABEL": "Nombre de la Campaña *",
+        "NAME_PLACEHOLDER": "ej. Buen Fin 2026",
+        "NAME_ERROR": "El nombre de la campaña es obligatorio",
+        "DESC_LABEL": "Descripción",
+        "DESC_PLACEHOLDER": "Notas internas o resumen del objetivo de la campaña",
+        "PRIORITY_LABEL": "Prioridad (1–10)",
+        "PRIORITY_HINT": "Mayor número gana en caso de traslape de fechas",
+        "STATUS_LABEL": "Estado",
+        "ACTIVE_TOGGLE": "Campaña Activa",
+        "SCHEDULE_SECTION": "Programación y Fechas",
+        "START_LABEL": "Fecha y Hora de Inicio *",
+        "END_LABEL": "Fecha y Hora de Fin *",
+        "SLIDES_SECTION": "Banners del Carrusel Principal (Hero)",
+        "SLIDES_SUB": "Agrega uno o varios banners. Cada slide puede tener su propio botón y enlace (CTA).",
+        "ADD_SLIDE": "Agregar Slide",
+        "NO_SLIDES": "Aún no hay slides — haz clic en \"Agregar Slide\" para elegir imágenes de la Biblioteca.",
+        "FIRST_SLIDE_BTN": "Elegir Imagen del Primer Slide",
+        "REPLACE_IMG": "Cambiar Imagen",
+        "CTA_LABEL": "Texto del Botón (CTA)",
+        "CTA_PLACEHOLDER": "ej. Ver Ofertas",
+        "CTA_URL_LABEL": "Enlace Destino (URL)",
+        "CTA_URL_PLACEHOLDER": "ej. /catalogo?promo=buen-fin",
+        "SLIDE_ACTIVE": "Activo",
+        "CLICKS_COUNT": "clics",
+        "MOVE_UP": "Subir",
+        "MOVE_DOWN": "Bajar",
+        "REMOVE_SLIDE": "Eliminar slide",
+        "THEME_SECTION": "Tema Visual del Sitio",
+        "PROMO_SECTION": "Barra Promocional y Cupón",
+        "PROMO_TEXT_LABEL": "Texto del Cintillo Superior (Promo Strip)",
+        "PROMO_TEXT_PLACEHOLDER": "ej. 🔥 ¡Envío Gratis en pedidos mayores a $2,000! Usa el código: EURO26",
+        "PROMO_TEXT_HINT": "Se muestra en la barra superior de toda la tienda mientras la campaña esté activa",
+        "LINKED_COUPON_LABEL": "Cupón de Descuento Vinculado",
+        "CLEAR_COUPON": "Quitar cupón",
+        "SEARCH_COUPON": "Buscar cupón por código o descripción...",
+        "LOADING_COUPONS": "Cargando cupones activos...",
+        "NO_COUPON_OPTION": "— Sin cupón (solo campaña visual) —",
+        "NO_COUPONS_MATCH": "No hay cupones que coincidan con",
+        "COUPON_HINT": "El cupón seleccionado se destacará automáticamente durante la campaña",
+        "ADS_SECTION": "Integración con Pauta Publicitaria (Meta & Google Ads)",
+        "ADS_SUB": "Opcional: vincula los IDs de campaña para mostrar inversión, clics y ROAS real en la tarjeta.",
+        "META_ID_LABEL": "ID de Campaña en Meta Ads",
+        "META_ID_PLACEHOLDER": "ej. 120210948572910",
+        "GOOGLE_ID_LABEL": "ID de Campaña en Google Ads",
+        "GOOGLE_ID_PLACEHOLDER": "ej. 21094857192",
+        "PREVIEW_SECTION": "Vista Previa del Carrusel",
+        "SLIDES_ACTIVE_COUNT": "slide(s) activos",
+        "NO_ACTIVE_SLIDES": "Sin slides activos",
+        "NO_ACTIVE_SLIDES_SUB": "Agrega slides para previsualizar el carrusel",
+        "SAVING": "Guardando...",
+        "UPDATE_BTN": "Actualizar Campaña",
+        "SAVE_BTN": "Guardar Campaña"
+      }
+    },
+    "SEARCH": {
+      "TITLE": "Inteligencia de Búsqueda y SEO",
+      "SUBTITLE": "Google Search Console + Buscador Interno + Oportunidades de Catálogo",
+      "GSC_CONNECTED": "GSC Conectado",
+      "GSC_NOT_CONNECTED": "GSC No Conectado",
+      "CONNECT_GSC": "Conectar Google Search Console",
+      "SYNC_NOW": "Sincronizar Ahora",
+      "SYNCING": "Sincronizando...",
+      "TF_7D": "7 días",
+      "TF_28D": "28 días",
+      "TF_90D": "90 días",
+      "KPI": {
+        "GSC_IMPRESSIONS": "Impresiones en Google",
+        "GSC_CLICKS": "Clics Orgánicos (GSC)",
+        "AVG_CTR": "CTR Orgánico Prom.",
+        "AVG_POS": "Posición Promedio",
+        "INTERNAL_SEARCHES": "Búsquedas Internas",
+        "ZERO_RESULTS": "Búsquedas Sin Resultados",
+        "ZERO_RESULTS_SUB": "Demanda insatisfecha en tienda"
+      },
+      "TABS": {
+        "OVERVIEW": "Resumen Dual",
+        "GSC": "Google Search Console",
+        "INTERNAL": "Buscador Interno",
+        "GAPS": "Brechas y Oportunidades"
+      },
+      "SECTIONS": {
+        "TOP_GOOGLE_QUERIES": "Top Consultas en Google",
+        "TOP_INTERNAL_QUERIES": "Top Búsquedas en Tienda",
+        "ZERO_RESULT_QUERIES": "Demanda Insatisfecha (0 Resultados)",
+        "SEO_OPPORTUNITIES": "Oportunidades SEO (Alta Impresión / Bajo CTR)"
+      },
+      "COLS": {
+        "QUERY": "Término de Búsqueda",
+        "IMPRESSIONS": "Impresiones",
+        "CLICKS": "Clics",
+        "CTR": "CTR",
+        "POSITION": "Posición",
+        "SEARCH_COUNT": "Búsquedas",
+        "AVG_RESULTS": "Resultados Prom.",
+        "ACTION": "Acción Sugerida"
+      },
+      "LOADING": "Cargando inteligencia de demanda y búsquedas...",
+      "DEMAND": {
+        "TAB_LABEL": "📦 Matriz de Demanda y Medidas",
+        "TITLE": "Matriz de Demanda por Producto y Medida de Llanta vs. Stock",
+        "SUBTITLE": "Cruza carritos activos, órdenes pagadas e inventario actual para detectar riesgo de quiebre de stock y fricción de conversión",
+        "FILTER_ALL": "Todos",
+        "FILTER_STOCKOUT": "Riesgo Quiebre Stock",
+        "FILTER_FRICTION": "Alta Fricción en Carrito",
+        "FILTER_TOP": "Top Ventas",
+        "TOP_SIZES_TITLE": "Medidas de Llanta con Mayor Demanda en el Período",
+        "SOLD_UNITS": "uds. vendidas",
+        "IN_CARTS": "en carritos",
+        "COL_PRODUCT": "Producto / SKU",
+        "COL_SIZE": "Medida",
+        "COL_STOCK": "Stock Actual",
+        "COL_CART_ADDS": "Unidades en Carrito",
+        "COL_SOLD": "Unidades Vendidas",
+        "COL_REVENUE": "Ingresos",
+        "COL_CONV": "Conv. Carrito",
+        "COL_STATUS": "Diagnóstico",
+        "BADGE_STOCKOUT": "Urgente Resurtir (Stock ≤ 2)",
+        "BADGE_FRICTION": "Fricción (Carrito sin Compra)",
+        "BADGE_TOP": "Alta Rotación"
+      }
     }
+  },
+  "ORDER_CONFIRMATION": {
+    "NOT_FOUND_TITLE": "Pedido no encontrado",
+    "NOT_FOUND_MSG": "No se encontró la información del pedido especificado.",
+    "TRACK_ORDER": "Rastrear Pedido",
+    "RETURN_HOME": "Volver a Inicio",
+    "TITLE": "¡Gracias por tu compra!",
+    "EMAIL_SENT": "Hemos enviado un correo de confirmación con los detalles de tu orden."
+  },
+  "CAMPAIGN": {
+    "TERMINATES_IN": "La oferta termina en"
   }
 }

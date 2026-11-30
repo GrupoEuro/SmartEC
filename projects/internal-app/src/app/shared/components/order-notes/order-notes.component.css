@@ -1,17 +1,24 @@
 .order-notes-card {
-    background: #27272a;
-    border-radius: 12px;
-    box-shadow: 0 4px 6px rgba(0, 0, 0, 0.3);
-    overflow: hidden;
-    border: 1px solid #3f3f46;
+    background: rgba(17, 24, 39, 0.75) !important;
+    backdrop-filter: blur(12px) !important;
+    border-radius: 16px !important;
+    box-shadow: 0 8px 30px rgba(0, 0, 0, 0.25) !important;
+    overflow: hidden !important;
+    border: 1px solid rgba(255, 255, 255, 0.08) !important;
+    transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1) !important;
+    height: 100% !important;
+}
+
+.order-notes-card:hover {
+    border-color: rgba(255, 255, 255, 0.15) !important;
+    box-shadow: 0 12px 35px rgba(0, 0, 0, 0.35) !important;
 }
 
 .card-header {
-    background: linear-gradient(135deg, rgba(240, 147, 251, 0.8) 0%, rgba(245, 87, 108, 0.8) 100%);
-    backdrop-filter: blur(10px);
-    color: white;
-    padding: 1rem 1.25rem;
-    border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+    background: rgba(236, 72, 153, 0.12) !important;
+    border-bottom: 1px solid rgba(236, 72, 153, 0.2) !important;
+    color: #f8fafc !important;
+    padding: 1rem 1.25rem !important;
 }
 
 .header-content {
@@ -21,54 +28,51 @@
 }
 
 .card-title {
-    margin: 0;
-    font-size: 1.125rem;
-    font-weight: 600;
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
-    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
+    margin: 0 !important;
+    font-size: 1rem !important;
+    font-weight: 700 !important;
+    display: flex !important;
+    align-items: center !important;
+    gap: 0.5rem !important;
+    color: #fce7f3 !important;
 }
 
 .notes-count {
-    background: rgba(255, 255, 255, 0.2);
+    background: rgba(236, 72, 153, 0.25);
+    color: #f472b6;
     padding: 0.125rem 0.5rem;
     border-radius: 12px;
     font-size: 0.75rem;
+    font-weight: 700;
 }
 
 .issues-badge {
-    background: rgba(239, 68, 68, 0.9);
+    background: rgba(239, 68, 68, 0.25);
+    color: #f87171;
+    border: 1px solid rgba(239, 68, 68, 0.4);
     padding: 0.125rem 0.6rem;
     border-radius: 12px;
     font-size: 0.75rem;
+    font-weight: 700;
     animation: pulse 2s infinite;
-    box-shadow: 0 2px 4px rgba(220, 53, 69, 0.3);
 }
 
 @keyframes pulse {
-
-    0%,
-    100% {
-        opacity: 1;
-    }
-
-    50% {
-        opacity: 0.7;
-    }
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.7; }
 }
 
 .card-body {
-    padding: 1.25rem;
+    padding: 1.25rem !important;
 }
 
 /* Add Note Form */
 .add-note-form {
-    background: #18181b;
-    border-radius: 8px;
+    background: rgba(15, 23, 42, 0.5);
+    border-radius: 12px;
     padding: 1rem;
     margin-bottom: 1.5rem;
-    border: 2px dashed #3f3f46;
+    border: 1px dashed rgba(255, 255, 255, 0.1);
 }
 
 .form-group {
@@ -81,20 +85,20 @@
 
 .form-group label {
     display: block;
-    margin-bottom: 0.5rem;
+    margin-bottom: 0.4rem;
     font-weight: 600;
-    color: #d4d4d8;
-    font-size: 0.875rem;
+    color: #cbd5e1;
+    font-size: 0.8rem;
 }
 
 .form-control {
     width: 100%;
     padding: 0.6rem 0.75rem;
     font-size: 0.875rem;
-    background-color: #27272a;
-    border: 1px solid #3f3f46;
-    color: #e4e4e7;
-    border-radius: 6px;
+    background: rgba(15, 23, 42, 0.6) !important;
+    border: 1px solid rgba(255, 255, 255, 0.12) !important;
+    color: #f8fafc !important;
+    border-radius: 10px !important;
     transition: all 0.2s ease;
 }
 

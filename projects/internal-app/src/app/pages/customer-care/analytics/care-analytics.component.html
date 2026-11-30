@@ -56,6 +56,16 @@
             <div class="kpi-trend good">{{ resolutionRate() }}% tasa resolución</div>
         </div>
         <div class="kpi-card">
+            <div class="kpi-icon kpi-emerald"><app-icon name="clock" [size]="20"></app-icon></div>
+            <div class="kpi-body">
+                <span class="kpi-value">{{ slaMetrics().slaCompliancePct }}%</span>
+                <span class="kpi-label">Cumplimiento SLA</span>
+            </div>
+            <div class="kpi-trend good">
+                Prom. respuesta: {{ slaMetrics().avgFirstResponseMinutes > 0 ? (slaMetrics().avgFirstResponseMinutes + 'm') : 'En tiempo' }}
+            </div>
+        </div>
+        <div class="kpi-card">
             <div class="kpi-icon kpi-slate"><app-icon name="layers" [size]="20"></app-icon></div>
             <div class="kpi-body">
                 <span class="kpi-value">{{ stats().total }}</span>
@@ -156,12 +166,82 @@
         </div>
     </div>
 
+    <!-- ── Agent Performance Leaderboard ─────────────────────────────────────── -->
+    <div class="section-card status-card">
+        <div class="section-card-header">
+            <app-icon name="users" [size]="15"></app-icon>
+            Desempeño y Productividad por Agente ({{ period() }})
+        </div>
+        <div class="agent-table-wrap">
+            @if (agentStats().length === 0) {
+                <div class="empty-state">
+                    <app-icon name="users" [size]="28"></app-icon>
+                    <p>Sin conversaciones asignadas en este periodo.</p>
+                </div>
+            } @else {
+                <table class="agent-perf-table">
+                    <thead>
+                        <tr>
+                            <th>Agente / Cola</th>
+                            <th class="num-col">Asignadas</th>
+                            <th class="num-col">Abiertas</th>
+                            <th class="num-col">Resueltas</th>
+                            <th>Tasa de Resolución</th>
+                            <th class="num-col">SLA</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @for (ag of agentStats(); track ag.uid) {
+                            <tr [class.unassigned-row]="ag.uid === 'unassigned'">
+                                <td>
+                                    <div class="ag-user-cell">
+                                        <div class="ag-avatar" [class.unassigned-av]="ag.uid === 'unassigned'">
+                                            @if (ag.photoURL) {
+                                                <img [src]="ag.photoURL" alt="">
+                                            } @else if (ag.uid === 'unassigned') {
+                                                <app-icon name="inbox" [size]="14"></app-icon>
+                                            } @else {
+                                                <span>{{ initials(ag.name) }}</span>
+                                            }
+                                        </div>
+                                        <div class="ag-meta">
+                                            <span class="ag-name">{{ ag.name }}</span>
+                                            @if (ag.email) {
+                                                <span class="ag-email">{{ ag.email }}</span>
+                                            }
+                                        </div>
+                                    </div>
+                                </td>
+                                <td class="num-col font-bold">{{ ag.total }}</td>
+                                <td class="num-col text-blue">{{ ag.open }}</td>
+                                <td class="num-col text-emerald">{{ ag.resolved }}</td>
+                                <td>
+                                    <div class="ag-bar-cell">
+                                        <div class="ag-bar-track">
+                                            <div class="ag-bar-fill" [style.width.%]="ag.resolutionPct"></div>
+                                        </div>
+                                        <span class="ag-bar-pct">{{ ag.resolutionPct }}%</span>
+                                    </div>
+                                </td>
+                                <td class="num-col">
+                                    <span class="sla-badge" [class.sla-ok]="ag.slaPct >= 85" [class.sla-warn]="ag.slaPct < 85">
+                                        {{ ag.slaPct }}%
+                                    </span>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            }
+        </div>
+    </div>
+
     <!-- ── Quick Links ────────────────────────────────────────────────────────── -->
     <div class="quick-links">
         <a routerLink="/customer-care/inbox" class="quick-link-btn">
             <app-icon name="inbox" [size]="15"></app-icon> Ir al Inbox
         </a>
-        <a routerLink="/admin/customer-care" class="quick-link-btn secondary">
+        <a routerLink="/admin/integrations" class="quick-link-btn secondary">
             <app-icon name="settings" [size]="15"></app-icon> Configurar Canales
         </a>
     </div>

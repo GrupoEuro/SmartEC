@@ -73,6 +73,7 @@ export class CommandCenterHeaderComponent implements OnInit {
             'sales-analytics': 'COMMAND_CENTER.SALES_ANALYTICS.TITLE',
             'inventory-analytics': 'COMMAND_CENTER.INVENTORY_ANALYTICS.TITLE',
             'operational-metrics': 'COMMAND_CENTER.OPERATIONAL_METRICS.TITLE',
+            'mission-control': 'COMMAND_CENTER.MISSION_CONTROL.TITLE',
             'approvals': 'COMMAND_CENTER.APPROVALS.TITLE'
         };
 

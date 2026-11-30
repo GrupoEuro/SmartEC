@@ -31,9 +31,9 @@
                 <div class="sidebar-widget">
                     <h3>{{ 'BLOG.SHARE' | translate }}</h3>
                     <div class="share-buttons">
-                        <button class="share-btn fb">Facebook</button>
-                        <button class="share-btn tw">Twitter</button>
-                        <button class="share-btn wa">WhatsApp</button>
+                        <button type="button" class="share-btn fb" (click)="shareArticle('facebook', post)">Facebook</button>
+                        <button type="button" class="share-btn tw" (click)="shareArticle('twitter', post)">Twitter / X</button>
+                        <button type="button" class="share-btn wa" (click)="shareArticle('whatsapp', post)">WhatsApp</button>
                     </div>
                 </div>
 

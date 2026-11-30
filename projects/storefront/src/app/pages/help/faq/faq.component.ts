@@ -2,6 +2,7 @@ import { Component, OnInit, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { RouterModule } from '@angular/router';
 import { MetaService } from '../../../core/services/meta.service';
+import { SettingsService } from '../../../core/services/settings.service';
 
 interface FaqItem {
   question: string;
@@ -24,10 +25,15 @@ interface FaqSection {
 })
 export class FaqComponent implements OnInit {
   private metaService = inject(MetaService);
+  private settingsService = inject(SettingsService);
+
+  get contactEmail(): string {
+    return this.settingsService.settings()?.general?.email || 'hola@importadoraeuro.com';
+  }
 
   sections: FaqSection[] = [
     {
-      icon: '🚚',
+      icon: 'truck',
       title: 'Envíos y Entregas',
       items: [
         {
@@ -58,8 +64,8 @@ export class FaqComponent implements OnInit {
       ]
     },
     {
-      icon: '💳',
-      title: 'Pagos y Facturación',
+      icon: 'payment',
+      title: 'Métodos de Pago y Seguridad',
       items: [
         {
           question: '¿Qué métodos de pago aceptan?',
@@ -72,11 +78,6 @@ export class FaqComponent implements OnInit {
           open: false
         },
         {
-          question: '¿Emiten factura?',
-          answer: 'Sí. Para solicitar tu factura, envíanos tus datos fiscales (RFC, razón social, régimen fiscal y CFDI) al correo <strong>facturacion@importadoraeuro.com</strong> o por WhatsApp, indicando tu número de pedido. Emitimos facturas hasta <strong>5 días hábiles</strong> después de la compra.',
-          open: false
-        },
-        {
           question: '¿Es seguro pagar en su tienda en línea?',
           answer: 'Sí. Nuestra tienda opera con certificado <strong>SSL/TLS</strong>, y no almacenamos datos de tarjetas en nuestros servidores. Todos los pagos con tarjeta se procesan a través de pasarelas certificadas PCI-DSS.',
           open: false
@@ -84,7 +85,7 @@ export class FaqComponent implements OnInit {
       ]
     },
     {
-      icon: '🔄',
+      icon: 'warranty',
       title: 'Devoluciones y Garantía',
       items: [
         {
@@ -110,43 +111,43 @@ export class FaqComponent implements OnInit {
       ]
     },
     {
-      icon: '🏍️',
-      title: 'Productos y Compatibilidad',
+      icon: 'products',
+      title: 'Productos y Medidas',
       items: [
         {
           question: '¿Cómo sé qué talla de llanta necesita mi moto?',
-          answer: 'Hay tres formas: (1) leer el lateral de tu llanta actual, donde verás el código como <strong>120/70R17</strong>; (2) consultar el manual del propietario de tu moto; (3) escribirnos por WhatsApp con el modelo y año de tu moto — te indicamos la talla exacta sin costo. También puedes leer nuestra <a href="/blog/guia-tallas-llanta-moto">guía completa de tallas</a>.',
+          answer: 'Hay tres formas: (1) leer el lateral de tu llanta actual, donde verás el código como <strong>120/70R17</strong>; (2) consultar el manual del propietario de tu moto; (3) escribirnos por WhatsApp con el modelo y año de tu moto — te indicamos la talla exacta sin costo.',
           open: false
         },
         {
           question: '¿Qué diferencia hay entre la Praxis Raptor y la Urban?',
-          answer: 'La <strong>Praxis Raptor</strong> es una llanta de alto rendimiento con perfil deportivo, ideal para carretera y motos de media/alta cilindrada. La <strong>Praxis Urban</strong> está optimizada para uso diario en ciudad: mayor durabilidad (hasta 25,000 km) y menor costo por kilómetro. Lee nuestra <a href="/blog/praxis-raptor-vs-urban">comparativa completa Raptor vs Urban</a>.',
+          answer: 'La <strong>Praxis Raptor</strong> es una llanta de alto rendimiento con perfil deportivo, ideal para carretera y motos de media/alta cilindrada. La <strong>Praxis Urban</strong> está optimizada para uso diario en ciudad: mayor durabilidad (hasta 25,000 km) y menor costo por kilómetro.',
           open: false
         },
         {
           question: '¿Tienen llantas para Italika?',
-          answer: 'Sí. Manejamos llantas Praxis compatibles con los modelos Italika más populares: FT150, DM200, WS150, CS150, GS200 y más. Consulta nuestra <a href="/blog/llantas-praxis-para-italika">guía de llantas para Italika</a> con tabla de tallas por modelo.',
+          answer: 'Sí. Manejamos llantas Praxis compatibles con los modelos Italika más populares: FT150, DM200, WS150, CS150, GS200 y más.',
           open: false
         },
         {
           question: '¿Venden llantas delanteras y traseras por separado?',
-          answer: 'Sí. Puedes comprar cada llanta individualmente o en kit (delantera + trasera). Los kits suelen tener un precio preferencial. Filtra por categoría en nuestro <a href="/catalogo">catálogo</a>.',
+          answer: 'Sí. Manejamos venta de llantas individuales por medida exacta para tu motocicleta. Encuentra la llanta adecuada en nuestra <a href="/tienda">tienda en línea</a>.',
           open: false
         },
         {
           question: '¿Qué marcas venden?',
-          answer: 'Actualmente somos distribuidores autorizados de <strong>Praxis</strong>, marca líder en llantas para motocicleta con presencia en más de 40 países. Próximamente ampliaremos nuestro catálogo con otras marcas.',
+          answer: 'Somos distribuidores autorizados de <strong>Praxis</strong> en México, marca líder en llantas para motocicleta con alta durabilidad y certificación 6PR.',
           open: false
         }
       ]
     },
     {
-      icon: '📞',
+      icon: 'contact',
       title: 'Contacto y Soporte',
       items: [
         {
           question: '¿Cómo puedo contactarlos?',
-          answer: '<strong>WhatsApp:</strong> <a href="https://wa.me/524441946502" target="_blank" rel="noopener">+52 444 194 6502</a> (lunes a viernes 9am–6pm, sábados 9am–2pm). <strong>Correo:</strong> contacto@importadoraeuro.com. Respondemos en menos de 2 horas en horario hábil.',
+          answer: '<strong>WhatsApp:</strong> <a href="https://wa.me/524441946502" target="_blank" rel="noopener">+52 444 194 6502</a> (lunes a viernes 9am–6pm, sábados 9am–2pm). <strong>Correo:</strong> hola@importadoraeuro.com. Respondemos en menos de 2 horas en horario hábil.',
           open: false
         },
         {
@@ -171,7 +172,7 @@ export class FaqComponent implements OnInit {
     this.metaService.updateTags({
       title: 'Preguntas Frecuentes — Importadora Eurollantas',
       description: 'Resuelve tus dudas sobre envíos, pagos, devoluciones, garantías y compatibilidad de llantas Praxis. Encuentra respuesta a las preguntas más frecuentes de nuestros clientes.',
-      image: 'assets/images/euro-logo-new.png'
+      image: 'assets/images/euro-logo-new.webp'
     });
 
     // Inject FAQPage schema

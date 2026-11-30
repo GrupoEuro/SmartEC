@@ -43,11 +43,26 @@ export class CustomerDetailComponent implements OnInit {
         return filter === 'all' ? events : events.filter(e => e.category === filter);
     });
 
-    // Stats derived from timeline
-    orderCount      = computed(() => this.timelineEvents().filter(e => e.category === 'order').length);
-    totalSpend      = computed(() => this.timelineEvents()
-        .filter(e => e.category === 'order' && e.value)
-        .reduce((s, e) => s + (e.value ?? 0), 0));
+    // Stats derived from timeline — ONLY count valid completed orders (exclude payment_failed, pending_payment, cancelled)
+    validOrderEvents = computed(() => this.timelineEvents().filter(e =>
+        e.category === 'order' &&
+        e.meta?.['status'] !== 'payment_failed' &&
+        e.meta?.['status'] !== 'pending_payment' &&
+        e.meta?.['status'] !== 'cancelled'
+    ));
+
+    orderCount      = computed(() => this.validOrderEvents().length);
+    totalSpend      = computed(() => this.validOrderEvents().reduce((s, e) => s + (e.value ?? 0), 0));
+    completedOrdersCount = computed(() => {
+        if (this.customerOrders && this.customerOrders.length > 0) {
+            return this.customerOrders.filter(o => {
+                const s = (o.status || '').toLowerCase();
+                const p = ((o as any).paymentStatus || '').toLowerCase();
+                return s !== 'cancelled' && s !== 'payment_failed' && p !== 'failed' && p !== 'payment_failed' && p !== 'rejected';
+            }).length;
+        }
+        return this.orderCount();
+    });
     cartClears      = computed(() => this.timelineEvents().filter(e => e.meta?.['event'] === 'cleared_by_user').length);
     waClicks        = computed(() => this.timelineEvents().filter(e => e.category === 'whatsapp').length);
     qrScans         = computed(() => this.timelineEvents().filter(e => e.category === 'qr_scan').length);
@@ -77,9 +92,6 @@ export class CustomerDetailComponent implements OnInit {
 
     setTab(tab: Tab) {
         this.activeTab.set(tab);
-        if (tab === 'timeline' && this.timelineEvents().length === 0 && this.customer) {
-            this.loadTimeline();
-        }
     }
 
     setFilter(f: TimelineCategory | 'all') {
@@ -92,7 +104,8 @@ export class CustomerDetailComponent implements OnInit {
             next: (customers) => {
                 this.customer = customers.find(c => c.uid === id);
                 if (this.customer) {
-                    this.loadOrders(this.customer.email);
+                    this.loadOrders(this.customer.email, this.customer.uid);
+                    this.loadTimeline();
                 } else {
                     this.router.navigate(['/admin/customers']);
                 }
@@ -101,9 +114,20 @@ export class CustomerDetailComponent implements OnInit {
         });
     }
 
-    private loadOrders(email: string) {
+    private loadOrders(email: string, uid?: string) {
+        const targetEmail = (email || '').toLowerCase().trim();
         this.orderSvc.getOrders().pipe(
-            map(orders => orders.filter(o => o.customer.email === email))
+            map(orders => orders.filter(o => {
+                const oEmail = (o.customer?.email || '').toLowerCase().trim();
+                const matchesEmail = targetEmail && oEmail === targetEmail;
+                const matchesUid = uid && (
+                    o.customer?.id === uid ||
+                    (o as any).customerId === uid ||
+                    (o as any).userId === uid ||
+                    (o as any).customerUid === uid
+                );
+                return matchesEmail || matchesUid;
+            }))
         ).subscribe({
             next: (orders) => {
                 this.customerOrders = orders;

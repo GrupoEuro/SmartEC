@@ -17,7 +17,11 @@ interface ChannelCreds {
     fbPageToken?: string;
     // Telegram
     botToken?: string;
-    // Email
+    // TikTok
+    businessId?: string;
+    accessToken?: string;
+    // Email (hola@importadoraeuro.com)
+    resendKey?: string;
     sendgridKey?: string;
     replyFrom?: string;
 }
@@ -35,6 +39,7 @@ interface InboxDoc {
     instagram?: Partial<ChannelDoc>;
     facebook?:  Partial<ChannelDoc>;
     telegram?:  Partial<ChannelDoc>;
+    tiktok?:    Partial<ChannelDoc>;
     email?:     Partial<ChannelDoc>;
     website?:   Partial<ChannelDoc>;
     updatedAt?: any;
@@ -117,16 +122,32 @@ const CHANNELS: ChannelMeta[] = [
         docsUrl: 'https://core.telegram.org/bots/tutorial',
     },
     {
-        id: 'email', label: 'Email', color: '#6366f1', icon: 'mail',
-        webhookUrl: `${BASE_URL}/emailInboxWebhook`,
-        handleLabel: 'Email de respuesta', handlePlaceholder: 'soporte@importadoraeuro.com',
+        id: 'tiktok', label: 'TikTok', color: '#ff0050', icon: 'video',
+        webhookUrl: `${BASE_URL}/tiktokInboxWebhook`,
+        handleLabel: 'Cuenta @username de TikTok', handlePlaceholder: '@importadoraeuro',
         credFields: [
-            { key: 'sendgridKey', label: 'SendGrid API Key',  placeholder: 'SG.xxxxxxxxxx', type: 'password',
-              hint: 'En SendGrid: Settings → API Keys → Create API Key (Mail Send + Inbound Parse)' },
-            { key: 'replyFrom',   label: 'Email "From"',      placeholder: 'soporte@importadoraeuro.com' },
+            { key: 'businessId',  label: 'TikTok Business Account ID', placeholder: '7123456789012345678',
+              hint: 'Encuéntralo en TikTok Business Center → Assets → TikTok Accounts' },
+            { key: 'accessToken', label: 'Access Token (Business API)', placeholder: 'act.xxxxxxxxxx', type: 'password',
+              hint: 'Token con permisos de Direct Messaging (im.receive_msg / business.message.send)' },
         ],
-        setupGuide: 'En SendGrid → Settings → Inbound Parse → Add Host & URL: usa la URL del webhook de arriba.',
-        docsUrl: 'https://docs.sendgrid.com/for-developers/parsing-email/setting-up-the-inbound-parse-webhook',
+        setupGuide: 'En TikTok for Developers → tu App → Webhooks: pega la URL del webhook y suscríbete a Direct Messages.',
+        docsUrl: 'https://business-api.tiktok.com/portal/docs',
+    },
+    {
+        id: 'email', label: 'Email Corporativo', color: '#6366f1', icon: 'mail',
+        webhookUrl: `${BASE_URL}/emailInboxWebhook`,
+        handleLabel: 'Cuenta de correo activa (Se sincroniza en toda la plataforma)', handlePlaceholder: 'hola@importadoraeuro.com',
+        credFields: [
+            { key: 'replyFrom',   label: 'Email "From / Reply-To"', placeholder: 'hola@importadoraeuro.com',
+              hint: 'Si cambias esta cuenta, se actualizará automáticamente en el Sitio Web, Inbox y Notificaciones' },
+            { key: 'resendKey',   label: 'Resend API Key (Recomendado)', placeholder: 're_xxxxxxxxxx', type: 'password',
+              hint: 'Si lo dejas en blanco, usará automáticamente la API Key de Resend ya activa en Integraciones' },
+            { key: 'sendgridKey', label: 'SendGrid API Key (Opcional)', placeholder: 'SG.xxxxxxxxxx', type: 'password',
+              hint: 'Solo si prefieres enviar vía SendGrid en lugar de Resend' },
+        ],
+        setupGuide: 'Configura el reenvío / Inbound Webhook de tu cuenta de correo corporativa (en Resend Inbound o SendGrid Inbound Parse) hacia la URL del webhook de arriba.',
+        docsUrl: 'https://resend.com/docs/dashboard/webhooks/introduction',
     },
 ];
 
@@ -184,7 +205,7 @@ const CHANNELS: ChannelMeta[] = [
                             <app-icon [name]="ch.meta.icon" [size]="20" [style.color]="ch.meta.color"></app-icon>
                         </div>
                         <div class="card-title-row">
-                            <span class="card-name">{{ ch.meta.label }}</span>
+                            <span class="card-name">{{ ch.meta.id === 'email' ? 'Email (' + (ch.handle || 'hola@importadoraeuro.com') + ')' : ch.meta.label }}</span>
                             <span class="conn-pill" [class.connected]="ch.connected">
                                 {{ ch.connected ? '✓ Conectado' : 'Sin configurar' }}
                             </span>
@@ -425,8 +446,12 @@ export class InboxChannelsComponent implements OnInit {
     }));
 
     async ngOnInit() {
-        const ref  = doc(this.firestore, 'config/inbox_channels');
-        const snap = await getDoc(ref);
+        const [snap, webSnap] = await Promise.all([
+            getDoc(doc(this.firestore, 'config/inbox_channels')),
+            getDoc(doc(this.firestore, 'config/website')).catch(() => null),
+        ]);
+        const webEmail = (webSnap?.exists() ? (webSnap.data() as any)?.general?.email : '') || 'hola@importadoraeuro.com';
+
         if (snap.exists()) {
             const data = snap.data() as InboxDoc;
             for (const ch of this.channels) {
@@ -436,8 +461,17 @@ export class InboxChannelsComponent implements OnInit {
                     ch.connected = saved.connected ?? false;
                 }
                 ch.displayName = saved.displayName ?? '';
-                ch.handle      = saved.handle      ?? '';
-                // creds are never stored in plain Firestore — leave blank (placeholder shows ••••)
+                ch.handle      = saved.handle      || (ch.meta.id === 'email' ? webEmail : '');
+                if (ch.meta.id === 'email') {
+                    ch.creds['replyFrom'] = ch.handle;
+                }
+            }
+        } else {
+            for (const ch of this.channels) {
+                if (ch.meta.id === 'email') {
+                    ch.handle = webEmail;
+                    ch.creds['replyFrom'] = webEmail;
+                }
             }
         }
         this.loading.set(false);
@@ -445,6 +479,10 @@ export class InboxChannelsComponent implements OnInit {
 
     /** Auto-save non-sensitive metadata on blur / toggle */
     async autoSaveMeta(ch: typeof this.channels[0]) {
+        if (ch.meta.id === 'email' && ch.handle?.trim()) {
+            ch.handle = ch.handle.trim();
+            ch.creds['replyFrom'] = ch.handle;
+        }
         const payload: Record<string, any> = { updatedAt: new Date() };
         for (const c of this.channels) {
             payload[c.meta.id] = {
@@ -455,7 +493,16 @@ export class InboxChannelsComponent implements OnInit {
             };
         }
         try {
-            await setDoc(doc(this.firestore, 'config/inbox_channels'), payload, { merge: true });
+            const writes: Promise<any>[] = [
+                setDoc(doc(this.firestore, 'config/inbox_channels'), payload, { merge: true }),
+            ];
+            if (ch.meta.id === 'email' && ch.handle) {
+                writes.push(
+                    setDoc(doc(this.firestore, 'config/website'), { general: { email: ch.handle } }, { merge: true }),
+                    setDoc(doc(this.firestore, 'config/integrations'), { email: { replyTo: ch.handle } }, { merge: true })
+                );
+            }
+            await Promise.all(writes);
         } catch {
             this.toast.error('Error al guardar');
         }
@@ -466,6 +513,11 @@ export class InboxChannelsComponent implements OnInit {
         const id = ch.meta.id;
         this.savingCreds.set(id);
         try {
+            if (id === 'email') {
+                const effectiveEmail = (ch.creds['replyFrom'] || ch.handle || 'hola@importadoraeuro.com').trim();
+                ch.creds['replyFrom'] = effectiveEmail;
+                ch.handle = effectiveEmail;
+            }
             const applyConfig = httpsCallable(this.fns, 'applyInboxChannelConfig');
             await applyConfig({ channel: id, creds: ch.creds });
 

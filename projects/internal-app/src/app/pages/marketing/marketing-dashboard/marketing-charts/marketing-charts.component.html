@@ -29,26 +29,26 @@
                 </svg>
             </div>
             <div class="mktc-heatmap-header-text">
-                <h3 class="mktc-card-title">Mapa de Calor de Ventas</h3>
-                <span class="mktc-card-sub">Comparación de canales — escala relativa por canal</span>
+                <h3 class="mktc-card-title">{{ 'MARKETING.DASHBOARD.HEATMAP.TITLE' | translate }}</h3>
+                <span class="mktc-card-sub">{{ 'MARKETING.DASHBOARD.HEATMAP.COMPARE_SUB' | translate }}</span>
             </div>
             <!-- View toggle -->
             <div class="mktc-heatmap-toggle">
                 <button class="hm-toggle-btn" id="heatmap-btn-daily"
                         [class.active]="heatmapView() === 'daily'"
-                        (click)="setHeatmapView('daily')">Días</button>
+                        (click)="setHeatmapView('daily')">{{ 'MARKETING.DASHBOARD.HEATMAP.VIEW_DAYS' | translate }}</button>
                 <button class="hm-toggle-btn" id="heatmap-btn-hourly"
                         [class.active]="heatmapView() === 'hourly'"
-                        (click)="setHeatmapView('hourly')">Por hora</button>
+                        (click)="setHeatmapView('hourly')">{{ 'MARKETING.DASHBOARD.HEATMAP.VIEW_HOURLY' | translate }}</button>
                 <button class="hm-toggle-btn" id="heatmap-btn-dayhour"
                         [class.active]="heatmapView() === 'dayhour'"
-                        (click)="setHeatmapView('dayhour')">Día/Hora</button>
+                        (click)="setHeatmapView('dayhour')">{{ 'MARKETING.DASHBOARD.HEATMAP.VIEW_DAY_HOUR' | translate }}</button>
                 <button class="hm-toggle-btn" id="heatmap-btn-weekly"
                         [class.active]="heatmapView() === 'weekly'"
-                        (click)="setHeatmapView('weekly')">Semanas</button>
+                        (click)="setHeatmapView('weekly')">{{ 'MARKETING.DASHBOARD.HEATMAP.VIEW_WEEKS' | translate }}</button>
                 <button class="hm-toggle-btn" id="heatmap-btn-monthly"
                         [class.active]="heatmapView() === 'monthly'"
-                        (click)="setHeatmapView('monthly')">Meses</button>
+                        (click)="setHeatmapView('monthly')">{{ 'MARKETING.DASHBOARD.HEATMAP.VIEW_MONTHS' | translate }}</button>
             </div>
         </div>
 
@@ -106,10 +106,10 @@
                             <tr class="hm-zone-row">
                                 <th class="hm-col-label"></th>
                                 <th class="hm-col-stat"></th>
-                                <th colspan="6" class="hm-zone-hd hm-zone-night">Madrugada&nbsp;0–5h</th>
-                                <th colspan="6" class="hm-zone-hd hm-zone-morning">Mañana&nbsp;6–11h</th>
-                                <th colspan="6" class="hm-zone-hd hm-zone-afternoon">Tarde&nbsp;12–17h</th>
-                                <th colspan="6" class="hm-zone-hd hm-zone-evening">Noche&nbsp;18–23h</th>
+                                <th colspan="6" class="hm-zone-hd hm-zone-night">{{ 'MARKETING.DASHBOARD.HEATMAP.ZONE_DAWN' | translate }}&nbsp;0–5h</th>
+                                <th colspan="6" class="hm-zone-hd hm-zone-morning">{{ 'MARKETING.DASHBOARD.HEATMAP.ZONE_MORNING' | translate }}&nbsp;6–11h</th>
+                                <th colspan="6" class="hm-zone-hd hm-zone-afternoon">{{ 'MARKETING.DASHBOARD.HEATMAP.ZONE_AFTERNOON' | translate }}&nbsp;12–17h</th>
+                                <th colspan="6" class="hm-zone-hd hm-zone-evening">{{ 'MARKETING.DASHBOARD.HEATMAP.ZONE_NIGHT' | translate }}&nbsp;18–23h</th>
                             </tr>
                             <!-- Row 2: individual hour numbers -->
                             <tr>
@@ -155,7 +155,7 @@
                     <div class="hm-dayhour-header" (click)="toggleDayHourChannel(row.channel)">
                         <span class="hm-ch-dot" [style.background]="'rgb(' + row.rgb + ')'"></span>
                         <span class="hm-dh-ch-name">{{ row.channel }}</span>
-                        <span class="hm-ch-badge" [style.color]="'rgb(' + row.rgb + ')'">{{ row.totalOrders }} órd.</span>
+                        <span class="hm-ch-badge" [style.color]="'rgb(' + row.rgb + ')'">{{ row.totalOrders }} {{ 'MARKETING.DASHBOARD.HEATMAP.ORDERS_UNIT' | translate }}</span>
                         <svg class="hm-chevron" [class.open]="isChannelExpanded(row.channel)"
                              xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"
                              fill="none" stroke="currentColor" stroke-width="2.5"
@@ -172,10 +172,10 @@
                                     <!-- Row 1: zone labels -->
                                     <tr class="hm-zone-row">
                                         <th class="hm-dh-dow-th"></th>
-                                        <th colspan="6" class="hm-zone-hd hm-zone-night">Madrugada&nbsp;0–5h</th>
-                                        <th colspan="6" class="hm-zone-hd hm-zone-morning">Mañana&nbsp;6–11h</th>
-                                        <th colspan="6" class="hm-zone-hd hm-zone-afternoon">Tarde&nbsp;12–17h</th>
-                                        <th colspan="6" class="hm-zone-hd hm-zone-evening">Noche&nbsp;18–23h</th>
+                                        <th colspan="6" class="hm-zone-hd hm-zone-night">{{ 'MARKETING.DASHBOARD.HEATMAP.ZONE_DAWN' | translate }}&nbsp;0–5h</th>
+                                        <th colspan="6" class="hm-zone-hd hm-zone-morning">{{ 'MARKETING.DASHBOARD.HEATMAP.ZONE_MORNING' | translate }}&nbsp;6–11h</th>
+                                        <th colspan="6" class="hm-zone-hd hm-zone-afternoon">{{ 'MARKETING.DASHBOARD.HEATMAP.ZONE_AFTERNOON' | translate }}&nbsp;12–17h</th>
+                                        <th colspan="6" class="hm-zone-hd hm-zone-evening">{{ 'MARKETING.DASHBOARD.HEATMAP.ZONE_NIGHT' | translate }}&nbsp;18–23h</th>
                                     </tr>
                                     <!-- Row 2: hour numbers -->
                                     <tr>
@@ -249,7 +249,7 @@
                         </tbody>
                     </table>
                     <!-- DOW legend row -->
-                    <div class="hm-dow-hint">Lun · Mar · Mié · Jue · Vie · Sáb · Dom</div>
+                    <div class="hm-dow-hint">{{ 'MARKETING.DASHBOARD.HEATMAP.DAYS_SHORT.MON' | translate }} · {{ 'MARKETING.DASHBOARD.HEATMAP.DAYS_SHORT.TUE' | translate }} · {{ 'MARKETING.DASHBOARD.HEATMAP.DAYS_SHORT.WED' | translate }} · {{ 'MARKETING.DASHBOARD.HEATMAP.DAYS_SHORT.THU' | translate }} · {{ 'MARKETING.DASHBOARD.HEATMAP.DAYS_SHORT.FRI' | translate }} · {{ 'MARKETING.DASHBOARD.HEATMAP.DAYS_SHORT.SAT' | translate }} · {{ 'MARKETING.DASHBOARD.HEATMAP.DAYS_SHORT.SUN' | translate }}</div>
                 </div>
             </div>
 

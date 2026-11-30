@@ -2,72 +2,116 @@
     <!-- Sticky Command Header -->
     <header class="command-header">
         <div class="header-left">
-            <h1 class="page-title">{{ 'ADMIN.BANNERS.TITLE' | translate }}</h1>
+            <h1 class="page-title">Gestión de Banners y Carruseles</h1>
             <span class="product-count" *ngIf="(banners$ | async)?.length as count">
-                {{ count }} Active Banners
+                {{ count }} banners configurados
             </span>
         </div>
 
         <div class="header-right">
+            <a href="/tienda" target="_blank" class="btn-ghost-preview" title="Ver Tienda en vivo">
+                <span>👁️ Ver Tienda</span>
+            </a>
             <button class="btn-primary-action" routerLink="/admin/banners/new">
                 <span class="icon">➕</span>
-                <span class="text">{{ 'ADMIN.BANNERS.BTN_ADD' | translate }}</span>
+                <span class="text">Nuevo Banner</span>
             </button>
         </div>
     </header>
 
+    <!-- Placement Filter Tabs Bar -->
+    <div class="banner-filters-bar">
+        <div class="filter-tabs">
+            <button class="tab-btn" [class.active]="(activeFilter$ | async) === 'all_placements'"
+                    (click)="setFilter('all_placements')">
+                <span>Todos</span>
+            </button>
+            <button class="tab-btn" [class.active]="(activeFilter$ | async) === 'catalog'"
+                    (click)="setFilter('catalog')">
+                <span>Tienda / Catálogo</span>
+                <span class="tab-badge">1920×600 px</span>
+            </button>
+            <button class="tab-btn" [class.active]="(activeFilter$ | async) === 'home_hero'"
+                    (click)="setFilter('home_hero')">
+                <span>Inicio / Explorar (Hero)</span>
+                <span class="tab-badge">1200×700 px</span>
+            </button>
+            <button class="tab-btn" [class.active]="(activeFilter$ | async) === 'home_split'"
+                    (click)="setFilter('home_split')">
+                <span>Comerciales (B2B & Promo)</span>
+                <span class="tab-badge">800×500 px</span>
+            </button>
+        </div>
+    </div>
+
     <div class="dashboard-content">
-        <!-- Main Grid Area (No sidebar needed for banners typically, full width) -->
         <main class="product-grid-view full-width">
             <div class="table-glass-container">
                 <table class="rich-table">
                     <thead>
                         <tr>
-                            <th style="width: 180px;">{{ 'ADMIN.BANNERS.TH_IMAGE' | translate }}</th>
-                            <th>{{ 'ADMIN.BANNERS.TH_TITLE' | translate }}</th>
-                            <th>{{ 'ADMIN.BANNERS.TH_ORDER' | translate }}</th>
-                            <th>{{ 'ADMIN.BANNERS.TH_STATUS' | translate }}</th>
-                            <th>{{ 'ADMIN.BANNERS.TH_ACTIONS' | translate }}</th>
+                            <th style="width: 140px;">Vista Previa</th>
+                            <th>Título y Contenido</th>
+                            <th>Ubicación y Medida Ideal</th>
+                            <th style="width: 80px; text-align: center;">Orden</th>
+                            <th style="width: 120px;">Estado</th>
+                            <th style="width: 100px; text-align: right;">Acciones</th>
                         </tr>
                     </thead>
                     <tbody>
                         <tr *ngFor="let banner of banners$ | async">
                             <td>
-                                <div class="banner-preview-wrapper">
+                                <div class="banner-preview-wrapper" [routerLink]="['/admin/banners/edit', banner.id]">
                                     <img [src]="banner.imageUrl" [alt]="banner.title" class="banner-img">
                                 </div>
                             </td>
                             <td>
                                 <div class="product-identity">
-                                    <span class="product-name strong" [routerLink]="['/admin/banners/edit', banner.id]">
-                                        {{ banner.title }}
-                                    </span>
-                                    <span class="product-sku">{{ banner.subtitle }}</span>
+                                    <div class="title-line">
+                                        <span *ngIf="banner.badge" class="badge-mini-pill">{{ banner.badge }}</span>
+                                        <span class="product-name strong" [routerLink]="['/admin/banners/edit', banner.id]">
+                                            {{ banner.title }}
+                                        </span>
+                                        <span *ngIf="banner.highlight" class="highlight-mini">
+                                            {{ banner.highlight }}
+                                        </span>
+                                    </div>
+                                    <span class="product-sku" *ngIf="banner.subtitle">{{ banner.subtitle | slice:0:90 }}{{ banner.subtitle.length > 90 ? '...' : '' }}</span>
                                     <div class="badges-row" *ngIf="banner.link">
                                         <span class="tiny-badge link-badge">🔗 {{ banner.link }}</span>
+                                        <span *ngIf="banner.ctaText" class="tiny-badge cta-badge">🔘 {{ banner.ctaText }}</span>
                                     </div>
                                 </div>
                             </td>
                             <td>
+                                <div class="placement-meta-cell">
+                                    <span class="placement-tag" [attr.data-p]="banner.placement || 'catalog_hero'">
+                                        {{ getPlacementMeta(banner.placement).label }}
+                                    </span>
+                                    <span class="dimension-pill">
+                                        📐 {{ getPlacementMeta(banner.placement).recommendedWidth }} × {{ getPlacementMeta(banner.placement).recommendedHeight }} px
+                                    </span>
+                                </div>
+                            </td>
+                            <td style="text-align: center;">
                                 <span class="order-badge">{{ banner.order }}</span>
                             </td>
                             <td>
                                 <div class="stock-pill" [class.success]="banner.active" [class.danger]="!banner.active">
                                     <span class="dot"></span>
                                     <span class="status-text">
-                                        {{ banner.active ? ('ADMIN.BANNERS.STATUS_ACTIVE' | translate) :
-                                        ('ADMIN.BANNERS.STATUS_INACTIVE' | translate) }}
+                                        {{ banner.active ? 'Activo' : 'Inactivo' }}
                                     </span>
                                 </div>
                             </td>
                             <td>
                                 <div class="row-actions">
                                     <button class="btn-icon-ghost" [routerLink]="['/admin/banners/edit', banner.id]"
-                                        [title]="'ADMIN.COMMON.EDIT' | translate">
+                                        title="Editar Banner">
                                         ✏️
                                     </button>
                                     <button class="btn-icon-ghost danger" (click)="deleteBanner(banner)"
-                                        [title]="'ADMIN.COMMON.DELETE' | translate">
+                                        title="Eliminar Banner">
                                         🗑️
                                     </button>
                                 </div>
@@ -75,10 +119,14 @@
                         </tr>
 
                         <tr *ngIf="(banners$ | async)?.length === 0">
-                            <td colspan="5" class="no-data">
+                            <td colspan="6" class="no-data">
                                 <div class="empty-state-content">
                                     <span class="empty-icon">🖼️</span>
-                                    <p>{{ 'ADMIN.BANNERS.EMPTY' | translate }}</p>
+                                    <p class="empty-title">No hay banners configurados en esta sección</p>
+                                    <p class="empty-subtitle">Crea tu primer banner dinámico para desplegarlo en la tienda.</p>
+                                    <button class="btn-primary-action" routerLink="/admin/banners/new" style="margin-top: 1rem;">
+                                        ➕ Crear Nuevo Banner
+                                    </button>
                                 </div>
                             </td>
                         </tr>

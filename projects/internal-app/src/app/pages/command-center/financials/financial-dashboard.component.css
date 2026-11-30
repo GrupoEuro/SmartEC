@@ -462,3 +462,28 @@
 .chart-content {
     transition: all 0.3s ease;
 }
+
+.btn-naming-mode {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    padding: 0.4rem 0.85rem;
+    background: rgba(251, 191, 36, 0.1);
+    border: 1px solid rgba(251, 191, 36, 0.3);
+    border-radius: 99px;
+    color: #fbbf24;
+    font-size: 0.8rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.2s ease;
+}
+
+.btn-naming-mode:hover {
+    background: rgba(251, 191, 36, 0.2);
+    border-color: #fbbf24;
+    transform: translateY(-1px);
+}
+
+.naming-icon {
+    font-size: 0.95rem;
+}

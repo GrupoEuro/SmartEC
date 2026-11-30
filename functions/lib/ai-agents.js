@@ -438,8 +438,12 @@ No devuelvas ningún texto fuera del JSON. Devuelve el JSON puro sin bloques mar
 // Previously: pubsub.schedule('0 8 * * 0') — every Sunday 8am MX
 // Cost driver: gemini-2.5-pro with 8192 maxTokens every week
 // To re-enable: restore the pubsub trigger and deploy
-exports.euromindWeeklyReport = functions.https.onRequest((_req, res) => {
-    res.status(200).send('euromindWeeklyReport is currently disabled. Re-enable the pubsub schedule to activate.');
+exports.euromindWeeklyReport = functions.pubsub
+    .schedule('0 8 * * 0')
+    .timeZone('America/Mexico_City')
+    .onRun(async () => {
+    console.log('[euromindWeeklyReport] Function currently disabled.');
+    return null;
 });
 exports.askEuroMind = functions.https.onCall(async (data, context) => {
     if (!context.auth)

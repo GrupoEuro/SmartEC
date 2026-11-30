@@ -1,17 +1,14 @@
 @if (isLoading()) {
 <div class="attr-skeleton">
-    <!-- Header row -->
     <div style="display:flex;align-items:center;gap:1rem;margin-bottom:1.25rem">
         <div class="skeleton" style="width:52px;height:52px;border-radius:14px;flex-shrink:0"></div>
         <div class="sk-row" style="flex:1">
             <div class="skeleton sk-h-lg sk-w-third"></div>
             <div class="skeleton sk-h-xs sk-w-half"></div>
         </div>
-        <!-- TF toggle skeleton -->
-        <div class="skeleton" style="width:200px;height:34px;border-radius:10px;flex-shrink:0"></div>
+        <div class="skeleton" style="width:240px;height:36px;border-radius:10px;flex-shrink:0"></div>
     </div>
 
-    <!-- KPI strip -->
     <div class="sk-kpi-grid" style="margin-bottom:1.25rem">
         @for (i of [1,2,3,4]; track i) {
         <div class="sk-kpi-card">
@@ -24,7 +21,6 @@
         }
     </div>
 
-    <!-- Chart area -->
     <div class="sk-kpi-card">
         <div class="skeleton sk-h-sm sk-w-third" style="margin-bottom:.75rem"></div>
         <div class="skeleton sk-h-chart sk-w-full"></div>
@@ -35,7 +31,7 @@
 @if (!isLoading()) {
 <div class="attr-root">
 
-    <!-- Header -->
+    <!-- ── Header & Controls ──────────────────────────────────────────────── -->
     <div class="attr-header">
         <div class="attr-title-block">
             <div class="attr-title-icon">
@@ -44,283 +40,813 @@
                 </svg>
             </div>
             <div>
-                <h1 class="attr-title">{{ 'ATTRIBUTION.TITLE' | translate }}</h1>
+                <div style="display:flex;align-items:center;gap:.5rem">
+                    <h1 class="attr-title">{{ 'ATTRIBUTION.TITLE' | translate }}</h1>
+                    <span class="info-tip-badge attr-tip tip-bottom tip-right"
+                          data-tip-title="¿Qué es el Reporte de Atribución?"
+                          data-tip="Conecta cada visita y acción en tu tienda con las ventas reales para saber qué canales (Google, Redes, IA, WhatsApp o Marketplaces) generan más ingresos.">?</span>
+                </div>
                 <p class="attr-subtitle">{{ 'ATTRIBUTION.SUBTITLE' | translate }}</p>
             </div>
         </div>
 
-        <!-- Timeframe Toggle -->
-        <div class="attr-tf-toggle">
-            @for (tf of timeframes; track tf.value) {
-            <button class="attr-tf-btn"
-                    [class.active]="timeframe() === tf.value"
-                    (click)="setTimeframe(tf.value)">
-                {{ tf.labelKey | translate }}
-            </button>
-            }
+        <div class="attr-controls-bar">
+            <!-- Attribution Model Selector (Instant Tooltips) -->
+            <div class="attr-tf-toggle attr-model-toggle">
+                @for (m of models; track m.value) {
+                <button class="attr-tf-btn attr-tip tip-bottom"
+                        [class.active]="attrModel() === m.value"
+                        [attr.data-tip-title]="m.tipTitle"
+                        [attr.data-tip]="m.tipBody"
+                        (click)="setModel(m.value)">
+                    <span>{{ m.labelKey | translate }}</span>
+                    <span class="btn-help-dot">?</span>
+                </button>
+                }
+            </div>
+            <!-- Timeframe Selector (Instant Tooltips) -->
+            <div class="attr-tf-toggle">
+                @for (tf of timeframes; track tf.value; let last = $last) {
+                <button class="attr-tf-btn attr-tip tip-bottom"
+                        [class.tip-left]="last"
+                        [class.active]="timeframe() === tf.value"
+                        [attr.data-tip-title]="tf.tipTitle"
+                        [attr.data-tip]="tf.tipBody"
+                        (click)="setTimeframe(tf.value)">
+                    {{ tf.labelKey | translate }}
+                </button>
+                }
+            </div>
         </div>
     </div>
 
-    <!-- KPI strip -->
     @if (summary(); as s) {
+
+    <!-- ── 4-Card Hero KPI Strip ──────────────────────────────────────────── -->
     <div class="kpi-strip">
-        <!-- Total sessions -->
+        <!-- 1. Revenue -->
         <div class="kpi-card glass-panel">
-            <div class="kpi-icon-wrap" style="--c:#6366f1">
-                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
-                    <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>
-                </svg>
-            </div>
-            <div class="kpi-body">
-                <span class="kpi-val">{{ s.totalSessions }}</span>
-                <span class="kpi-lbl">{{ 'ATTRIBUTION.KPI.SESSIONS' | translate }}</span>
-            </div>
-        </div>
-        <!-- Total channels -->
-        <div class="kpi-card glass-panel">
-            <div class="kpi-icon-wrap" style="--c:#8b5cf6">
-                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
-                    <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>
-                </svg>
-            </div>
-            <div class="kpi-body">
-                <span class="kpi-val">{{ s.rows.length }}</span>
-                <span class="kpi-lbl">{{ 'ATTRIBUTION.KPI.CHANNELS' | translate }}</span>
-            </div>
-        </div>
-        <!-- Total orders -->
-        <div class="kpi-card glass-panel">
-            <div class="kpi-icon-wrap" style="--c:#22c55e">
-                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
-                    <polyline points="20 6 9 17 4 12"/>
-                </svg>
-            </div>
-            <div class="kpi-body">
-                <span class="kpi-val green">{{ s.totalOrders }}</span>
-                <span class="kpi-lbl">{{ 'ATTRIBUTION.KPI.ORDERS' | translate }}</span>
-            </div>
-        </div>
-        <!-- Total revenue -->
-        <div class="kpi-card glass-panel">
-            <div class="kpi-icon-wrap" style="--c:#10b981">
-                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
-                    <line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 1 0 0 7h5a3.5 3.5 0 1 1 0 7H6"/>
-                </svg>
-            </div>
-            <div class="kpi-body">
-                <span class="kpi-val green">{{ fmtMXN(s.totalRevenue) }}</span>
+            <div class="kpi-top">
+                <div class="kpi-icon-wrap" style="--c:#10b981">
+                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                        <line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 1 0 0 7h5a3.5 3.5 0 1 1 0 7H6"/>
+                    </svg>
+                </div>
                 <span class="kpi-lbl">{{ 'ATTRIBUTION.KPI.REVENUE' | translate }}</span>
+                <span class="info-tip-badge attr-tip tip-bottom"
+                      data-tip-title="Ingresos Atribuidos"
+                      data-tip="Suma en pesos (MXN) de todos los pedidos pagados o entregados en el periodo, asignados a su canal de origen según el modelo activo (Último Toque, Primer Toque o Ventas Asistidas).">?</span>
+            </div>
+            <div class="kpi-val green">{{ fmtMXN(s.totalRevenue) }}</div>
+            <div class="kpi-meta">
+                <span class="kpi-pill pill-indigo attr-tip"
+                      data-tip-title="Ingresos Tienda Web"
+                      data-tip="Ventas cobradas directamente dentro del carrito de importadoraeuro.com (sin contar MercadoLibre ni mostrador).">
+                    Web: {{ fmtMXN(s.webRevenue) }}
+                </span>
+                <span class="kpi-sub">{{ s.rows.length }} canales activos</span>
             </div>
         </div>
-        <!-- Overall conversion -->
+
+        <!-- 2. Orders & AOV -->
         <div class="kpi-card glass-panel">
-            <div class="kpi-icon-wrap" style="--c:#f59e0b">
-                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
-                    <polyline points="23 6 13.5 15.5 8.5 10.5 1 18"/><polyline points="17 6 23 6 23 12"/>
-                </svg>
+            <div class="kpi-top">
+                <div class="kpi-icon-wrap" style="--c:#22c55e">
+                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                        <polyline points="20 6 9 17 4 12"/>
+                    </svg>
+                </div>
+                <span class="kpi-lbl">{{ 'ATTRIBUTION.KPI.ORDERS' | translate }} & Ticket Prom.</span>
+                <span class="info-tip-badge attr-tip tip-bottom"
+                      data-tip-title="Órdenes & Ticket Promedio (AOV)"
+                      data-tip="Total de compras válidas en el periodo. El Ticket Promedio (AOV = Average Order Value) es cuánto gasta en promedio cada cliente por pedido (Ingresos ÷ Órdenes).">?</span>
             </div>
-            <div class="kpi-body">
-                <span class="kpi-val accent">{{ fmtPct(totalConvRate()) }}</span>
+            <div class="kpi-val">{{ s.totalOrders | number }} <small class="kpi-val-unit">órdenes</small></div>
+            <div class="kpi-meta">
+                <span class="kpi-pill pill-emerald attr-tip"
+                      data-tip-title="Órdenes en Tienda Web"
+                      data-tip="Cantidad de pedidos realizados directamente por clientes en el sitio web propio.">
+                    {{ s.webOrders }} en Tienda Web
+                </span>
+                <span class="kpi-sub attr-tip"
+                      data-tip-title="AOV (Average Order Value)"
+                      data-tip="Ticket Promedio: monto promedio de cada compra. Ayuda a saber si compran juegos de 4 llantas o piezas individuales.">
+                    AOV: <strong>{{ fmtMXN(s.totalAov) }}</strong>
+                </span>
+            </div>
+        </div>
+
+        <!-- 3. Storefront Sessions & Telemetry -->
+        <div class="kpi-card glass-panel">
+            <div class="kpi-top">
+                <div class="kpi-icon-wrap" style="--c:#6366f1">
+                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                        <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/>
+                    </svg>
+                </div>
+                <span class="kpi-lbl">Tráfico & Telemetría Web</span>
+                <span class="info-tip-badge attr-tip tip-bottom"
+                      data-tip-title="Sesiones y Telemetría Storefront"
+                      data-tip="Una Sesión es una visita única a la tienda web. La Telemetría suma cada acción que hace el visitante: ver llantas, buscar medidas, agregar al carrito, abrir WhatsApp o descargar catálogos.">?</span>
+            </div>
+            <div class="kpi-val">{{ s.totalSessions | number }} <small class="kpi-val-unit">sesiones</small></div>
+            <div class="kpi-meta">
+                <span class="kpi-pill pill-purple attr-tip"
+                      data-tip-title="Total de Eventos Capturados"
+                      data-tip="Suma de todos los eventos guardados en tiempo real desde la tienda: inicios de sesión, vistas de producto, búsquedas, carritos, clics a WhatsApp, descargas PDF y registros.">
+                    {{ s.storefrontEvents.totalEvents | number }} eventos capturados
+                </span>
+                <span class="kpi-sub">7 colecciones activas</span>
+            </div>
+        </div>
+
+        <!-- 4. Web Conversion & Top Channel -->
+        <div class="kpi-card glass-panel">
+            <div class="kpi-top">
+                <div class="kpi-icon-wrap" style="--c:#f59e0b">
+                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                        <polyline points="23 6 13.5 15.5 8.5 10.5 1 18"/><polyline points="17 6 23 6 23 12"/>
+                    </svg>
+                </div>
                 <span class="kpi-lbl">{{ 'ATTRIBUTION.KPI.CONV_RATE' | translate }}</span>
+                <span class="info-tip-badge attr-tip tip-bottom tip-left"
+                      data-tip-title="Tasa de Conversión Tienda Web"
+                      data-tip="Porcentaje de visitas a la tienda en línea que terminan comprando (Órdenes Web ÷ Sesiones Web × 100). En e-commerce automotriz, entre 1% y 3% es saludable.">?</span>
             </div>
-        </div>
-        <!-- Top source -->
-        <div class="kpi-card glass-panel">
-            <div class="kpi-icon-wrap" style="--c:#3b82f6">
-                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
-                    <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>
-                </svg>
-            </div>
-            <div class="kpi-body">
-                <span class="kpi-val accent" style="font-size:1rem;overflow:hidden;text-overflow:ellipsis;max-width:130px;white-space:nowrap">{{ s.topSource }}</span>
-                <span class="kpi-lbl">{{ 'ATTRIBUTION.KPI.TOP_SOURCE' | translate }}</span>
+            <div class="kpi-val accent">{{ fmtPct(totalConvRate()) }}</div>
+            <div class="kpi-meta">
+                <span class="kpi-pill pill-amber attr-tip tip-left"
+                      data-tip-title="Canal Líder en Ingresos"
+                      data-tip="La fuente de ventas que más dinero ha generado en el periodo y modelo seleccionados.">
+                    Líder: {{ s.topSource }}
+                </span>
+                <span class="kpi-sub">Órdenes Web / Sesiones</span>
             </div>
         </div>
     </div>
-    }
 
-    <!-- Attribution table -->
-    @if (summary(); as s) {
+    <!-- ── 2-Column Visual Intelligence Grid ──────────────────────────────── -->
+    <div class="intel-grid">
+
+        <!-- Left Column: Visual 5-Stage Storefront Funnel -->
+        <div class="glass-panel funnel-panel">
+            <div class="panel-header">
+                <div>
+                    <div style="display:flex;align-items:center;gap:.45rem">
+                        <h3 class="panel-title">Embudo de Conversión Storefront</h3>
+                        <span class="info-tip-badge attr-tip"
+                              data-tip-title="¿Qué es el Embudo de Conversión (Funnel)?"
+                              data-tip="Representa los 5 pasos que recorre un comprador en la tienda web: desde que entra al sitio hasta que paga. Permite detectar exactamente en qué paso se están perdiendo los clientes.">?</span>
+                    </div>
+                    <p class="panel-subtitle">Recorrido del cliente en tienda en línea desde sesión hasta orden pagada</p>
+                </div>
+                <span class="telemetry-badge attr-tip tip-left"
+                      data-tip-title="Telemetría en Vivo"
+                      data-tip="Conteo total de eventos de comportamiento capturados en la tienda en línea durante este periodo.">
+                    <span class="live-dot"></span>
+                    {{ s.storefrontEvents.totalEvents | number }} eventos
+                </span>
+            </div>
+
+            <div class="funnel-stages">
+                @for (stage of funnelStages(); track stage.id; let idx = $index) {
+                <div class="funnel-row attr-tip"
+                     [attr.data-tip-title]="stage.tooltipTitle"
+                     [attr.data-tip]="stage.tooltipBody">
+                    <div class="funnel-row-top">
+                        <div class="funnel-stage-info">
+                            <span class="funnel-step-num" [style.--sc]="stage.color">{{ idx + 1 }}</span>
+                            <div>
+                                <div class="funnel-stage-title-row">
+                                    <span class="funnel-stage-label">{{ stage.label }}</span>
+                                    @if (stage.badge) {
+                                        <span class="funnel-stage-badge"
+                                              [class.badge-warn]="stage.badgeTone === 'warn'"
+                                              [class.badge-info]="stage.badgeTone === 'info'"
+                                              [class.badge-success]="stage.badgeTone === 'success'">
+                                            {{ stage.badge }}
+                                        </span>
+                                    }
+                                </div>
+                                <span class="funnel-stage-sub">{{ stage.sublabel }}</span>
+                            </div>
+                        </div>
+                        <div class="funnel-stage-metrics">
+                            <span class="funnel-stage-count mono" [style.color]="stage.color">{{ stage.count | number }}</span>
+                            @if (stage.stepRate !== null) {
+                                <span class="funnel-step-rate">
+                                    {{ fmtPct(stage.stepRate) }}
+                                </span>
+                            }
+                        </div>
+                    </div>
+                    <div class="funnel-bar-track">
+                        <div class="funnel-bar-fill"
+                             [style.width]="stage.pctOfTop + '%'"
+                             [style.background]="stage.color">
+                        </div>
+                    </div>
+                </div>
+                }
+            </div>
+        </div>
+
+        <!-- Right Column: Omnichannel Mix + Assisted Signals & Micro-Conversions -->
+        <div class="intel-right-col">
+
+            <!-- Top Card: Omnichannel Revenue Composition -->
+            <div class="glass-panel omni-panel">
+                <div class="panel-header">
+                    <div>
+                        <div style="display:flex;align-items:center;gap:.45rem">
+                            <h3 class="panel-title">Composición de Ingresos Omnicanal</h3>
+                            <span class="info-tip-badge attr-tip tip-left"
+                                  data-tip-title="¿Qué significa Omnicanal?"
+                                  data-tip="Desglosa los ingresos totales en los 6 canales comerciales de Importadora Euro: Tienda Web, MercadoLibre Full, MercadoLibre Clásica, Amazon, Punto de Venta (POS) y Venta Asistida (On-Behalf).">?</span>
+                        </div>
+                        <p class="panel-subtitle">Distribución entre Tienda Web, MeLi Full, MeLi Clásica, Amazon, POS y Venta Asistida</p>
+                    </div>
+                </div>
+
+                @if (s.totalRevenue > 0) {
+                    <!-- Unified 6-Segment Stacked Bar -->
+                    <div class="omni-stacked-bar">
+                        @if (s.webRevenue > 0) {
+                            <div class="omni-seg seg-web"
+                                 [style.width]="((s.webRevenue / s.totalRevenue) * 100) + '%'"></div>
+                        }
+                        @if (s.meliFullRevenue > 0) {
+                            <div class="omni-seg seg-meli-full"
+                                 [style.width]="((s.meliFullRevenue / s.totalRevenue) * 100) + '%'"></div>
+                        }
+                        @if (s.meliClassicRevenue > 0) {
+                            <div class="omni-seg seg-meli-classic"
+                                 [style.width]="((s.meliClassicRevenue / s.totalRevenue) * 100) + '%'"></div>
+                        }
+                        @if (s.amazonRevenue > 0) {
+                            <div class="omni-seg seg-amazon"
+                                 [style.width]="((s.amazonRevenue / s.totalRevenue) * 100) + '%'"></div>
+                        }
+                        @if (s.posRevenue > 0) {
+                            <div class="omni-seg seg-dir"
+                                 [style.width]="((s.posRevenue / s.totalRevenue) * 100) + '%'"></div>
+                        }
+                        @if (s.onBehalfRevenue > 0) {
+                            <div class="omni-seg seg-onbehalf"
+                                 [style.width]="((s.onBehalfRevenue / s.totalRevenue) * 100) + '%'"></div>
+                        }
+                    </div>
+
+                    <div class="omni-legend-grid">
+                        <!-- 1. Tienda en Línea (Web) -->
+                        <div class="omni-item attr-tip"
+                             data-tip-title="🌐 Tienda en Línea (Storefront Web)"
+                             data-tip="Ingresos de órdenes pagadas directamente por clientes en el sitio web importadoraeuro.com.">
+                            <div class="omni-item-head">
+                                <span class="omni-dot" style="background:#6366f1"></span>
+                                <span class="omni-label">Tienda Web</span>
+                                <strong class="omni-pct" style="color:#818cf8">{{ ((s.webRevenue / s.totalRevenue) * 100) | number:'1.0-1' }}%</strong>
+                            </div>
+                            <div class="omni-item-foot">
+                                <span class="omni-val mono">{{ fmtMXN(s.webRevenue) }}</span>
+                                <span class="omni-orders">{{ s.webOrders }} órds.</span>
+                            </div>
+                        </div>
+
+                        <!-- 2. MercadoLibre Full -->
+                        <div class="omni-item attr-tip"
+                             data-tip-title="📦 MercadoLibre Full (Bodega MeLi)"
+                             data-tip="Ventas en MercadoLibre cuyo stock está almacenado en los centros de distribución Full de MercadoLibre y ellos mismos empacan y envían.">
+                            <div class="omni-item-head">
+                                <span class="omni-dot" style="background:#fb923c"></span>
+                                <span class="omni-label">MeLi Full</span>
+                                <strong class="omni-pct" style="color:#fb923c">{{ ((s.meliFullRevenue / s.totalRevenue) * 100) | number:'1.0-1' }}%</strong>
+                            </div>
+                            <div class="omni-item-foot">
+                                <span class="omni-val mono">{{ fmtMXN(s.meliFullRevenue) }}</span>
+                                <span class="omni-orders">{{ s.meliFullOrders }} órds.</span>
+                            </div>
+                        </div>
+
+                        <!-- 3. MercadoLibre Clásica -->
+                        <div class="omni-item attr-tip tip-left"
+                             data-tip-title="🏷️ MercadoLibre Clásica (Envío Propio)"
+                             data-tip="Ventas en MercadoLibre que salen de nuestro propio almacén (nosotros imprimimos guía, empacamos y entregamos a paquetería o Flex).">
+                            <div class="omni-item-head">
+                                <span class="omni-dot" style="background:#eab308"></span>
+                                <span class="omni-label">MeLi Clásica</span>
+                                <strong class="omni-pct" style="color:#facc15">{{ ((s.meliClassicRevenue / s.totalRevenue) * 100) | number:'1.0-1' }}%</strong>
+                            </div>
+                            <div class="omni-item-foot">
+                                <span class="omni-val mono">{{ fmtMXN(s.meliClassicRevenue) }}</span>
+                                <span class="omni-orders">{{ s.meliClassicOrders }} órds.</span>
+                            </div>
+                        </div>
+
+                        <!-- 4. Amazon (FBA / MFN) -->
+                        <div class="omni-item attr-tip"
+                             data-tip-title="📦 Amazon México (FBA & MFN)"
+                             data-tip="Ventas realizadas en el marketplace de Amazon México, incluyendo Logística de Amazon (FBA) y envío por el vendedor (MFN).">
+                            <div class="omni-item-head">
+                                <span class="omni-dot" style="background:#f97316"></span>
+                                <span class="omni-label">Amazon</span>
+                                <strong class="omni-pct" style="color:#fdba74">{{ ((s.amazonRevenue / s.totalRevenue) * 100) | number:'1.0-1' }}%</strong>
+                            </div>
+                            <div class="omni-item-foot">
+                                <span class="omni-val mono">{{ fmtMXN(s.amazonRevenue) }}</span>
+                                <span class="omni-orders">{{ s.amazonOrders }} órds.</span>
+                            </div>
+                        </div>
+
+                        <!-- 5. POS / Mostrador -->
+                        <div class="omni-item attr-tip"
+                             data-tip-title="🏪 POS / Punto de Venta"
+                             data-tip="Ventas cobradas directamente en mostrador o sucursal física.">
+                            <div class="omni-item-head">
+                                <span class="omni-dot" style="background:#10b981"></span>
+                                <span class="omni-label">POS / Mostrador</span>
+                                <strong class="omni-pct" style="color:#34d399">{{ ((s.posRevenue / s.totalRevenue) * 100) | number:'1.0-1' }}%</strong>
+                            </div>
+                            <div class="omni-item-foot">
+                                <span class="omni-val mono">{{ fmtMXN(s.posRevenue) }}</span>
+                                <span class="omni-orders">{{ s.posOrders }} órds.</span>
+                            </div>
+                        </div>
+
+                        <!-- 6. Venta Asistida (On-Behalf) -->
+                        <div class="omni-item attr-tip tip-left"
+                             data-tip-title="💬 Venta Asistida (On-Behalf)"
+                             data-tip="Pedidos levantados por un asesor de ventas a nombre del cliente vía WhatsApp, teléfono, redes sociales o cotización B2B.">
+                            <div class="omni-item-head">
+                                <span class="omni-dot" style="background:#ec4899"></span>
+                                <span class="omni-label">Venta Asistida</span>
+                                <strong class="omni-pct" style="color:#f472b6">{{ ((s.onBehalfRevenue / s.totalRevenue) * 100) | number:'1.0-1' }}%</strong>
+                            </div>
+                            <div class="omni-item-foot">
+                                <span class="omni-val mono">{{ fmtMXN(s.onBehalfRevenue) }}</span>
+                                <span class="omni-orders">{{ s.onBehalfOrders }} órds.</span>
+                            </div>
+                        </div>
+                    </div>
+                } @else {
+                    <div class="omni-empty">Sin ingresos registrados en este periodo</div>
+                }
+            </div>
+
+            <!-- Bottom Card: Assisted Signals & Micro-Conversions -->
+            <div class="glass-panel signals-panel">
+                <div class="panel-header">
+                    <div>
+                        <div style="display:flex;align-items:center;gap:.45rem">
+                            <h3 class="panel-title">Señales de Venta Asistida & Micro-Conversiones</h3>
+                            <span class="info-tip-badge attr-tip tip-left"
+                                  data-tip-title="¿Qué es una Micro-Conversión?"
+                                  data-tip="Son acciones que demuestran alto interés de compra aunque el usuario aún no haya pagado en la web (ej. abrir chat de WhatsApp, pedir cotización de mayoreo B2B o descargar un catálogo).">?</span>
+                        </div>
+                        <p class="panel-subtitle">Interacciones de alta intención capturadas fuera del checkout tradicional</p>
+                    </div>
+                </div>
+
+                <div class="signals-grid">
+                    <!-- WhatsApp Clicks -->
+                    <div class="signal-card attr-tip"
+                         data-tip-title="Clics a WhatsApp"
+                         data-tip="Cada vez que un cliente toca el botón de WhatsApp en una llanta, el burbujeo flotante o la sección B2B para hablar con un vendedor. Muchos de estos clics terminan en venta asistida.">
+                        <div class="signal-icon" style="--sc:#22c55e">
+                            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+                        </div>
+                        <div class="signal-body">
+                            <span class="signal-val mono" style="color:#4ade80">{{ s.storefrontEvents.whatsappClicks | number }}</span>
+                            <span class="signal-title">Clics a WhatsApp <span class="inline-q">?</span></span>
+                            <span class="signal-sub">Ficha producto · botón flotante · B2B</span>
+                        </div>
+                    </div>
+
+                    <!-- AI Referrals -->
+                    <div class="signal-card attr-tip tip-left"
+                         data-tip-title="Visitas desde Inteligencia Artificial (IA)"
+                         data-tip="Compradores que preguntaron a ChatGPT, Perplexity, Gemini o Claude dónde comprar llantas y llegaron a tu tienda haciendo clic en la respuesta de la IA.">
+                        <div class="signal-icon" style="--sc:#a855f7">
+                            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+                        </div>
+                        <div class="signal-body">
+                            <span class="signal-val mono" style="color:#c084fc">{{ s.storefrontEvents.aiVisits | number }}</span>
+                            <span class="signal-title">Visitas desde IA <span class="inline-q">?</span></span>
+                            <span class="signal-sub">ChatGPT · Perplexity · Gemini · Claude</span>
+                        </div>
+                    </div>
+
+                    <!-- Leads & Identified Users -->
+                    <div class="signal-card attr-tip"
+                         data-tip-title="Leads & Usuarios Identificados"
+                         data-tip="Un 'Lead' es un cliente potencial que dejó sus datos: usuarios que iniciaron sesión (user_identified), solicitudes de distribuidor mayorista (B2B), descargas de catálogos PDF o registros al boletín.">
+                        <div class="signal-icon" style="--sc:#ec4899">
+                            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="8.5" cy="7" r="4"/><polyline points="17 11 19 13 23 9"/></svg>
+                        </div>
+                        <div class="signal-body">
+                            <span class="signal-val mono" style="color:#f472b6">
+                                {{ (s.storefrontEvents.userIdentified + s.storefrontEvents.b2bLeads + s.storefrontEvents.newsletterSignups + s.storefrontEvents.pdfDownloads) | number }}
+                            </span>
+                            <span class="signal-title">Leads & Usuarios <span class="inline-q">?</span></span>
+                            <span class="signal-sub">{{ s.storefrontEvents.userIdentified }} logins · {{ s.storefrontEvents.b2bLeads }} B2B · {{ s.storefrontEvents.pdfDownloads }} PDF</span>
+                        </div>
+                    </div>
+
+                    <!-- Abandoned Carts -->
+                    <div class="signal-card attr-tip tip-left"
+                         data-tip-title="Carritos Abandonados (abandoned_detected)"
+                         data-tip="Visitantes que agregaron llantas al carrito o iniciaron el checkout pero cerraron la página sin pagar. Son oportunidades directas para seguimiento y recuperación.">
+                        <div class="signal-icon" style="--sc:#f97316">
+                            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"/></svg>
+                        </div>
+                        <div class="signal-body">
+                            <span class="signal-val mono" style="color:#fb923c">{{ s.storefrontEvents.abandonedCarts | number }}</span>
+                            <span class="signal-title">Carritos Abandonados <span class="inline-q">?</span></span>
+                            <span class="signal-sub">Detectados para recuperación activa</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+        </div>
+    </div>
+
+    <!-- ── Channel & Campaign Attribution Explorer Table ──────────────────── -->
     <div class="glass-panel table-card">
         <div class="table-card-header">
-            <h3 class="card-title mb-0">{{ 'ATTRIBUTION.TABLE.TITLE' | translate }} ({{ s.rows.length }})</h3>
-            <button class="attr-export-btn" (click)="exportCsv()" title="Exportar CSV">
-                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="14" height="14"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-                {{ 'ATTRIBUTION.TABLE.EXPORT' | translate }}
-            </button>
+            <div class="table-header-left">
+                <h3 id="attr-table-title" class="card-title mb-0">
+                    {{ 'ATTRIBUTION.TABLE.TITLE' | translate }}
+                    <span class="row-count-pill">{{ sortedRows().length }}</span>
+                </h3>
+                <!-- Channel Segment Filter Pills -->
+                <div class="channel-filter-pills">
+                    <button class="ch-filter-btn attr-tip"
+                            [class.active]="channelFilter() === 'all'"
+                            data-tip-title="Todos los Canales"
+                            data-tip="Muestra tanto los canales digitales que llevan tráfico a la tienda web como las plataformas externas (MercadoLibre, POS, On-Behalf)."
+                            (click)="setChannelFilter('all')">
+                        Todos ({{ s.rows.length }})
+                    </button>
+                    <button class="ch-filter-btn attr-tip"
+                            [class.active]="channelFilter() === 'web'"
+                            data-tip-title="Canales Web & Digital"
+                            data-tip="Filtra únicamente fuentes que llevan visitantes a importadoraeuro.com (Directo, Google, Facebook/Instagram, Motores IA, WhatsApp, campañas UTM y QR)."
+                            (click)="setChannelFilter('web')">
+                        Canales Web & Digital ({{ webChannelCount() }})
+                    </button>
+                    <button class="ch-filter-btn attr-tip"
+                            [class.active]="channelFilter() === 'external'"
+                            data-tip-title="Marketplaces & POS"
+                            data-tip="Filtra canales de venta externos donde la compra ocurre fuera del sitio web (MercadoLibre Full/Classic/Flex, Amazon, Mostrador POS y ventas On-Behalf)."
+                            (click)="setChannelFilter('external')">
+                        Marketplaces & POS ({{ externalChannelCount() }})
+                    </button>
+                </div>
+            </div>
+
+            <div class="table-header-actions">
+                <div class="attr-search-box">
+                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+                    <input type="text"
+                           [value]="searchQuery()"
+                           (input)="onSearchInput($event)"
+                           placeholder="Buscar canal, medio o campaña..." />
+                </div>
+                <button class="attr-export-btn attr-tip tip-left"
+                        data-tip-title="Exportar Tabla a Excel / CSV"
+                        data-tip="Descarga un archivo CSV con todas las columnas del desglose por canal y campaña para abrirlo en Excel o Google Sheets."
+                        (click)="exportCsv()">
+                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="14" height="14"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                    {{ 'ATTRIBUTION.TABLE.EXPORT' | translate }}
+                </button>
+            </div>
         </div>
 
-        <div class="table-wrap">
+        <div tabindex="0" role="region" aria-labelledby="attr-table-title" class="table-wrap">
             <table class="attr-table">
                 <thead>
                     <tr>
-                        <th>{{ 'ATTRIBUTION.TABLE.CHANNEL' | translate }}</th>
-                        <th>{{ 'ATTRIBUTION.TABLE.MEDIUM' | translate }}</th>
-                        <th>{{ 'ATTRIBUTION.TABLE.CAMPAIGN' | translate }}</th>
-                        <th (click)="sortBy('sessions')" class="sortable text-right">
-                            {{ 'ATTRIBUTION.TABLE.SESSIONS' | translate }}
-                            @if (sortCol() === 'sessions') {
-                            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" class="sort-svg">
-                                @if (sortDir() === 'asc')  { <polyline points="18 15 12 9 6 15"/> }
-                                @if (sortDir() === 'desc') { <polyline points="6 9 12 15 18 9"/> }
-                            </svg>
-                            }
+                        <th scope="col" class="sticky-col">
+                            <span class="th-inner attr-tip tip-bottom tip-right"
+                                  data-tip-title="Fuente / Canal, Medio y Campaña (UTM)"
+                                  data-tip="Fuente: De dónde llegó el cliente (Google, Facebook, Directo, MercadoLibre). Medio y Campaña: etiquetas UTM (ej. cpc, promo_buen_fin) usadas en tus anuncios o códigos QR.">
+                                <span>{{ 'ATTRIBUTION.TABLE.CHANNEL' | translate }} / Campaña</span>
+                                <span class="th-q">?</span>
+                            </span>
                         </th>
-                        <th (click)="sortBy('cartAdds')" class="sortable text-right">
-                            {{ 'ATTRIBUTION.TABLE.CART_ADDS' | translate }}
-                            @if (sortCol() === 'cartAdds') {
-                            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" class="sort-svg">
-                                @if (sortDir() === 'asc')  { <polyline points="18 15 12 9 6 15"/> }
-                                @if (sortDir() === 'desc') { <polyline points="6 9 12 15 18 9"/> }
-                            </svg>
-                            }
+                        <th scope="col" (click)="sortBy('sessions')" class="sortable text-right">
+                            <span class="th-inner th-right attr-tip tip-bottom"
+                                  data-tip-title="Sesiones Web por Canal"
+                                  data-tip="Cantidad de visitantes únicos que entraron a la tienda en línea provenientes de este canal. Haz clic para ordenar.">
+                                <span>{{ 'ATTRIBUTION.TABLE.SESSIONS' | translate }}</span>
+                                <span class="th-q">?</span>
+                                @if (sortCol() === 'sessions') {
+                                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" class="sort-svg">
+                                    @if (sortDir() === 'asc')  { <polyline points="18 15 12 9 6 15"/> }
+                                    @if (sortDir() === 'desc') { <polyline points="6 9 12 15 18 9"/> }
+                                </svg>
+                                }
+                            </span>
                         </th>
-                        <th (click)="sortBy('orders')" class="sortable text-right">
-                            {{ 'ATTRIBUTION.TABLE.ORDERS' | translate }}
-                            @if (sortCol() === 'orders') {
-                            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" class="sort-svg">
-                                @if (sortDir() === 'asc')  { <polyline points="18 15 12 9 6 15"/> }
-                                @if (sortDir() === 'desc') { <polyline points="6 9 12 15 18 9"/> }
-                            </svg>
-                            }
+                        <th scope="col" (click)="sortBy('cartAdds')" class="sortable">
+                            <span class="th-inner attr-tip tip-bottom"
+                                  data-tip-title="Actividad en Embudo Web (Vistas → Carrito → Checkout)"
+                                  data-tip="Muestra qué hicieron los visitantes de este canal dentro de la tienda: cuántas veces vieron/buscaron productos, cuántos agregaron al carrito y cuántos iniciaron el pago (con alerta roja si abandonaron el carrito).">
+                                <span>Actividad en Embudo Web</span>
+                                <span class="th-q">?</span>
+                                @if (sortCol() === 'cartAdds' || sortCol() === 'productViews' || sortCol() === 'checkoutsStarted') {
+                                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" class="sort-svg">
+                                    @if (sortDir() === 'asc')  { <polyline points="18 15 12 9 6 15"/> }
+                                    @if (sortDir() === 'desc') { <polyline points="6 9 12 15 18 9"/> }
+                                </svg>
+                                }
+                            </span>
                         </th>
-                        <th (click)="sortBy('revenue')" class="sortable text-right">
-                            {{ 'ATTRIBUTION.TABLE.REVENUE' | translate }}
-                            @if (sortCol() === 'revenue') {
-                            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" class="sort-svg">
-                                @if (sortDir() === 'asc')  { <polyline points="18 15 12 9 6 15"/> }
-                                @if (sortDir() === 'desc') { <polyline points="6 9 12 15 18 9"/> }
-                            </svg>
-                            }
+                        <th scope="col" (click)="sortBy('whatsappClicks')" class="sortable text-right">
+                            <span class="th-inner th-right attr-tip tip-bottom"
+                                  data-tip-title="Clics a WhatsApp & Leads por Canal"
+                                  data-tip="Mide cuántos visitantes de este canal abrieron conversación de WhatsApp (WA) o se registraron como prospectos (leads: inicio de sesión, solicitud B2B o descarga PDF).">
+                                <span>WA / Leads</span>
+                                <span class="th-q">?</span>
+                                @if (sortCol() === 'whatsappClicks') {
+                                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" class="sort-svg">
+                                    @if (sortDir() === 'asc')  { <polyline points="18 15 12 9 6 15"/> }
+                                    @if (sortDir() === 'desc') { <polyline points="6 9 12 15 18 9"/> }
+                                </svg>
+                                }
+                            </span>
                         </th>
-                        <th (click)="sortBy('avgOrderValue')" class="sortable text-right">
-                            {{ 'ATTRIBUTION.TABLE.AOV' | translate }}
-                            @if (sortCol() === 'avgOrderValue') {
-                            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" class="sort-svg">
-                                @if (sortDir() === 'asc')  { <polyline points="18 15 12 9 6 15"/> }
-                                @if (sortDir() === 'desc') { <polyline points="6 9 12 15 18 9"/> }
-                            </svg>
-                            }
+                        <th scope="col" (click)="sortBy('orders')" class="sortable text-right">
+                            <span class="th-inner th-right attr-tip tip-bottom"
+                                  data-tip-title="Órdenes Atribuidas"
+                                  data-tip="Total de pedidos válidos pagados que se acreditan a este canal según el modelo seleccionado arriba (Último Toque, Primer Toque o Asistido).">
+                                <span>{{ 'ATTRIBUTION.TABLE.ORDERS' | translate }}</span>
+                                <span class="th-q">?</span>
+                                @if (sortCol() === 'orders') {
+                                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" class="sort-svg">
+                                    @if (sortDir() === 'asc')  { <polyline points="18 15 12 9 6 15"/> }
+                                    @if (sortDir() === 'desc') { <polyline points="6 9 12 15 18 9"/> }
+                                </svg>
+                                }
+                            </span>
                         </th>
-                        <th (click)="sortBy('conversionRate')" class="sortable text-right">
-                            {{ 'ATTRIBUTION.TABLE.CONV' | translate }}
-                            @if (sortCol() === 'conversionRate') {
-                            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" class="sort-svg">
-                                @if (sortDir() === 'asc')  { <polyline points="18 15 12 9 6 15"/> }
-                                @if (sortDir() === 'desc') { <polyline points="6 9 12 15 18 9"/> }
-                            </svg>
-                            }
+                        <th scope="col" (click)="sortBy('revenue')" class="sortable text-right">
+                            <span class="th-inner th-right attr-tip tip-bottom"
+                                  data-tip-title="Ingresos del Canal (MXN)"
+                                  data-tip="Suma de ventas en pesos mexicanos generadas por las órdenes de este canal. Haz clic para ordenar de mayor a menor.">
+                                <span>{{ 'ATTRIBUTION.TABLE.REVENUE' | translate }}</span>
+                                <span class="th-q">?</span>
+                                @if (sortCol() === 'revenue') {
+                                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" class="sort-svg">
+                                    @if (sortDir() === 'asc')  { <polyline points="18 15 12 9 6 15"/> }
+                                    @if (sortDir() === 'desc') { <polyline points="6 9 12 15 18 9"/> }
+                                </svg>
+                                }
+                            </span>
                         </th>
-                        <!-- Revenue share bar -->
-                        <th>{{ 'ATTRIBUTION.TABLE.SHARE' | translate }}</th>
+                        <th scope="col" (click)="sortBy('avgOrderValue')" class="sortable text-right">
+                            <span class="th-inner th-right attr-tip tip-bottom tip-left"
+                                  data-tip-title="Ticket Promedio del Canal (AOV)"
+                                  data-tip="Monto promedio gastado por cada orden de este canal (Ingresos ÷ Órdenes). Permite ver qué canales traen compradores de mayor valor.">
+                                <span>{{ 'ATTRIBUTION.TABLE.AOV' | translate }}</span>
+                                <span class="th-q">?</span>
+                                @if (sortCol() === 'avgOrderValue') {
+                                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" class="sort-svg">
+                                    @if (sortDir() === 'asc')  { <polyline points="18 15 12 9 6 15"/> }
+                                    @if (sortDir() === 'desc') { <polyline points="6 9 12 15 18 9"/> }
+                                </svg>
+                                }
+                            </span>
+                        </th>
+                        <th scope="col" (click)="sortBy('conversionRate')" class="sortable text-right">
+                            <span class="th-inner th-right attr-tip tip-bottom tip-left"
+                                  data-tip-title="Tasa de Conversión del Canal (Conv. %)"
+                                  data-tip="Porcentaje de sesiones de este canal que terminaron en compra (Órdenes ÷ Sesiones × 100). Verde ≥ 5% (excelente), Ámbar 1–5% (normal), Rojo < 1% (baja conversión).">
+                                <span>{{ 'ATTRIBUTION.TABLE.CONV' | translate }}</span>
+                                <span class="th-q">?</span>
+                                @if (sortCol() === 'conversionRate') {
+                                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" class="sort-svg">
+                                    @if (sortDir() === 'asc')  { <polyline points="18 15 12 9 6 15"/> }
+                                    @if (sortDir() === 'desc') { <polyline points="6 9 12 15 18 9"/> }
+                                </svg>
+                                }
+                            </span>
+                        </th>
+                        <th scope="col">
+                            <span class="th-inner attr-tip tip-bottom tip-left"
+                                  data-tip-title="Participación de Ingresos (% Share)"
+                                  data-tip="Qué porcentaje del pastel total de ventas de la empresa aporta este canal.">
+                                <span>{{ 'ATTRIBUTION.TABLE.SHARE' | translate }}</span>
+                                <span class="th-q">?</span>
+                            </span>
+                        </th>
                     </tr>
                 </thead>
                 <tbody>
                     @for (row of sortedRows(); track row.channel) {
                     <tr class="attr-row">
-                        <!-- Channel -->
-                        <td>
-                            <div class="channel-cell">
-                                <div class="ch-icon-wrap">
-                                    <!-- Search engine -->
+                        <!-- Sticky Row Header: Channel + Medium / Campaign -->
+                        <th scope="row" class="sticky-col">
+                            <div class="channel-cell attr-tip tip-right"
+                                 [attr.data-tip-title]="row.channel"
+                                 [attr.data-tip]="channelTooltip(row.channel)">
+                                <div class="ch-icon-wrap" [class.ch-icon-ext]="!row.hasWebFunnel">
                                     @if (channelIcon(row.channel) === 'search') {
                                     <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
                                     }
-                                    <!-- Social (Facebook, Instagram, TikTok) -->
                                     @if (channelIcon(row.channel) === 'social') {
                                     <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg>
                                     }
-                                    <!-- WhatsApp / messaging -->
                                     @if (channelIcon(row.channel) === 'whatsapp') {
                                     <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
                                     }
-                                    <!-- Email -->
                                     @if (channelIcon(row.channel) === 'mail') {
                                     <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg>
                                     }
-                                    <!-- QR / coupon -->
                                     @if (channelIcon(row.channel) === 'qr') {
                                     <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="5" y="5" width="3" height="3" fill="currentColor" stroke="none"/><rect x="16" y="5" width="3" height="3" fill="currentColor" stroke="none"/><rect x="5" y="16" width="3" height="3" fill="currentColor" stroke="none"/></svg>
                                     }
-                                    <!-- Direct / bookmark -->
                                     @if (channelIcon(row.channel) === 'bookmark') {
                                     <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>
                                     }
-                                    <!-- MercadoLibre (shopping bag) -->
                                     @if (channelIcon(row.channel) === 'shopping-bag') {
                                     <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><line x1="3" y1="6" x2="21" y2="6"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>
                                     }
-                                    <!-- POS / store -->
                                     @if (channelIcon(row.channel) === 'store') {
                                     <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
                                     }
-                                    <!-- On-Behalf (user-check) -->
                                     @if (channelIcon(row.channel) === 'user-check') {
                                     <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="8.5" cy="7" r="4"/><polyline points="17 11 19 13 23 9"/></svg>
                                     }
-                                    <!-- Amazon / package -->
                                     @if (channelIcon(row.channel) === 'package') {
                                     <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="16.5" y1="9.4" x2="7.5" y2="4.21"/><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/></svg>
                                     }
-                                    <!-- B2B (briefcase) -->
                                     @if (channelIcon(row.channel) === 'briefcase') {
                                     <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="7" width="20" height="14" rx="2" ry="2"/><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/></svg>
                                     }
-                                    <!-- Walk-In / user -->
                                     @if (channelIcon(row.channel) === 'user') {
                                     <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
                                     }
-                                    <!-- Generic link fallback -->
+                                    @if (channelIcon(row.channel) === 'monitor') {
+                                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2" ry="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
+                                    }
+                                    @if (channelIcon(row.channel) === 'rss') {
+                                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11a9 9 0 0 1 9 9"/><path d="M4 4a16 16 0 0 1 16 16"/><circle cx="5" cy="19" r="1"/></svg>
+                                    }
                                     @if (channelIcon(row.channel) === 'link') {
                                     <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
                                     }
                                 </div>
-                                <span class="ch-name">{{ row.channel }}</span>
+                                <div class="ch-text-col">
+                                    <span class="ch-name">{{ row.channel }}</span>
+                                    <div class="ch-sub-tags">
+                                        @if (row.medium) {
+                                            <span class="medium-pill">utm_medium: {{ row.medium }}</span>
+                                        }
+                                        @if (row.campaign) {
+                                            <span class="campaign-tag">{{ row.campaign | slice:0:26 }}{{ row.campaign.length > 26 ? '…' : '' }}</span>
+                                        }
+                                        @if (!row.medium && !row.campaign) {
+                                            <span class="ch-type-hint">{{ row.hasWebFunnel ? 'Tráfico Orgánico / Directo' : 'Canal Marketplace / POS' }}</span>
+                                        }
+                                    </div>
+                                </div>
                             </div>
-                        </td>
-                        <td>
-                            @if (row.medium) { <span class="medium-pill">{{ row.medium }}</span> }
-                            @else { <span class="dim">—</span> }
-                        </td>
-                        <td>
-                            @if (row.campaign) { <span class="campaign-name" [title]="row.campaign">{{ row.campaign | slice:0:28 }}{{ row.campaign.length > 28 ? '…' : '' }}</span> }
-                            @else { <span class="dim">—</span> }
-                        </td>
+                        </th>
+
+                        <!-- Sessions -->
                         <td class="text-right mono">
-                            @if (row.hasWebFunnel) { {{ row.sessions }} }
-                            @else { <span class="dim" title="No web funnel for this channel">—</span> }
+                            @if (row.hasWebFunnel) {
+                                <span class="cell-primary">{{ row.sessions | number }}</span>
+                            } @else {
+                                <span class="dim attr-tip"
+                                      data-tip-title="Sin Sesiones Web"
+                                      data-tip="Este canal vende fuera del sitio web (ej. MercadoLibre o Mostrador), por lo que no genera sesiones en importadoraeuro.com.">—</span>
+                            }
                         </td>
+
+                        <!-- Compact Web Funnel Pipeline -->
+                        <td>
+                            @if (row.hasWebFunnel) {
+                                <div class="mini-funnel-pipeline">
+                                    <span class="mf-step attr-tip" [class.mf-active]="(row.productViews + row.searches) > 0"
+                                          data-tip-title="Exploración en este Canal"
+                                          [attr.data-tip]="row.productViews + ' vistas de ficha de producto y ' + row.searches + ' búsquedas en catálogo realizadas por usuarios de este canal.'">
+                                        <span class="mf-lbl">Vistas/Búsq</span>
+                                        <strong class="mono">{{ row.productViews + row.searches }}</strong>
+                                    </span>
+                                    <span class="mf-arrow">→</span>
+                                    <span class="mf-step attr-tip" [class.mf-active]="row.cartAdds > 0"
+                                          data-tip-title="Productos Agregados al Carrito"
+                                          [attr.data-tip]="row.cartAdds + ' veces se agregaron llantas al carrito en sesiones de este canal.'">
+                                        <span class="mf-lbl">Carrito</span>
+                                        <strong class="mono">{{ row.cartAdds }}</strong>
+                                    </span>
+                                    <span class="mf-arrow">→</span>
+                                    <span class="mf-step attr-tip" [class.mf-active]="row.checkoutsStarted > 0"
+                                          data-tip-title="Checkouts vs. Abandonos"
+                                          [attr.data-tip]="row.checkoutsStarted + ' checkouts iniciados y ' + row.abandonedCarts + ' carritos abandonados detectados en este canal.'">
+                                        <span class="mf-lbl">Checkout</span>
+                                        <strong class="mono">{{ row.checkoutsStarted }}</strong>
+                                        @if (row.abandonedCarts > 0) {
+                                            <span class="mf-warn">!{{ row.abandonedCarts }}</span>
+                                        }
+                                    </span>
+                                </div>
+                            } @else {
+                                <span class="ext-channel-badge attr-tip"
+                                      data-tip-title="Venta Externa (Sin Embudo Web)"
+                                      data-tip="Las ventas de MercadoLibre, Amazon o Mostrador (POS) se realizan directamente en esas plataformas y se sincronizan como órdenes pagadas.">
+                                    Venta Externa · Sin Embudo Web
+                                </span>
+                            }
+                        </td>
+
+                        <!-- WA / Leads -->
                         <td class="text-right mono">
-                            @if (row.hasWebFunnel) { {{ row.cartAdds }} }
-                            @else { <span class="dim">—</span> }
+                            @if (row.hasWebFunnel) {
+                                @if (row.whatsappClicks > 0 || row.microConversions > 0) {
+                                    <div class="wa-leads-cell">
+                                        @if (row.whatsappClicks > 0) {
+                                            <span class="wa-badge attr-tip"
+                                                  data-tip-title="Clics a WhatsApp"
+                                                  [attr.data-tip]="row.whatsappClicks + ' clics al botón de WhatsApp originados por visitantes de este canal.'">
+                                                {{ row.whatsappClicks }} WA
+                                            </span>
+                                        }
+                                        @if (row.microConversions > row.whatsappClicks) {
+                                            <span class="lead-badge attr-tip"
+                                                  data-tip-title="Micro-Conversiones y Leads"
+                                                  [attr.data-tip]="(row.microConversions - row.whatsappClicks) + ' interacciones adicionales (usuarios identificados con login, visitas IA, catálogos PDF o registros B2B).'">
+                                                +{{ row.microConversions - row.whatsappClicks }} leads
+                                            </span>
+                                        }
+                                    </div>
+                                } @else {
+                                    <span class="dim">0</span>
+                                }
+                            } @else {
+                                <span class="dim">—</span>
+                            }
                         </td>
-                        <td class="text-right mono green">{{ row.orders }}</td>
-                        <td class="text-right mono green">{{ fmtMXN(row.revenue) }}</td>
-                        <td class="text-right mono">{{ fmtMXN(row.avgOrderValue) }}</td>
+
+                        <!-- Orders -->
+                        <td class="text-right mono">
+                            <span class="orders-val" [class.green]="row.orders > 0">{{ row.orders | number }}</span>
+                        </td>
+
+                        <!-- Revenue -->
+                        <td class="text-right mono">
+                            <span class="rev-val" [class.green]="row.revenue > 0">{{ fmtMXN(row.revenue) }}</span>
+                        </td>
+
+                        <!-- AOV -->
+                        <td class="text-right mono">
+                            @if (row.orders > 0) {
+                                {{ fmtMXN(row.avgOrderValue) }}
+                            } @else {
+                                <span class="dim">—</span>
+                            }
+                        </td>
+
+                        <!-- Conversion Rate -->
                         <td class="text-right">
                             @if (row.hasWebFunnel) {
-                                <span class="conv-badge" [class.conv-high]="row.conversionRate >= 0.05" [class.conv-mid]="row.conversionRate >= 0.01 && row.conversionRate < 0.05" [class.conv-low]="row.conversionRate < 0.01">
+                                <span class="conv-badge attr-tip tip-left"
+                                      [class.conv-high]="row.conversionRate >= 0.05"
+                                      [class.conv-mid]="row.conversionRate >= 0.01 && row.conversionRate < 0.05"
+                                      [class.conv-low]="row.conversionRate < 0.01"
+                                      data-tip-title="Conversión de este Canal"
+                                      [attr.data-tip]="row.orders + ' órdenes divididas entre ' + row.sessions + ' sesiones web (' + fmtPct(row.conversionRate) + ').'">
                                     {{ fmtPct(row.conversionRate) }}
                                 </span>
                             } @else {
-                                <span class="dim" title="Conversion rate not applicable">N/A</span>
+                                <span class="dim attr-tip tip-left"
+                                      data-tip-title="No Aplica (N/A)"
+                                      data-tip="No se calcula tasa de conversión web porque las ventas de este canal ocurren fuera de la tienda en línea.">N/A</span>
                             }
                         </td>
-                        <!-- Revenue share bar -->
-                        @if (summary(); as s2) {
+
+                        <!-- Share of Revenue -->
                         <td class="share-cell">
-                            <div class="share-bar-wrap">
-                                <div class="share-bar" [style.width]="s2.totalRevenue > 0 ? ((row.revenue / s2.totalRevenue) * 100) + '%' : '0%'"></div>
+                            <div class="share-cell-inner attr-tip tip-left"
+                                 data-tip-title="Participación en Ingresos Totales"
+                                 [attr.data-tip]="row.channel + ' aporta el ' + (s.totalRevenue > 0 ? ((row.revenue / s.totalRevenue) * 100).toFixed(1) : '0') + '% de todos los ingresos del periodo.'">
+                                <span class="share-pct mono">
+                                    {{ s.totalRevenue > 0 ? (((row.revenue / s.totalRevenue) * 100) | number:'1.0-1') : '0' }}%
+                                </span>
+                                <div class="share-bar-wrap">
+                                    <div class="share-bar" [style.width]="s.totalRevenue > 0 ? ((row.revenue / s.totalRevenue) * 100) + '%' : '0%'"></div>
+                                </div>
                             </div>
                         </td>
-                        }
                     </tr>
                     }
                 </tbody>
             </table>
         </div>
 
-        <!-- Empty -->
         @if (sortedRows().length === 0) {
         <div class="empty-state">
             <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" class="empty-svg"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>
@@ -328,15 +854,21 @@
         </div>
         }
     </div>
+
     }
 
-    <!-- Session Events panel -->
+    <!-- ── Collapsible Glossary & Methodology Guide ───────────────────────── -->
     <div class="glass-panel info-card">
-        <h3 class="card-title">
-            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="card-title-icon"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
-            {{ 'ATTRIBUTION.HOW.TITLE' | translate }}
-        </h3>
-        <div class="how-grid">
+        <button class="how-toggle-btn" (click)="showHowItWorks.set(!showHowItWorks())">
+            <div style="display:flex;align-items:center;gap:.55rem">
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="card-title-icon"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+                <span>{{ 'ATTRIBUTION.HOW.TITLE' | translate }} & Glosario Rápido</span>
+            </div>
+            <span class="how-toggle-hint">{{ showHowItWorks() ? 'Ocultar guía ▲' : 'Ver guía y glosario ▼' }}</span>
+        </button>
+
+        @if (showHowItWorks()) {
+        <div class="how-grid" style="margin-top:1rem">
             <div class="how-step">
                 <div class="how-num">1</div>
                 <div>
@@ -366,6 +898,7 @@
                 </div>
             </div>
         </div>
+        }
     </div>
 
 </div>

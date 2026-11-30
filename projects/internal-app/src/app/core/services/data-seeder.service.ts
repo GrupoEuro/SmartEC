@@ -2,6 +2,7 @@ import { Injectable, inject } from '@angular/core';
 import { Firestore, collection, writeBatch, doc, Timestamp, getDocs, limit, query } from '@angular/fire/firestore';
 import { Coupon } from '../models/coupon.model';
 import { GridLayoutService } from './grid-layout.service';
+import { BICYCLE_MAIN_CATEGORY, BICYCLE_SUBCATEGORIES, MICHELIN_BICYCLE_PRODUCTS } from '@lib/core';
 
 export interface SeederConfig {
     orderCount: number;
@@ -505,6 +506,12 @@ export class DataSeederService {
             const ref = doc(this.firestore, `categories/${c.id}`);
             batch2.set(ref, { ...c, active: true, createdAt: Timestamp.now(), updatedAt: Timestamp.now() });
         });
+
+        // Seed Bicicleta Main Category & 10 Subcategories
+        [BICYCLE_MAIN_CATEGORY, ...BICYCLE_SUBCATEGORIES].forEach(c => {
+            const ref = doc(this.firestore, `categories/${c.id}`);
+            batch2.set(ref, { ...c, active: true, createdAt: Timestamp.now(), updatedAt: Timestamp.now() });
+        });
         await batch2.commit();
 
         // Products - Realistic Praxis Tire Catalog
@@ -632,7 +639,20 @@ export class DataSeederService {
             batch3.set(ref, p);
         });
         await batch3.commit();
-        this.log('[Seeder] Catalog Seeded with realistic Praxis products.', onLog);
+
+        // Seed 64 Michelin Bicycle SKUs
+        const batchBici = writeBatch(this.firestore);
+        MICHELIN_BICYCLE_PRODUCTS.forEach(p => {
+            const ref = doc(this.firestore, `products/${p.id}`);
+            batchBici.set(ref, {
+                ...p,
+                createdAt: Timestamp.now(),
+                updatedAt: Timestamp.now()
+            });
+        });
+        await batchBici.commit();
+
+        this.log('[Seeder] Catalog Seeded with Praxis products and 64 Michelin Bicycle SKUs.', onLog);
     }
 
     // --- 2. CUSTOMERS ---

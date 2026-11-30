@@ -46,6 +46,11 @@
                 <app-icon name="dollar-sign" [size]="18"></app-icon>
                 <span>Pricing Engine</span>
             </button>
+            <button type="button" class="tab-link" [class.active]="activeTab === 'returns'"
+                (click)="setActiveTab('returns')">
+                <app-icon name="rotate-ccw" [size]="18"></app-icon>
+                <span>Devoluciones & RMA</span>
+            </button>
         </div>
 
         <form [formGroup]="settingsForm" (ngSubmit)="onSubmit()" class="admin-form">
@@ -585,6 +590,90 @@
                                     [placeholder]="'WEBSITE_SETTINGS.FEATURES.PROMO_TEXT_PLACEHOLDER' | translate">
                             </div>
                         </div>
+
+                        <!-- Institutional Video URL -->
+                        <div class="feature-card md:col-span-2">
+                            <div class="flex items-start gap-4 mb-3">
+                                <div class="p-3 rounded-lg bg-cyan-500/10 text-cyan-500">
+                                    <app-icon name="video" [size]="24"></app-icon>
+                                </div>
+                                <div class="flex-1">
+                                    <h4 class="font-bold text-base text-[var(--admin-text-primary)]">
+                                        Video Institucional (Sección Nosotros)
+                                    </h4>
+                                    <p class="text-sm text-[var(--admin-text-secondary)] mt-1">
+                                        Enlace de YouTube, Vimeo o archivo MP4. Si se deja vacío, el botón de reproducción permanece oculto en la tienda.
+                                    </p>
+                                    <input type="url" formControlName="institutionalVideoUrl" class="form-control mt-3"
+                                        placeholder="https://www.youtube.com/watch?v=... o https://.../video.mp4">
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- WhatsApp Button & Prefilled Messages Configuration -->
+                        <div class="feature-card md:col-span-2">
+                            <div class="flex items-start justify-between gap-4 mb-5 flex-wrap">
+                                <div class="flex items-start gap-4">
+                                    <div class="p-3 rounded-lg bg-green-500/10 text-green-500">
+                                        <app-icon name="message-circle" [size]="24"></app-icon>
+                                    </div>
+                                    <div>
+                                        <h4 class="font-bold text-base text-[var(--admin-text-primary)]">
+                                            {{ 'WEBSITE_SETTINGS.FEATURES.WA_CONFIG_TITLE' | translate }}
+                                        </h4>
+                                        <p class="text-sm text-[var(--admin-text-secondary)] mt-1">
+                                            {{ 'WEBSITE_SETTINGS.FEATURES.WA_CONFIG_SUB' | translate }}
+                                        </p>
+                                    </div>
+                                </div>
+                                <button type="button" class="btn-secondary btn-sm" (click)="setActiveTab('general')">
+                                    <app-icon name="phone" [size]="14"></app-icon>
+                                    {{ 'WEBSITE_SETTINGS.GENERAL.WHATSAPP' | translate }}: {{ settingsForm.get('general.whatsapp')?.value || '+52 444 194 6502' }}
+                                </button>
+                            </div>
+
+                            <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+                                <!-- Floating Pill Label -->
+                                <div class="form-group">
+                                    <label class="text-sm font-semibold mb-1 block">
+                                        {{ 'WEBSITE_SETTINGS.FEATURES.WA_FLOATING_LABEL' | translate }}
+                                    </label>
+                                    <input type="text" formControlName="whatsappFloatingLabel" class="form-control"
+                                        placeholder="¿Dudas? Escríbenos">
+                                    <small class="form-hint">{{ 'WEBSITE_SETTINGS.FEATURES.WA_FLOATING_HINT' | translate }}</small>
+                                </div>
+
+                                <!-- Default Message -->
+                                <div class="form-group">
+                                    <label class="text-sm font-semibold mb-1 block">
+                                        {{ 'WEBSITE_SETTINGS.FEATURES.WA_DEFAULT_MSG' | translate }}
+                                    </label>
+                                    <textarea formControlName="whatsappDefaultMessage" rows="2" class="form-control"
+                                        placeholder="¡Hola! Vi sus productos Praxis en la página web y me interesa conocer modelos y precios."></textarea>
+                                    <small class="form-hint">{{ 'WEBSITE_SETTINGS.FEATURES.WA_DEFAULT_HINT' | translate }}</small>
+                                </div>
+
+                                <!-- Product Page Message -->
+                                <div class="form-group">
+                                    <label class="text-sm font-semibold mb-1 block">
+                                        {{ 'WEBSITE_SETTINGS.FEATURES.WA_PRODUCT_MSG' | translate }}
+                                    </label>
+                                    <textarea formControlName="whatsappProductMessage" rows="2" class="form-control"
+                                        [placeholder]="'¡Hola! Estoy viendo el producto {' + '{product}} y tengo una pregunta.'"></textarea>
+                                    <small class="form-hint">{{ 'WEBSITE_SETTINGS.FEATURES.WA_PRODUCT_HINT' | translate }}</small>
+                                </div>
+
+                                <!-- Active Cart Message -->
+                                <div class="form-group">
+                                    <label class="text-sm font-semibold mb-1 block">
+                                        {{ 'WEBSITE_SETTINGS.FEATURES.WA_CART_MSG' | translate }}
+                                    </label>
+                                    <textarea formControlName="whatsappCartMessage" rows="2" class="form-control"
+                                        [placeholder]="'¡Hola! Tengo {' + '{count}} producto(s) en mi carrito ({' + '{items}}) y necesito ayuda.'"></textarea>
+                                    <small class="form-hint">{{ 'WEBSITE_SETTINGS.FEATURES.WA_CART_HINT' | translate }}</small>
+                                </div>
+                            </div>
+                        </div>
                     </div>
                 </div>
             </div>
@@ -907,6 +996,100 @@
                                 <input type="number" formControlName="amazonFbaFee" class="form-control" min="0" step="0.01">
                             </div>
                         </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Returns & RMA Tab -->
+            <div class="tab-content" *ngIf="activeTab === 'returns'" formGroupName="returns">
+                <div class="form-section">
+                    <h3 class="section-title">
+                        <app-icon name="rotate-ccw" [size]="24" class="text-orange-400"></app-icon>
+                        Política y Ventana de Devoluciones (RMA)
+                    </h3>
+                    <p class="text-sm text-slate-400 mb-6">
+                        Configura las reglas de elegibilidad, ventanas de tiempo de cancelación y penalizaciones para pedidos Web y Asistidos.
+                    </p>
+
+                    <!-- Module Active Switch -->
+                    <div class="feature-card mb-6">
+                        <div class="flex items-center justify-between">
+                            <div>
+                                <h4 class="text-base font-semibold text-[var(--admin-text-primary)]">Módulo de Devoluciones Habilitado</h4>
+                                <p class="text-sm text-slate-400">Permite a clientes y operadores registrar solicitudes de devolución o reclamos de garantía.</p>
+                            </div>
+                            <app-toggle-switch formControlName="enabled"></app-toggle-switch>
+                        </div>
+                    </div>
+
+                    <!-- Windows Grid -->
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-6">
+                        <div class="form-group">
+                            <label class="text-sm font-semibold mb-1 block">
+                                <app-icon name="calendar" [size]="16" class="inline mr-1 text-sky-400"></app-icon>
+                                Ventana de Devolución (Días)
+                            </label>
+                            <input type="number" formControlName="returnWindowDays" class="form-control" min="1" max="365" placeholder="30">
+                            <small class="form-hint">Días naturales tras la entrega en que el cliente puede solicitar devolución (default: 30).</small>
+                        </div>
+
+                        <div class="form-group">
+                            <label class="text-sm font-semibold mb-1 block">
+                                <app-icon name="clock" [size]="16" class="inline mr-1 text-emerald-400"></app-icon>
+                                Ventana de Cancelación Pre-Envío (Horas)
+                            </label>
+                            <input type="number" formControlName="cancellationWindowHours" class="form-control" min="1" max="168" placeholder="24">
+                            <small class="form-hint">Horas desde creación para cancelar un pedido antes de ser despachado (default: 24h).</small>
+                        </div>
+
+                        <div class="form-group">
+                            <label class="text-sm font-semibold mb-1 block">
+                                <app-icon name="percent" [size]="16" class="inline mr-1 text-amber-400"></app-icon>
+                                Cuota por Reabastecimiento (%)
+                            </label>
+                            <input type="number" formControlName="restockFeePercentage" class="form-control" min="0" max="100" placeholder="10">
+                            <small class="form-hint">Penalización aplicada cuando el cliente devuelve por error propio o cambio de opinión.</small>
+                        </div>
+                    </div>
+
+                    <!-- Warranty & Evidence -->
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
+                        <div class="form-group">
+                            <label class="text-sm font-semibold mb-1 block">
+                                <app-icon name="shield" [size]="16" class="inline mr-1 text-indigo-400"></app-icon>
+                                Garantía por Defecto de Fábrica (Meses)
+                            </label>
+                            <input type="number" formControlName="warrantyWindowMonths" class="form-control" min="1" max="60" placeholder="12">
+                            <small class="form-hint">Cobertura para reclamaciones por defecto de compuesto o desprendimiento de banda.</small>
+                        </div>
+
+                        <div class="feature-card">
+                            <div class="flex items-center justify-between mb-4">
+                                <div>
+                                    <h4 class="text-sm font-semibold text-[var(--admin-text-primary)]">Evidencia Fotográfica Obligatoria</h4>
+                                    <p class="text-xs text-slate-400">Exige fotos del código DOT, desgaste y defecto antes de enviar solicitud.</p>
+                                </div>
+                                <app-toggle-switch formControlName="requirePhotoEvidence"></app-toggle-switch>
+                            </div>
+                            <div class="flex items-center justify-between">
+                                <div>
+                                    <h4 class="text-sm font-semibold text-[var(--admin-text-primary)]">Entrega Física en Sucursal SLP</h4>
+                                    <p class="text-xs text-slate-400">Permite al cliente entregar la llanta en sucursal Matriz o Carranza.</p>
+                                </div>
+                                <app-toggle-switch formControlName="allowStoreDropoff"></app-toggle-switch>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Policy Summary -->
+                    <div class="form-group mb-6">
+                        <label class="text-sm font-semibold mb-1 block">
+                            <app-icon name="file-text" [size]="16" class="inline mr-1 text-slate-400"></app-icon>
+                            Resumen de Política Visible al Cliente
+                        </label>
+                        <textarea formControlName="policySummaryEs" class="form-control" rows="3"
+                            placeholder="Texto de política mostrado en la tienda web y checkout..."></textarea>
+                        <small class="form-hint">Este texto se muestra en la sección de preguntas frecuentes y en el pie del checkout.</small>
                     </div>
                 </div>
             </div>

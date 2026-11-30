@@ -1,5 +1,6 @@
 import { Injectable, inject } from '@angular/core';
-import { Firestore, doc, collection, getDocs, setDoc, writeBatch, serverTimestamp } from '@angular/fire/firestore';
+import { Firestore } from '@angular/fire/firestore';
+import { Functions, httpsCallable } from '@angular/fire/functions';
 
 export interface SapConfig {
     host?: string;
@@ -27,41 +28,7 @@ export interface SapEndpointResult {
 @Injectable({ providedIn: 'root' })
 export class SapSyncService {
     private fs = inject(Firestore);
-
-    private getCatalogDocId(sku: string): string {
-        return sku.replace(/\//g, '__');
-    }
-
-    private getInventoryDocId(sku: string): string {
-        return sku.replace(/\//g, '-').replace(/\s+/g, '_');
-    }
-
-    private detectBrand(name: string): string {
-        if (!name) return 'PRAXIS';
-        const upper = name.toUpperCase();
-
-        if (
-            upper.includes('MICHELIN') || upper.includes('CITY GRIP') || upper.includes('CITYGRIP') ||
-            upper.includes('STARCROSS') || upper.includes('PILOT') || upper.includes('PIL.') ||
-            upper.includes('TRACKER') || upper.includes('SCORCHER') || upper.includes('CITY EXTRA') ||
-            upper.includes('COMMANDER') || upper.includes('ANAKEE') || upper.includes('ROAD5') ||
-            upper.includes('ROAD6') || upper.includes('POWER5') || upper.includes('POWER6')
-        ) return 'MICHELIN';
-
-        if (
-            upper.includes('PIRELLI') || upper.includes('DIABLO') || upper.includes('ANGEL') ||
-            upper.includes('SUPERCORSA') || upper.includes('SCORPION') || upper.includes('NIGHT DRAGON')
-        ) return 'PIRELLI';
-
-        if (upper.includes('BRIDGESTONE') || upper.includes('BATTLAX') || upper.includes('EXEDRA')) return 'BRIDGESTONE';
-        if (upper.includes('CONTINENTAL') || upper.includes('CONTI')) return 'CONTINENTAL';
-        if (upper.includes('DUNLOP') || upper.includes('GEOMAX') || upper.includes('ROADSMART')) return 'DUNLOP';
-        if (upper.includes('METZELER') || upper.includes('ROADTEC') || upper.includes('SPORTEC')) return 'METZELER';
-        if (upper.includes('MAXXIS')) return 'MAXXIS';
-        if (upper.includes('SHINKO')) return 'SHINKO';
-
-        return 'PRAXIS';
-    }
+    private fns = inject(Functions);
 
     public get isLocal(): boolean {
         return typeof window !== 'undefined' &&
@@ -79,6 +46,38 @@ export class SapSyncService {
     async testConnection(host = 'apib2c.grupoeuro.com.mx', port = '40405'): Promise<SapEndpointResult> {
         const startTime = Date.now();
         const timestamp = new Date().toISOString();
+
+        if (!this.isLocal) {
+            try {
+                const proxyFn = httpsCallable(this.fns, 'sapProxy');
+                const res = await proxyFn({ endpoint: 'Auth/Test', method: 'GET' }) as any;
+                const data = res.data;
+
+                return {
+                    ok: data.ok,
+                    endpoint: 'Auth/Test',
+                    status: data.status || (data.ok ? 200 : 500),
+                    time: Date.now() - startTime,
+                    timestamp,
+                    requestMethod: 'GET',
+                    requestUrl: `https://${host}:${port}/Auth/Test (via Backend Proxy)`,
+                    body: data.body || JSON.stringify(data.json),
+                    json: data.json
+                };
+            } catch (err: any) {
+                return {
+                    ok: false,
+                    endpoint: 'Auth/Test',
+                    status: 500,
+                    time: Date.now() - startTime,
+                    timestamp,
+                    requestMethod: 'GET',
+                    error: err.message || 'Error de conexión con SAP B1 via Cloud Function'
+                };
+            }
+        }
+
+        // Local development fallback
         const url = this.getSapRequestUrl('Auth/Test', host, port);
         const headers = { 'Accept': 'application/json' };
         try {
@@ -121,6 +120,15 @@ export class SapSyncService {
     }
 
     async login(apiKey = 'fe141323-78b8-435d-b105-b0f645353d92', host = 'apib2c.grupoeuro.com.mx', port = '40405'): Promise<string> {
+        if (!this.isLocal) {
+            const proxyFn = httpsCallable(this.fns, 'sapProxy');
+            const res = await proxyFn({ endpoint: 'Auth/Login', apiKey }) as any;
+            if (res.data?.ok && res.data?.json?.data?.token) {
+                return res.data.json.data.token;
+            }
+            throw new Error(res.data?.error || 'Login con SAP B1 fallido');
+        }
+
         const url = this.getSapRequestUrl('Auth/Login', host, port);
         const res = await fetch(url, {
             method: 'POST',
@@ -146,6 +154,39 @@ export class SapSyncService {
     ): Promise<SapEndpointResult> {
         const startTime = Date.now();
         const timestamp = new Date().toISOString();
+
+        if (!this.isLocal) {
+            try {
+                const proxyFn = httpsCallable(this.fns, 'sapProxy');
+                const res = await proxyFn({ endpoint, method, body }) as any;
+                const data = res.data;
+
+                return {
+                    ok: data.ok,
+                    endpoint,
+                    status: data.status || (data.ok ? 200 : 500),
+                    time: Date.now() - startTime,
+                    timestamp,
+                    requestMethod: method,
+                    requestUrl: `https://${host}:${port}/${endpoint} (via Proxy)`,
+                    requestBody: body,
+                    body: data.body || JSON.stringify(data.json),
+                    json: data.json
+                };
+            } catch (err: any) {
+                return {
+                    ok: false,
+                    endpoint,
+                    status: 500,
+                    time: Date.now() - startTime,
+                    timestamp,
+                    requestMethod: method,
+                    requestBody: body,
+                    error: err.message || `Error al consultar ${endpoint}`
+                };
+            }
+        }
+
         const url = this.getSapRequestUrl(endpoint, host, port);
         const headers: Record<string, string> = {
             'Accept': 'application/json'

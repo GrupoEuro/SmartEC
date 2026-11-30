@@ -112,6 +112,12 @@ import { APP_MAP, RouteNode } from './route-map.data';
     
     .node-card.admin { border-left-color: #ef4444; } /* Red */
     .node-card.admin .node-icon { color: #ef4444; background: rgba(239, 68, 68, 0.1); }
+
+    .node-card.marketing { border-left-color: #ec4899; } /* Pink */
+    .node-card.marketing .node-icon { color: #ec4899; background: rgba(236, 72, 153, 0.1); }
+
+    .node-card.support { border-left-color: #06b6d4; } /* Cyan */
+    .node-card.support .node-icon { color: #06b6d4; background: rgba(6, 182, 212, 0.1); }
     
     .node-card.dev { border-left-color: #64748b; } /* Slate */
     .node-card.dev .node-icon { color: #94a3b8; background: rgba(148, 163, 184, 0.1); }

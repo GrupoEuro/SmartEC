@@ -192,12 +192,21 @@ export function parseAndSaveMeliOrder(mo: any, shipData: any, billingData?: any)
     let internalStatus = 'pending';
     if (mo.status === 'paid') internalStatus = 'processing';
     const hasDeliveredTag = mo.tags && mo.tags.includes('delivered');
-    const hasNotDeliveredTag = mo.tags && mo.tags.includes('not_delivered');
     const realShippingStatus = shipData?.status || mo.shipping?.status;
+    const realSubstatus = shipData?.substatus || mo.shipping?.substatus;
 
-    if (hasNotDeliveredTag || realShippingStatus === 'shipped') internalStatus = 'shipped';
+    // Note: mo.tags ALWAYS contains "not_delivered" on new MeLi orders until delivered!
+    // Never use mo.tags.includes('not_delivered') to set status='shipped'!
+    // An order is 'shipped' when realShippingStatus === 'shipped' OR when Colecta driver picked it up (substatus === 'picked_up' / 'in_hub')
+    if (realShippingStatus === 'shipped' || realSubstatus === 'picked_up' || realSubstatus === 'in_hub') {
+        internalStatus = 'shipped';
+    }
     if (hasDeliveredTag || realShippingStatus === 'delivered') internalStatus = 'delivered';
+    // Delivery failure — carrier attempted but could not deliver (buyer not home, wrong address, etc.)
+    // Map before the cancelled check so a cancelled-after-failed-delivery stays 'cancelled'
+    if (realShippingStatus === 'not_delivered' || realSubstatus === 'returning_to_sender') internalStatus = 'not_delivered';
     if (mo.status === 'cancelled' || mo.status === 'invalid' || realShippingStatus === 'cancelled') internalStatus = 'cancelled';
+
 
     // Detect fulfillment type using 3 signals in priority order:
     // 1. shipment.logistic.type  (nested — correct path per ML /shipments API docs)
@@ -281,7 +290,7 @@ export function parseAndSaveMeliOrder(mo: any, shipData: any, billingData?: any)
     } else if (!rawDateShipped && hasDeliveredTag) {
         history.push({
             status: 'delivered',
-            timestamp: mo.date_last_updated ? new Date(mo.date_last_updated) : admin.firestore.FieldValue.serverTimestamp(),
+            timestamp: mo.date_last_updated ? new Date(mo.date_last_updated) : new Date(),
             note: 'Marked delivered via ML tags',
             updatedBy: 'system'
         });
@@ -304,7 +313,7 @@ export function parseAndSaveMeliOrder(mo: any, shipData: any, billingData?: any)
             status: 'cancelled',
             timestamp: cd?.date
                 ? new Date(cd.date)
-                : (mo.date_last_updated ? new Date(mo.date_last_updated) : admin.firestore.FieldValue.serverTimestamp()),
+                : (mo.date_last_updated ? new Date(mo.date_last_updated) : new Date()),
             note: cancelNote,
             updatedBy: 'system'
         });
@@ -440,6 +449,20 @@ export function parseAndSaveMeliOrder(mo: any, shipData: any, billingData?: any)
         // meliDelayed: true means MercadoLibre's own system flagged this as a dispatch delay
         meliDelayed: meliDelayed,
         meliDelayTypes: meliDelayTypes,
+        // ── MeLi Shipment Status Fields ─────────────────────────────────────
+        // Raw shipment status from /shipments/{id} (verbatim, not mapped to internal status).
+        // Values: 'pending' | 'ready_to_ship' | 'shipped' | 'delivered' | 'not_delivered' | 'cancelled'
+        meliShipStatus: shipData?.status ?? null,
+        // Substatus gives granular carrier tracking:
+        // 'ready_to_ship' = label printed, not yet at dropoff
+        // 'in_hub' = at MeLi sorting facility
+        // 'out_for_delivery' = last-mile delivery underway
+        meliSubstatus: shipData?.substatus ?? null,
+        // Top-level tracking number (previously only in history[] entries)
+        meliTrackingNumber: shipData?.tracking_number ?? null,
+        // Carrier / tracking method used for this shipment
+        meliCarrier: shipData?.tracking_method ?? null,
+
 
         // ── MeLi Billing / Fiscal Info (from /orders/{id}/billing_info) ──────────────
         // Contains: RFC, billing name (may differ), billing address, CFDI use code.
@@ -638,9 +661,11 @@ export async function processAndSaveMeliOrderFromData(
     const orderRef = db.collection('orders').doc(`meli_${mo.id}`);
 
     // Preserve the original human-readable buyer name on webhook updates.
+    let existingData: any = null;
     try {
         const existingSnap = await orderRef.get();
-        const existingOrigName = existingSnap.data()?.customer?.originalName;
+        existingData = existingSnap.data() || null;
+        const existingOrigName = existingData?.customer?.originalName;
         const isAnonW = (s: string) => !!s && s.length >= 6 && /^[A-Z0-9]{6,}$/.test(s);
         if (existingOrigName && !isAnonW(existingOrigName)) {
             orderWithFinancials.customer.originalName = existingOrigName;
@@ -654,6 +679,214 @@ export async function processAndSaveMeliOrderFromData(
     await orderRef.set(orderWithFinancials, { merge: true });
 
     console.log(`[Meli Shared] Saved order ML-${mo.id} with shipping_cost=${shippingSellerCost} net=${netReceipt} (pack_id: ${mo.pack_id || 'n/a'})`);
+
+    // ── Auto-prefetch Guía (PDF + ZPL2) into Firebase Storage for MeLi Classic ready_to_ship orders ──
+    if (
+        newOrder.fulfillmentType !== 'platform' &&
+        newOrder.meliShipStatus === 'ready_to_ship' &&
+        newOrder.shippingId
+    ) {
+        const trackingChanged =
+            !!newOrder.meliTrackingNumber &&
+            !!existingData?.labelFetchedTrackingNumber &&
+            newOrder.meliTrackingNumber !== existingData.labelFetchedTrackingNumber;
+
+        if (!existingData?.meliLabelCached || trackingChanged) {
+            await prefetchMeliShippingLabel(
+                String(newOrder.shippingId),
+                orderRef.id,
+                accessToken,
+                newOrder.meliTrackingNumber ?? null,
+                trackingChanged
+            );
+        }
+    }
 }
+
+/**
+ * Decodes MeLi's ZPL underscore-hex encoding (_C3_AD -> í) back to UTF-8.
+ */
+export function decodeZplUnderscoreHex(zpl: string): string {
+    return zpl.replace(/(?:_[0-9A-Fa-f]{2})+/g, (match) => {
+        const bytes = (match.match(/_[0-9A-Fa-f]{2}/g) || [])
+            .map(token => parseInt(token.slice(1), 16));
+        try {
+            return Buffer.from(bytes).toString('utf8');
+        } catch {
+            return match;
+        }
+    });
+}
+
+/**
+ * Extracts raw PDF Buffer from MercadoLibre /shipment_labels response (unwrapping ZIP if needed).
+ */
+export function extractPdfFromMeliBuffer(buffer: Buffer): Buffer {
+    const isZip = buffer.length > 4 && buffer[0] === 0x50 && buffer[1] === 0x4b && buffer[2] === 0x03 && buffer[3] === 0x04;
+    if (!isZip) return buffer;
+
+    // eslint-disable-next-line @typescript-eslint/no-var-requires
+    const AdmZip = require('adm-zip');
+    const zip = new AdmZip(buffer);
+    const entries = zip.getEntries();
+    const pdfEntry = entries.find((e: any) =>
+        !e.isDirectory && e.entryName.toLowerCase().endsWith('.pdf')
+    ) || entries.find((e: any) => !e.isDirectory);
+
+    if (!pdfEntry) {
+        throw new Error('ZIP file from MeLi contains no readable PDF entries.');
+    }
+    return zip.readFile(pdfEntry);
+}
+
+/**
+ * Extracts decoded ZPL2 string from MercadoLibre /shipment_labels response (unwrapping ZIP if needed).
+ */
+export function extractZplFromMeliBuffer(buffer: Buffer): string {
+    const isZip = buffer.length > 4 && buffer[0] === 0x50 && buffer[1] === 0x4b && buffer[2] === 0x03 && buffer[3] === 0x04;
+    let zplText: string;
+    if (isZip) {
+        // eslint-disable-next-line @typescript-eslint/no-var-requires
+        const AdmZip = require('adm-zip');
+        const zip = new AdmZip(buffer);
+        const entries = zip.getEntries();
+        const zplEntry = entries.find((e: any) =>
+            !e.isDirectory && (e.entryName.toLowerCase().endsWith('.zpl') || e.entryName.toLowerCase().endsWith('.txt'))
+        ) || entries.find((e: any) => !e.isDirectory);
+
+        if (!zplEntry) {
+            throw new Error('ZIP from MeLi contains no ZPL/text entry.');
+        }
+        zplText = zip.readFile(zplEntry).toString('utf-8');
+    } else {
+        zplText = buffer.toString('utf-8');
+    }
+    return decodeZplUnderscoreHex(zplText);
+}
+
+/**
+ * Prefetches both PDF and ZPL2 shipping labels for a MercadoLibre Classic shipment
+ * and stores them in Firebase Storage (`meli_labels/{shipmentId}.pdf` and `.zpl`).
+ *
+ * Non-throwing: logs warnings if the label is not yet available (e.g. CFDI pending or status changed).
+ */
+export async function prefetchMeliShippingLabel(
+    shipmentId: string,
+    orderDocId: string,
+    accessToken: string,
+    trackingNumber: string | null = null,
+    force = false
+): Promise<boolean> {
+    const cleanShipId = String(shipmentId).trim();
+    if (!cleanShipId) return false;
+
+    const bucket = admin.storage().bucket();
+    const pdfStoragePath = `meli_labels/${cleanShipId}.pdf`;
+    const zplStoragePath = `meli_labels/${cleanShipId}.zpl`;
+
+    try {
+        const pdfFile = bucket.file(pdfStoragePath);
+        const zplFile = bucket.file(zplStoragePath);
+
+        if (!force) {
+            const [pdfExists] = await pdfFile.exists();
+            const [zplExists] = await zplFile.exists();
+            if (pdfExists && zplExists) {
+                await db.collection('orders').doc(orderDocId).set({
+                    meliLabelCached: true,
+                    meliLabelStoragePathPdf: pdfStoragePath,
+                    meliLabelStoragePathZpl: zplStoragePath,
+                    updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+                }, { merge: true });
+                return true;
+            }
+        }
+
+        // Stamp labelAutoFetchedAt BEFORE calling /shipment_labels so any concurrent
+        // MeLi 'shipments' webhook triggered by the substatus->'printed' side-effect
+        // sees labelAutoFetchedAt and never flags a false external-print warning.
+        await db.collection('orders').doc(orderDocId).set({
+            labelAutoFetchedAt: admin.firestore.FieldValue.serverTimestamp(),
+        }, { merge: true });
+
+        const headers = { 'Authorization': `Bearer ${accessToken}` };
+
+        // 1. Fetch PDF label
+        const pdfUrl = `https://api.mercadolibre.com/shipment_labels?shipment_ids=${cleanShipId}&response_type=pdf`;
+        const pdfRes = await fetch(pdfUrl, { headers });
+        if (!pdfRes.ok) {
+            const errTxt = await pdfRes.text().catch(() => '');
+            console.warn(`[Meli Label Prefetch] PDF fetch skipped for shipment ${cleanShipId} (${pdfRes.status}): ${errTxt.slice(0, 180)}`);
+            return false;
+        }
+        const pdfRawBuf = Buffer.from(await pdfRes.arrayBuffer());
+        const pdfBuffer = extractPdfFromMeliBuffer(pdfRawBuf);
+        const pdfHeader = pdfBuffer.slice(0, 4).toString('ascii');
+        if (!pdfHeader.startsWith('%PDF')) {
+            console.warn(`[Meli Label Prefetch] Shipment ${cleanShipId} did not return valid %PDF header (got "${pdfHeader}")`);
+            return false;
+        }
+
+        await pdfFile.save(pdfBuffer, {
+            contentType: 'application/pdf',
+            resumable: false,
+            metadata: {
+                cacheControl: 'private, max-age=31536000',
+                metadata: {
+                    shipmentId: cleanShipId,
+                    orderDocId,
+                    trackingNumber: trackingNumber || '',
+                    prefetchedAt: new Date().toISOString(),
+                }
+            }
+        });
+
+        // 2. Fetch ZPL2 label (best-effort; PDF is primary)
+        let zplSaved = false;
+        try {
+            const zplUrl = `https://api.mercadolibre.com/shipment_labels?shipment_ids=${cleanShipId}&response_type=zpl2`;
+            const zplRes = await fetch(zplUrl, { headers });
+            if (zplRes.ok) {
+                const zplRawBuf = Buffer.from(await zplRes.arrayBuffer());
+                const zplText = extractZplFromMeliBuffer(zplRawBuf);
+                if (zplText && zplText.length > 10) {
+                    await zplFile.save(Buffer.from(zplText, 'utf-8'), {
+                        contentType: 'text/plain; charset=utf-8',
+                        resumable: false,
+                        metadata: {
+                            cacheControl: 'private, max-age=31536000',
+                            metadata: {
+                                shipmentId: cleanShipId,
+                                orderDocId,
+                                trackingNumber: trackingNumber || '',
+                                prefetchedAt: new Date().toISOString(),
+                            }
+                        }
+                    });
+                    zplSaved = true;
+                }
+            }
+        } catch (zplErr: any) {
+            console.warn(`[Meli Label Prefetch] ZPL2 fetch non-critical warning for ${cleanShipId}:`, zplErr?.message ?? zplErr);
+        }
+
+        // 3. Update Firestore order metadata
+        await db.collection('orders').doc(orderDocId).set({
+            meliLabelCached: true,
+            meliLabelStoragePathPdf: pdfStoragePath,
+            ...(zplSaved ? { meliLabelStoragePathZpl: zplStoragePath } : {}),
+            labelAutoFetchedAt: admin.firestore.FieldValue.serverTimestamp(),
+            labelFetchedTrackingNumber: trackingNumber || null,
+            updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+        }, { merge: true });
+
+        console.log(`[Meli Label Prefetch] ✅ Cached Guía for ${orderDocId} (shipment ${cleanShipId}, PDF=${pdfBuffer.length}B, ZPL=${zplSaved})`);
+        return true;
+    } catch (err: any) {
+        console.warn(`[Meli Label Prefetch] Error prefetching label for shipment ${cleanShipId}:`, err?.message ?? err);
+        return false;
+    }
+}
+
 
 

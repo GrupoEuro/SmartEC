@@ -8,6 +8,14 @@
       <span class="pa-subtitle">Ingresos y velocidad por SKU en todos los canales</span>
     </div>
     <div class="pa-header-right">
+      <button class="pa-excel-btn" (click)="exportToExcel()" [disabled]="isExporting() || filteredRows().length === 0">
+        @if (isExporting()) {
+          <span class="pa-spinner-sm"></span> Exportando…
+        } @else {
+          📥 Exportar Excel
+        }
+      </button>
+
       <!-- Timeframe selector -->
       <div class="pa-range-pills">
         @for (r of dateRanges; track r.type) {

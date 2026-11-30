@@ -19,7 +19,7 @@ interface PermissionRow {
 })
 export class PermissionsMapComponent {
 
-    roles = ['SUPER_ADMIN', 'MANAGER', 'ADMIN', 'OPERATIONS', 'EDITOR', 'CUSTOMER'];
+    roles = ['SUPER_ADMIN', 'MANAGER', 'ADMIN', 'MARKETING', 'OPERATIONS', 'SUPPORT', 'EDITOR', 'CUSTOMER'];
 
     matrix: PermissionRow[] = [
         {
@@ -30,9 +30,11 @@ export class PermissionsMapComponent {
                 'SUPER_ADMIN': 'ALLOWED',
                 'MANAGER': 'ALLOWED',
                 'ADMIN': 'ALLOWED',
+                'MARKETING': 'DENIED',
                 'OPERATIONS': 'ALLOWED',
+                'SUPPORT': 'DENIED',
                 'EDITOR': 'ALLOWED',
-                'CUSTOMER': 'WARNING' // Because it only checks if logged in!
+                'CUSTOMER': 'DENIED'
             },
             risk: 'HIGH'
         },
@@ -44,20 +46,54 @@ export class PermissionsMapComponent {
                 'SUPER_ADMIN': 'ALLOWED',
                 'MANAGER': 'DENIED',
                 'ADMIN': 'DENIED',
+                'MARKETING': 'DENIED',
                 'OPERATIONS': 'DENIED',
+                'SUPPORT': 'DENIED',
                 'EDITOR': 'DENIED',
                 'CUSTOMER': 'DENIED'
             }
         },
         {
             route: '/admin/settings',
-            description: 'System Settings',
+            description: 'Website & WhatsApp Settings',
             guard: 'roleGuard',
             roles: {
                 'SUPER_ADMIN': 'ALLOWED',
-                'MANAGER': 'DENIED',
-                'ADMIN': 'DENIED',
+                'MANAGER': 'ALLOWED',
+                'ADMIN': 'ALLOWED',
+                'MARKETING': 'DENIED',
                 'OPERATIONS': 'DENIED',
+                'SUPPORT': 'DENIED',
+                'EDITOR': 'DENIED',
+                'CUSTOMER': 'DENIED'
+            }
+        },
+        {
+            route: '/marketing',
+            description: 'Marketing Hub (9 Sub-Portals)',
+            guard: 'marketingGuard',
+            roles: {
+                'SUPER_ADMIN': 'ALLOWED',
+                'MANAGER': 'ALLOWED',
+                'ADMIN': 'ALLOWED',
+                'MARKETING': 'ALLOWED',
+                'OPERATIONS': 'DENIED',
+                'SUPPORT': 'DENIED',
+                'EDITOR': 'DENIED',
+                'CUSTOMER': 'DENIED'
+            }
+        },
+        {
+            route: '/customer-care',
+            description: 'Customer Care Portal (Inbox, Appointments, Warranties)',
+            guard: 'customerCareGuard',
+            roles: {
+                'SUPER_ADMIN': 'ALLOWED',
+                'MANAGER': 'ALLOWED',
+                'ADMIN': 'ALLOWED',
+                'MARKETING': 'DENIED',
+                'OPERATIONS': 'ALLOWED',
+                'SUPPORT': 'ALLOWED',
                 'EDITOR': 'DENIED',
                 'CUSTOMER': 'DENIED'
             }
@@ -70,7 +106,9 @@ export class PermissionsMapComponent {
                 'SUPER_ADMIN': 'ALLOWED',
                 'MANAGER': 'DENIED',
                 'ADMIN': 'ALLOWED',
+                'MARKETING': 'DENIED',
                 'OPERATIONS': 'ALLOWED',
+                'SUPPORT': 'DENIED',
                 'EDITOR': 'DENIED',
                 'CUSTOMER': 'DENIED'
             }
@@ -83,7 +121,9 @@ export class PermissionsMapComponent {
                 'SUPER_ADMIN': 'ALLOWED',
                 'MANAGER': 'ALLOWED',
                 'ADMIN': 'DENIED',
+                'MARKETING': 'DENIED',
                 'OPERATIONS': 'DENIED',
+                'SUPPORT': 'DENIED',
                 'EDITOR': 'DENIED',
                 'CUSTOMER': 'DENIED'
             }
@@ -96,7 +136,9 @@ export class PermissionsMapComponent {
                 'SUPER_ADMIN': 'ALLOWED',
                 'MANAGER': 'ALLOWED',
                 'ADMIN': 'ALLOWED',
+                'MARKETING': 'ALLOWED',
                 'OPERATIONS': 'ALLOWED',
+                'SUPPORT': 'ALLOWED',
                 'EDITOR': 'ALLOWED',
                 'CUSTOMER': 'WARNING' // Auth only check
             },
@@ -110,7 +152,9 @@ export class PermissionsMapComponent {
                 'SUPER_ADMIN': 'ALLOWED',
                 'MANAGER': 'ALLOWED',
                 'ADMIN': 'ALLOWED',
+                'MARKETING': 'ALLOWED',
                 'OPERATIONS': 'ALLOWED',
+                'SUPPORT': 'ALLOWED',
                 'EDITOR': 'ALLOWED',
                 'CUSTOMER': 'ALLOWED' // Public
             }

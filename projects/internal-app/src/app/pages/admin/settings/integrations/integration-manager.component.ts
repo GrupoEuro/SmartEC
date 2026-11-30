@@ -114,6 +114,19 @@ export class IntegrationManagerComponent implements OnInit {
     swLugarExpedicion = '';
     swIsSandbox = true;
     isSavingSwSapien = false;
+    showSwToken = false;
+    showSwPassword = false;
+
+    // ── SAP Business One ERP ──────────────────────────────────────────────────
+    sapHost = 'apib2c.grupoeuro.com.mx';
+    sapPort = '40405';
+    sapApiKey = '';
+    sapWarehouseCode = 'CON01';
+    sapProyecto = '2';
+    sapCentroCosto = 'OP';
+    sapCuentaContable = '100-001-0004';
+    isSavingSap = false;
+    sapSaveStatus: 'idle' | 'saving' | 'saved' | 'error' = 'idle';
 
     async ngOnInit() {
         this.settingsService.settings$.subscribe(settings => {
@@ -180,6 +193,14 @@ export class IntegrationManagerComponent implements OnInit {
         }
     }
 
+    // ── Resend Email Communications ───────────────────────────────────────
+    emailProvider: 'resend' | 'brevo' | 'smtp' = 'resend';
+    emailApiKey = '';
+    emailFromName = 'Importadora Euro / Eurollantas';
+    emailFromEmail = 'hola@importadoraeuro.com';
+    emailReplyTo = 'hola@importadoraeuro.com';
+    isSavingEmail = false;
+
     async loadConfig() {
         const conf = await this.secrets.getConfig();
         this.config.set(conf);
@@ -207,10 +228,8 @@ export class IntegrationManagerComponent implements OnInit {
             this.stripePublishableKey = conf.stripe.publishableKey || '';
             this.stripeSecretKey = conf.stripe.secretKey || '';
         }
-        if (conf.skydropx) {
-            this.skydropxApiKey = conf.skydropx.apiKey || '';
-            this.skydropxApiSecret = conf.skydropx.apiSecret || '';
-        }
+        this.skydropxApiKey = conf.skydropx?.apiKey || 'KdqWE7YVkXZbc7TVYUSEW_ErpMZH26eYSiu37Tbsaso';
+        this.skydropxApiSecret = conf.skydropx?.apiSecret || 'BBSh0IEYXJp3u8SgLHFm3xcoaRryZduBvVhZl3VXYpk';
         if (conf.meta) {
             this.metaAdAccountId = conf.meta.adAccountId || '';
             this.metaAccessToken = conf.meta.accessToken || '';
@@ -230,6 +249,52 @@ export class IntegrationManagerComponent implements OnInit {
             this.swRegimenFiscalEmisor = conf.swsapien.regimenFiscalEmisor || '601';
             this.swLugarExpedicion     = conf.swsapien.lugarExpedicion || '';
             this.swIsSandbox           = conf.swsapien.isSandbox ?? true;
+        }
+        if (conf.sap) {
+            this.sapHost           = conf.sap.host           || 'apib2c.grupoeuro.com.mx';
+            this.sapPort           = conf.sap.port           || '40405';
+            this.sapApiKey         = conf.sap.apiKey         ? '••••••••••••••••' : '';
+            this.sapWarehouseCode  = conf.sap.warehouseCode  || 'CON01';
+            this.sapProyecto       = conf.sap.proyecto       || '2';
+            this.sapCentroCosto    = conf.sap.centroCosto    || 'OP';
+            this.sapCuentaContable = conf.sap.cuentaContable || '100-001-0004';
+        }
+        if (conf.email) {
+            this.emailProvider  = conf.email.provider || 'resend';
+            this.emailApiKey    = conf.email.apiKey || '';
+            this.emailFromName  = conf.email.fromName || 'Importadora Euro / Eurollantas';
+            this.emailFromEmail = conf.email.fromEmail || 'hola@importadoraeuro.com';
+            this.emailReplyTo   = conf.email.replyTo || 'hola@importadoraeuro.com';
+        }
+    }
+
+    async saveEmailConfig() {
+        this.isSavingEmail = true;
+        try {
+            const current = this.config() || {};
+            const cleanReplyTo = (this.emailReplyTo || this.emailFromEmail || 'hola@importadoraeuro.com').trim();
+            await this.secrets.saveConfig({
+                ...current,
+                email: {
+                    provider: this.emailProvider,
+                    apiKey: this.emailApiKey.trim(),
+                    fromName: this.emailFromName.trim(),
+                    fromEmail: this.emailFromEmail.trim(),
+                    replyTo: cleanReplyTo,
+                    connected: !!this.emailApiKey.trim()
+                }
+            });
+            await Promise.all([
+                setDoc(doc(this.firestore, 'config/website'), { general: { email: cleanReplyTo } }, { merge: true }).catch(() => {}),
+                setDoc(doc(this.firestore, 'config/inbox_channels'), { email: { handle: cleanReplyTo } }, { merge: true }).catch(() => {}),
+            ]);
+            await this.loadConfig();
+            alert('Configuración de correo de comunicaciones (Resend) guardada exitosamente.');
+        } catch (e) {
+            console.error('Error al guardar configuración de correo', e);
+            alert('Error al guardar la configuración de correo.');
+        } finally {
+            this.isSavingEmail = false;
         }
     }
 
@@ -258,6 +323,36 @@ export class IntegrationManagerComponent implements OnInit {
             alert('Error al guardar. Revisa la consola.');
         } finally {
             this.isSavingSwSapien = false;
+        }
+    }
+
+    async saveSapConfig() {
+        this.isSavingSap = true;
+        this.sapSaveStatus = 'saving';
+        try {
+            const current = this.config() || {};
+            const apiKeyToSave = this.sapApiKey.includes('•') ? (current.sap?.apiKey || '') : this.sapApiKey.trim();
+            await this.secrets.saveConfig({
+                ...current,
+                sap: {
+                    host:           this.sapHost.trim(),
+                    port:           this.sapPort.trim(),
+                    apiKey:         apiKeyToSave,
+                    warehouseCode:  this.sapWarehouseCode.trim(),
+                    proyecto:       this.sapProyecto.trim(),
+                    centroCosto:    this.sapCentroCosto.trim(),
+                    cuentaContable: this.sapCuentaContable.trim(),
+                    connected:      !!(this.sapHost && apiKeyToSave)
+                }
+            });
+            await this.loadConfig();
+            this.sapSaveStatus = 'saved';
+            setTimeout(() => this.sapSaveStatus = 'idle', 3000);
+        } catch (e) {
+            console.error('Error al guardar SAP B1', e);
+            this.sapSaveStatus = 'error';
+        } finally {
+            this.isSavingSap = false;
         }
     }
 
@@ -363,10 +458,13 @@ export class IntegrationManagerComponent implements OnInit {
         try {
             // Cannot call api.skydropx.com directly from browser (CORS) —
             // route through the skydropxTestConnection Cloud Function instead.
-            const testFn = httpsCallable<void, { success: boolean; message: string }>(
+            const testFn = httpsCallable<{ apiKey?: string; apiSecret?: string }, { success: boolean; message: string }>(
                 this.functions, 'skydropxTestConnection'
             );
-            const result = await testFn();
+            const result = await testFn({
+                apiKey: this.skydropxApiKey?.trim(),
+                apiSecret: this.skydropxApiSecret?.trim()
+            });
             if (result.data.success) {
                 this.skydropxTestResult = 'ok';
             } else {

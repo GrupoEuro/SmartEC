@@ -1,38 +1,70 @@
 <div class="product-types-container">
     <!-- Header -->
-    <div class="page-header">
-        <div>
-            <h1 class="page-title">🎯 {{ 'PRODUCT_TYPES.TITLE' | translate }}</h1>
-            <p class="page-subtitle">
-                {{ 'PRODUCT_TYPES.SUBTITLE' | translate }}
-            </p>
-        </div>
-        <button class="btn-primary" (click)="createNewType()">
+    <app-admin-page-header iconName="layers" [title]="'PRODUCT_TYPES.TITLE' | translate"
+        [subtitle]="'PRODUCT_TYPES.SUBTITLE' | translate">
+        <button class="btn-header-cta" (click)="createNewType()">
             <app-icon name="plus" [size]="18"></app-icon>
             {{ 'PRODUCT_TYPES.NEW_TYPE' | translate }}
         </button>
+    </app-admin-page-header>
+
+    <!-- KPI Summary Grid -->
+    <div class="kpi-grid">
+        <div class="kpi-card blue">
+            <div class="kpi-icon"><app-icon name="layers" [size]="20"></app-icon></div>
+            <div class="kpi-info">
+                <span class="kpi-val">{{ totalCount() }}</span>
+                <span class="kpi-lbl">Tipos Registrados</span>
+            </div>
+        </div>
+        <div class="kpi-card violet">
+            <div class="kpi-icon"><app-icon name="shield" [size]="20"></app-icon></div>
+            <div class="kpi-info">
+                <span class="kpi-val">{{ systemCount() }}</span>
+                <span class="kpi-lbl">Protegidos del Sistema</span>
+            </div>
+        </div>
+        <div class="kpi-card emerald">
+            <div class="kpi-icon"><app-icon name="sliders" [size]="20"></app-icon></div>
+            <div class="kpi-info">
+                <span class="kpi-val">{{ customCount() }}</span>
+                <span class="kpi-lbl">Personalizados</span>
+            </div>
+        </div>
+        <div class="kpi-card amber">
+            <div class="kpi-icon"><app-icon name="check-circle" [size]="20"></app-icon></div>
+            <div class="kpi-info">
+                <span class="kpi-val">{{ activeCount() }}</span>
+                <span class="kpi-lbl">Publicados / Activos</span>
+            </div>
+        </div>
     </div>
 
     <!-- Search Bar -->
     <div class="search-bar">
-        <app-icon name="search" [size]="20" class="search-icon"></app-icon>
+        <app-icon name="search" [size]="18" class="search-icon"></app-icon>
         <input type="text" [(ngModel)]="searchQuery" (ngModelChange)="searchQuery.set($event)"
             [placeholder]="'PRODUCT_TYPES.SEARCH_PLACEHOLDER' | translate" class="search-input" />
+        @if (searchQuery()) {
+            <button class="clear-btn" (click)="searchQuery.set('')">✕</button>
+        }
     </div>
 
     <div *ngIf="loading()" class="loading-state">
-        <div class="spinner"></div>
-        {{ 'PRODUCT_TYPES.FORM.LOADING' | translate }}
+        <app-icon name="loader" class="spin" [size]="32"></app-icon>
+        <p>{{ 'PRODUCT_TYPES.FORM.LOADING' | translate }}</p>
     </div>
 
     <div *ngIf="!loading()">
         <!-- System Types -->
         <div class="type-section">
-            <h2 class="section-title">
-                <app-icon name="shield" [size]="20"></app-icon>
-                {{ 'PRODUCT_TYPES.SYSTEM_TYPES' | translate }}
-                <span class="section-badge">{{ 'PRODUCT_TYPES.PROTECTED_BADGE' | translate }}</span>
-            </h2>
+            <div class="section-header-row">
+                <h2 class="section-title">
+                    <app-icon name="shield" [size]="20" class="icon-system"></app-icon>
+                    {{ 'PRODUCT_TYPES.SYSTEM_TYPES' | translate }}
+                </h2>
+                <span class="section-badge protected">{{ 'PRODUCT_TYPES.PROTECTED_BADGE' | translate }}</span>
+            </div>
             <p class="section-description">
                 {{ 'PRODUCT_TYPES.SYSTEM_DESCRIPTION' | translate }}
             </p>
@@ -40,37 +72,40 @@
             <div class="types-grid">
                 <div *ngFor="let template of filteredSystemTemplates()" class="type-card system-type"
                     [class.inactive]="!template.active">
-                    <div class="type-header">
-                        <div class="type-icon-wrapper">
-                            <app-icon [name]="getIconName(template)" [size]="32"></app-icon>
+                    <div class="type-card-body">
+                        <div class="type-icon-placard">
+                            <app-icon [name]="getIconName(template)" [size]="24"></app-icon>
                         </div>
-                        <div class="type-info">
-                            <h3 class="type-name">{{ template.name.en }}</h3>
-                            <p class="type-id">ID: {{ template.id }}</p>
-                            <p class="type-specs">{{ getSpecCount(template) }} specifications</p>
-                        </div>
-                        <div class="status-badge" [class.active]="template.active">
-                            {{ template.active ? ('PRODUCT_TYPES.FORM.ACTIVE' | translate) :
-                            ('PRODUCT_TYPES.FORM.HIDDEN' | translate) }}
+                        <div class="type-details">
+                            <div class="type-title-row">
+                                <h3 class="type-name">{{ getLocalizedName(template) }}</h3>
+                                <span class="status-pill" [class.active]="template.active">
+                                    {{ template.active ? ('PRODUCT_TYPES.FORM.ACTIVE' | translate) : ('PRODUCT_TYPES.FORM.HIDDEN' | translate) }}
+                                </span>
+                            </div>
+                            <p class="type-id">ID: <code>{{ template.id }}</code></p>
+                            <p class="type-specs">
+                                <app-icon name="list" [size]="13"></app-icon>
+                                {{ getSpecCount(template) }} campos de especificaciones
+                            </p>
                         </div>
                     </div>
 
                     <div class="type-actions">
                         <button class="action-btn edit" (click)="editType(template.id)"
                             [title]="'PRODUCT_TYPES.ACTIONS.VIEW' | translate">
-                            <app-icon name="eye" [size]="16"></app-icon>
+                            <app-icon name="eye" [size]="14"></app-icon>
                             {{ 'PRODUCT_TYPES.ACTIONS.VIEW' | translate }}
                         </button>
-                        <button class="action-btn" (click)="duplicateType(template)"
+                        <button class="action-btn duplicate" (click)="duplicateType(template)"
                             [title]="'PRODUCT_TYPES.ACTIONS.DUPLICATE' | translate">
-                            <app-icon name="copy" [size]="16"></app-icon>
+                            <app-icon name="copy" [size]="14"></app-icon>
                             {{ 'PRODUCT_TYPES.ACTIONS.DUPLICATE' | translate }}
                         </button>
                         <button class="action-btn toggle" (click)="toggleActive(template)"
                             [title]="template.active ? ('PRODUCT_TYPES.FORM.HIDDEN' | translate) : ('PRODUCT_TYPES.FORM.ACTIVE' | translate)">
-                            <app-icon [name]="template.active ? 'eye-off' : 'eye'" [size]="16"></app-icon>
-                            {{ template.active ? ('PRODUCT_TYPES.ACTIONS.HIDE' | translate) :
-                            ('PRODUCT_TYPES.ACTIONS.SHOW' | translate) }}
+                            <app-icon [name]="template.active ? 'eye-off' : 'eye'" [size]="14"></app-icon>
+                            {{ template.active ? ('PRODUCT_TYPES.ACTIONS.HIDE' | translate) : ('PRODUCT_TYPES.ACTIONS.SHOW' | translate) }}
                         </button>
                     </div>
                 </div>
@@ -83,11 +118,13 @@
 
         <!-- Custom Types -->
         <div class="type-section">
-            <h2 class="section-title">
-                <app-icon name="layers" [size]="20"></app-icon>
-                {{ 'PRODUCT_TYPES.CUSTOM_TYPES' | translate }}
-                <span class="section-badge custom">{{ customTemplates().length }}</span>
-            </h2>
+            <div class="section-header-row">
+                <h2 class="section-title">
+                    <app-icon name="layers" [size]="20" class="icon-custom"></app-icon>
+                    {{ 'PRODUCT_TYPES.CUSTOM_TYPES' | translate }}
+                </h2>
+                <span class="section-badge count">{{ customTemplates().length }}</span>
+            </div>
             <p class="section-description">
                 {{ 'PRODUCT_TYPES.CUSTOM_DESCRIPTION' | translate }}
             </p>
@@ -95,41 +132,44 @@
             <div class="types-grid">
                 <div *ngFor="let template of filteredCustomTemplates()" class="type-card custom-type"
                     [class.inactive]="!template.active">
-                    <div class="type-header">
-                        <div class="type-icon-wrapper">
-                            <app-icon [name]="getIconName(template)" [size]="32"></app-icon>
+                    <div class="type-card-body">
+                        <div class="type-icon-placard custom">
+                            <app-icon [name]="getIconName(template)" [size]="24"></app-icon>
                         </div>
-                        <div class="type-info">
-                            <h3 class="type-name">{{ template.name.en }}</h3>
-                            <p class="type-id">ID: {{ template.id }}</p>
-                            <p class="type-specs">{{ getSpecCount(template) }} specifications</p>
-                        </div>
-                        <div class="status-badge" [class.active]="template.active">
-                            {{ template.active ? ('PRODUCT_TYPES.FORM.ACTIVE' | translate) :
-                            ('PRODUCT_TYPES.FORM.HIDDEN' | translate) }}
+                        <div class="type-details">
+                            <div class="type-title-row">
+                                <h3 class="type-name">{{ getLocalizedName(template) }}</h3>
+                                <span class="status-pill" [class.active]="template.active">
+                                    {{ template.active ? ('PRODUCT_TYPES.FORM.ACTIVE' | translate) : ('PRODUCT_TYPES.FORM.HIDDEN' | translate) }}
+                                </span>
+                            </div>
+                            <p class="type-id">ID: <code>{{ template.id }}</code></p>
+                            <p class="type-specs">
+                                <app-icon name="list" [size]="13"></app-icon>
+                                {{ getSpecCount(template) }} campos de especificaciones
+                            </p>
                         </div>
                     </div>
 
                     <div class="type-actions">
                         <button class="action-btn edit" (click)="editType(template.id)"
                             [title]="'PRODUCT_TYPES.ACTIONS.EDIT' | translate">
-                            <app-icon name="edit-2" [size]="16"></app-icon>
+                            <app-icon name="edit-2" [size]="14"></app-icon>
                             {{ 'PRODUCT_TYPES.ACTIONS.EDIT' | translate }}
                         </button>
-                        <button class="action-btn" (click)="duplicateType(template)"
+                        <button class="action-btn duplicate" (click)="duplicateType(template)"
                             [title]="'PRODUCT_TYPES.ACTIONS.DUPLICATE' | translate">
-                            <app-icon name="copy" [size]="16"></app-icon>
+                            <app-icon name="copy" [size]="14"></app-icon>
                             {{ 'PRODUCT_TYPES.ACTIONS.DUPLICATE' | translate }}
                         </button>
                         <button class="action-btn toggle" (click)="toggleActive(template)"
                             [title]="template.active ? ('PRODUCT_TYPES.FORM.HIDDEN' | translate) : ('PRODUCT_TYPES.FORM.ACTIVE' | translate)">
-                            <app-icon [name]="template.active ? 'eye-off' : 'eye'" [size]="16"></app-icon>
-                            {{ template.active ? ('PRODUCT_TYPES.ACTIONS.HIDE' | translate) :
-                            ('PRODUCT_TYPES.ACTIONS.SHOW' | translate) }}
+                            <app-icon [name]="template.active ? 'eye-off' : 'eye'" [size]="14"></app-icon>
+                            {{ template.active ? ('PRODUCT_TYPES.ACTIONS.HIDE' | translate) : ('PRODUCT_TYPES.ACTIONS.SHOW' | translate) }}
                         </button>
                         <button class="action-btn delete" (click)="deleteType(template)"
                             [title]="'PRODUCT_TYPES.ACTIONS.DELETE' | translate">
-                            <app-icon name="trash-2" [size]="16"></app-icon>
+                            <app-icon name="trash-2" [size]="14"></app-icon>
                             {{ 'PRODUCT_TYPES.ACTIONS.DELETE' | translate }}
                         </button>
                     </div>
@@ -143,7 +183,7 @@
                     <app-icon name="plus-circle" [size]="48" class="empty-icon"></app-icon>
                     <h3>{{ 'PRODUCT_TYPES.NO_CUSTOM_YET' | translate }}</h3>
                     <p>{{ 'PRODUCT_TYPES.CREATE_FIRST' | translate }}</p>
-                    <button class="btn-primary" (click)="createNewType()">
+                    <button class="btn-header-cta" (click)="createNewType()">
                         <app-icon name="plus" [size]="18"></app-icon>
                         {{ 'PRODUCT_TYPES.NEW_TYPE' | translate }}
                     </button>

@@ -9,7 +9,7 @@ import {
     MetricsAnalyticsService, AnalyticsDailyDoc, DATE_RANGES, DateRange, ChannelBreakdown
 } from './services/metrics-analytics.service';
 import { MetricsTimeframeService } from './services/metrics-timeframe.service';
-import { MetricsBigqueryService, SummaryKpisRow, DailyTrendRow, CancellationRateRow } from './services/metrics-bigquery.service';
+import { MetricsBigqueryService, SummaryKpisRow, DailyTrendRow, CancellationRateRow, ProductRevenueRow, ChannelSkuRow } from './services/metrics-bigquery.service';
 import { MetricsHeatmapComponent } from './shared/metrics-heatmap.component';
 
 Chart.register(...registerables);
@@ -194,6 +194,31 @@ export class MetricsHubComponent implements OnInit, OnDestroy {
         [...this.channelRows()]
             .filter(r => r.orders > 0)
             .sort((a, b) => b.avgTicket - a.avgTicket)
+    );
+
+    // ── Top 20 SKUs & Channel breakdown ──────────────────────────────────────
+    top20Skus      = signal<ProductRevenueRow[]>([]);
+    channelSkuRows = signal<ChannelSkuRow[]>([]);
+    isExporting    = signal(false);
+
+    readonly top20ChannelBreakdown = computed(() => {
+        const map = new Map<string, Record<string, { revenue: number; units: number }>>();
+        for (const row of this.channelSkuRows()) {
+            if (!map.has(row.sku)) map.set(row.sku, {});
+            const skumap = map.get(row.sku)!;
+            if (!skumap[row.source_channel]) skumap[row.source_channel] = { revenue: 0, units: 0 };
+            skumap[row.source_channel].revenue += row.total_revenue;
+            skumap[row.source_channel].units   += row.total_units;
+        }
+        return map;
+    });
+
+    readonly top20TotalRev = computed(() =>
+        this.top20Skus().reduce((s, r) => s + (r.total_revenue || 0), 0)
+    );
+
+    readonly totalPeriodRev = computed(() =>
+        this.svc.aggregateDocs(this.dailyDocs()).totalRevenue || 1
     );
 
     // ── Chart + Forecast ─────────────────────────────────────────────────────
@@ -387,12 +412,14 @@ export class MetricsHubComponent implements OnInit, OnDestroy {
             const prevToStr   = prevTo.toLocaleDateString('sv-SE',   { timeZone: 'America/Mexico_City' });
 
             // Use allSettled so a single query failure doesn't kill the entire dashboard
-            const [curTrendR, curKpisR, prevTrendR, prevKpisR, cancelRowsR] = await Promise.allSettled([
+            const [curTrendR, curKpisR, prevTrendR, prevKpisR, cancelRowsR, top20R, channelSkuR] = await Promise.allSettled([
                 this.bqSvc.queryDailyTrendBetween(curFrom, curTo),
                 this.bqSvc.querySummaryKpisBetween(curFrom, curTo),
                 this.bqSvc.queryDailyTrendBetween(prevFromStr, prevToStr),
                 this.bqSvc.querySummaryKpisBetween(prevFromStr, prevToStr),
                 this.bqSvc.queryCancellationRate(range),
+                this.bqSvc.queryProductRevenue(range, undefined, 20),
+                this.bqSvc.queryChannelSku(range, undefined, 200),
             ]);
 
             const ok    = <T>(r: PromiseSettledResult<T>, fallback: T): T =>
@@ -403,16 +430,91 @@ export class MetricsHubComponent implements OnInit, OnDestroy {
             const prevTrend  = ok(prevTrendR,   []);
             const prevKpis   = ok(prevKpisR,    []);
             const cancelRows = ok(cancelRowsR,  []);
+            const top20      = ok(top20R,       []);
+            const channelSku = ok(channelSkuR,  []);
 
             this.dailyDocs.set(this._bqToDocs(curTrend, curKpis));
             this.priorDocs.set(this._bqToDocs(prevTrend, prevKpis));
             this.cancellationRows.set(cancelRows);
+            this.top20Skus.set(top20);
+            this.channelSkuRows.set(channelSku);
         } catch (err) {
             console.error('[MetricsHub] BQ load critical failure:', err);
             this.dailyDocs.set([]);
             this.priorDocs.set([]);
         } finally {
             this.isLoading.set(false);
+        }
+    }
+
+    skuChannelRev(sku: string, ch: string): number {
+        return this.top20ChannelBreakdown().get(sku)?.[ch]?.revenue ?? 0;
+    }
+
+    skuChannelUnits(sku: string, ch: string): number {
+        return this.top20ChannelBreakdown().get(sku)?.[ch]?.units ?? 0;
+    }
+
+    calcShareBarWidth(rev: number): number {
+        const tot = this.totalPeriodRev();
+        if (!tot) return 0;
+        return Math.min(100, Math.max(4, (rev / tot) * 100 * 3));
+    }
+
+    async exportTop20ToExcel() {
+        this.isExporting.set(true);
+        try {
+            const XLSX = await import('xlsx');
+            const rows = this.top20Skus();
+            const chMap = this.top20ChannelBreakdown();
+            const totRev = this.totalPeriodRev();
+
+            const data = rows.map((r, i) => {
+                const skuch = chMap.get(r.sku) || {};
+                const meliClassicRev = skuch['MELI_CLASSIC']?.revenue ?? 0;
+                const meliClassicUnits = skuch['MELI_CLASSIC']?.units ?? 0;
+                const meliFullRev = skuch['MELI_FULL']?.revenue ?? 0;
+                const meliFullUnits = skuch['MELI_FULL']?.units ?? 0;
+                const webRev = skuch['WEB']?.revenue ?? 0;
+                const posRev = skuch['POS']?.revenue ?? 0;
+
+                return {
+                    '# Ranking': i + 1,
+                    'SKU': r.sku || '—',
+                    'Producto / Descripción': r.product_name || '—',
+                    'Marca': r.brand || '—',
+                    'Ingresos Totales (MXN)': r.total_revenue,
+                    'Unidades Vendidas': r.total_units,
+                    'Órdenes Totales': r.total_orders,
+                    'Precio Unitario Prom. (MXN)': Math.round(r.avg_unit_price || 0),
+                    '% Participación Período': Number(((r.total_revenue / totRev) * 100).toFixed(1)),
+                    'Ventas MeLi Clásica (MXN)': meliClassicRev,
+                    'Unidades MeLi Clásica': meliClassicUnits,
+                    'Ventas MeLi Full (MXN)': meliFullRev,
+                    'Unidades MeLi Full': meliFullUnits,
+                    'Ventas Tienda Web (MXN)': webRev,
+                    'Ventas POS (MXN)': posRev,
+                };
+            });
+
+            const worksheet = XLSX.utils.json_to_sheet(data);
+            worksheet['!cols'] = [
+                { wch: 10 }, { wch: 18 }, { wch: 45 }, { wch: 15 },
+                { wch: 22 }, { wch: 18 }, { wch: 15 }, { wch: 25 },
+                { wch: 22 }, { wch: 24 }, { wch: 22 }, { wch: 22 },
+                { wch: 20 }, { wch: 22 }, { wch: 18 }
+            ];
+
+            const workbook = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(workbook, worksheet, 'Top 20 SKUs');
+
+            const rangeLabel = this.selectedRange().label.replace(/\s+/g, '_');
+            const dateStr = new Date().toISOString().split('T')[0];
+            XLSX.writeFile(workbook, `Top20_SKUs_Ventas_${rangeLabel}_${dateStr}.xlsx`);
+        } catch (err) {
+            console.error('[MetricsHub] Error exporting Top 20 to Excel:', err);
+        } finally {
+            this.isExporting.set(false);
         }
     }
 

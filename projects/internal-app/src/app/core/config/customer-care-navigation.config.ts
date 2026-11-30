@@ -58,6 +58,14 @@ export const CUSTOMER_CARE_NAVIGATION_CONFIG: NavItem[] = [
                 badge: { text: 'TG', color: 'bg-sky-500' }
             },
             {
+                id: 'cc_tiktok',
+                title: 'TikTok',
+                icon: 'video',
+                route: '/customer-care/inbox',
+                queryParams: { channel: 'tiktok' },
+                badge: { text: 'TT', color: 'bg-pink-600' }
+            },
+            {
                 id: 'cc_email',
                 title: 'Email',
                 icon: 'mail',

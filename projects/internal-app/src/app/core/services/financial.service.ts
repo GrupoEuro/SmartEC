@@ -447,9 +447,13 @@ export class FinancialService {
                     const grossProfit = data.totalRevenue - data.totalCost;
                     totalProfit += grossProfit;
 
+                    const pName = typeof data.product?.name === 'object'
+                        ? (data.product.name?.es || data.product.name?.en || data.product.sku || 'Unknown')
+                        : (data.product?.name || data.product?.sku || 'Unknown');
+
                     analysis.push({
                         productId,
-                        productName: data.product.name.es,
+                        productName: pName,
                         sku: data.product.sku,
                         unitsSold: data.unitsSold,
                         totalRevenue: data.totalRevenue,

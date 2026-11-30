@@ -1006,11 +1006,10 @@
     transition: opacity 0.4s ease, visibility 0.4s ease;
 }
 
-/* Hidden = invisible but still occupies space (SDK can measure it) */
+/* Loading state: keep naturally rendered in layout tree so reCAPTCHA and MP SDK initialize instantly without waiting for mouse movement */
 #cardPaymentBrick_container.brick-hidden {
-    visibility: hidden;
-    opacity: 0;
-    pointer-events: none;
+    opacity: 0.01;
+    pointer-events: auto;
 }
 
 /* Shimmer overlays the container absolutely so there's no layout shift */

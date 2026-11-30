@@ -67,6 +67,17 @@ export interface ShippingSettings {
     };
 }
 
+export interface ReturnsSettings {
+    enabled: boolean;
+    returnWindowDays: number;
+    cancellationWindowHours: number;
+    restockFeePercentage: number;
+    requirePhotoEvidence: boolean;
+    allowStoreDropoff: boolean;
+    warrantyWindowMonths: number;
+    policySummaryEs: string;
+}
+
 export interface WebsiteSettings {
     general: {
         companyName: string;
@@ -84,6 +95,11 @@ export interface WebsiteSettings {
         showPromoBanner: boolean;
         promoText: string;
         enableChatWidget: boolean;
+        whatsappFloatingLabel?: string;
+        whatsappDefaultMessage?: string;
+        whatsappProductMessage?: string;
+        whatsappCartMessage?: string;
+        institutionalVideoUrl?: string;
     };
     approvals: {
         priceChangeThreshold: number;
@@ -108,31 +124,32 @@ export interface WebsiteSettings {
             minAcceptableMargin: number;
         };
     };
+    returns: ReturnsSettings;
 }
 
 const DEFAULT_SETTINGS: WebsiteSettings = {
     general: {
         companyName: 'Importadora Euro',
-        phone: '+52 444 824 0757',
+        phone: '+52 444 194 6502',
         whatsapp: '+52 444 194 6502',
-        email: 'ventas@importadoraeuro.com',
-        address: 'San Luis Potosí, México',
+        email: 'hola@importadoraeuro.com',
+        address: 'Av. Salvador Nava Martínez No. 704-1, Col. Nuevo Paseo, C.P. 78328, San Luis Potosí, S.L.P.',
         logo: '',
         favicon: ''
     },
     social: {
-        facebook: 'https://facebook.com',
-        instagram: 'https://instagram.com',
-        linkedin: 'https://linkedin.com',
+        facebook: 'https://facebook.com/importadoraeuromx',
+        instagram: 'https://instagram.com/importadoraeuromx',
+        linkedin: '',
         twitter: '',
-        youtube: '',
-        tiktok: '',
+        youtube: 'https://youtube.com/@importadoraeuromx',
+        tiktok: 'https://www.tiktok.com/@importadoraeuromx',
         showFacebook: true,
         showInstagram: true,
-        showLinkedin: true,
+        showLinkedin: false,
         showTwitter: false,
         showYoutube: false,
-        showTiktok: false
+        showTiktok: true
     },
     businessHours: {
         monday: { open: '09:00', close: '19:00', closed: false },
@@ -147,7 +164,11 @@ const DEFAULT_SETTINGS: WebsiteSettings = {
         maintenanceMode: false,
         showPromoBanner: false,
         promoText: '',
-        enableChatWidget: true
+        enableChatWidget: true,
+        whatsappFloatingLabel: '¿Dudas? Escríbenos',
+        whatsappDefaultMessage: '¡Hola! Vi sus productos Praxis en la página web y me interesa conocer modelos y precios.',
+        whatsappProductMessage: '¡Hola! Estoy viendo el producto {{product}} y tengo una pregunta.',
+        whatsappCartMessage: '¡Hola! Tengo {{count}} producto(s) en mi carrito ({{items}}) y necesito ayuda.'
     },
     approvals: {
         priceChangeThreshold: 15
@@ -187,6 +208,16 @@ const DEFAULT_SETTINGS: WebsiteSettings = {
             targetNetMargin: 20,
             minAcceptableMargin: 12
         }
+    },
+    returns: {
+        enabled: true,
+        returnWindowDays: 30,
+        cancellationWindowHours: 24,
+        restockFeePercentage: 10,
+        requirePhotoEvidence: true,
+        allowStoreDropoff: true,
+        warrantyWindowMonths: 12,
+        policySummaryEs: 'Aceptamos devoluciones dentro de los 30 días naturales posteriores a la entrega para llantas sin rodar ni montar. Para garantías por defecto de fábrica, se requiere código DOT e inspección técnica.'
     }
 };
 
@@ -227,6 +258,10 @@ export class SettingsService {
                 pricing: {
                     globalDefaults: { ...DEFAULT_SETTINGS.pricing.globalDefaults, ...(data['pricing']?.globalDefaults || {}) }
                 },
+                returns: {
+                    ...DEFAULT_SETTINGS.returns,
+                    ...(data['returns'] || {})
+                },
                 shipping: {
                     origin: { ...DEFAULT_SETTINGS.shipping.origin, ...(shipData['origin'] || {}) },
                     rules:  { ...DEFAULT_SETTINGS.shipping.rules,  ...(shipData['rules']  || {}) }
@@ -245,6 +280,14 @@ export class SettingsService {
         const promises: Promise<void>[] = [];
         if (Object.keys(websiteConfig).length > 0) {
             promises.push(setDoc(this.configDocRef, websiteConfig, { merge: true }));
+        }
+        // Keep official email synchronized across Inbox Channels and Integrations
+        if (websiteConfig.general?.email) {
+            const cleanEmail = websiteConfig.general.email.trim();
+            promises.push(
+                setDoc(doc(this.firestore, 'config/inbox_channels'), { email: { handle: cleanEmail } }, { merge: true }).catch(() => {}),
+                setDoc(doc(this.firestore, 'config/integrations'), { email: { replyTo: cleanEmail } }, { merge: true }).catch(() => {})
+            );
         }
         if (shipping) {
             const shipPayload: any = { updatedAt: new Date().toISOString() };

@@ -153,7 +153,9 @@
 
                     <!-- Empty State -->
                     <div *ngIf="products.length === 0" class="empty-state">
-                        <div class="empty-icon">🔍</div>
+                        <div class="empty-icon">
+                            <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+                        </div>
                         <h3>{{ 'ADMIN.CATALOG.NO_PRODUCTS' | translate }}</h3>
                         <p>{{ 'ADMIN.CATALOG.TRY_ADJUSTING_FILTERS' | translate }}</p>
                         <button class="btn-primary" (click)="clearFilters()">{{ 'ADMIN.CATALOG.CLEAR_FILTERS' |
@@ -170,9 +172,9 @@
                         </div>
 
                         <div class="product-image">
-                            <img [src]="product.images.main || 'assets/images/euro-logo-new.png'"
+                            <img [src]="product.images.main || 'assets/images/euro-logo-new.webp'"
                                 [alt]="product.name.en || 'Product Image'" loading="lazy"
-                                (error)="product.images.main = 'assets/images/euro-logo-new.png'">
+                                (error)="product.images.main = 'assets/images/euro-logo-new.webp'">
 
                             <!-- Quick View Overlay Button -->
                             <div class="quick-view-overlay">

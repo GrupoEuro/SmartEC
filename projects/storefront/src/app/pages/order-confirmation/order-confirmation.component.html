@@ -4,7 +4,9 @@
     @if (isDirectNav) {
         <div class="success-card glass-panel not-found-state">
             <div class="icon-wrapper">
-                <div class="check-circle">🔍</div>
+                <div class="check-circle">
+                    <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+                </div>
             </div>
             <div class="content">
                 <h1>{{ 'ORDER_CONFIRMATION.NOT_FOUND_TITLE' | translate }}</h1>
@@ -24,11 +26,31 @@
     <!-- ── Real Purchase Confirmation ────────────────────────────────── -->
     <div class="success-card glass-panel">
         <div class="icon-wrapper">
-            <div class="check-circle pulse-animation">✓</div>
+            @if (mpPaymentStatus() === 'rejected') {
+                <div class="check-circle" style="background: rgba(239, 68, 68, 0.15); color: #ef4444; border-color: rgba(239, 68, 68, 0.35);">
+                    <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="12" cy="12" r="10"></circle><line x1="15" y1="9" x2="9" y2="15"></line><line x1="9" y1="9" x2="15" y2="15"></line></svg>
+                </div>
+            } @else if (mpPaymentStatus() === 'pending') {
+                <div class="check-circle" style="background: rgba(245, 158, 11, 0.15); color: #f59e0b; border-color: rgba(245, 158, 11, 0.35);">
+                    <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
+                </div>
+            } @else {
+                <div class="check-circle pulse-animation">
+                    <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"></polyline></svg>
+                </div>
+            }
         </div>
 
         <div class="content">
-            <h1>{{ 'ORDER_CONFIRMATION.TITLE' | translate }}</h1>
+            @if (mpPaymentStatus() === 'rejected') {
+                <h1>El pago no pudo procesarse</h1>
+                <p class="message">Tu pedido sigue reservado. Puedes intentar nuevamente desde el link de pago enviado por tu asesor o contactar a nuestro equipo por WhatsApp.</p>
+            } @else if (mpPaymentStatus() === 'pending') {
+                <h1>Pago en proceso de acreditación</h1>
+                <p class="message">Hemos registrado tu operación en Mercado Pago. En cuanto se acredite el depósito (OXXO / SPEI) prepararemos tu envío automáticamente.</p>
+            } @else {
+                <h1>{{ 'ORDER_CONFIRMATION.TITLE' | translate }}</h1>
+            }
 
             <!-- Order Number (primary display) -->
             @if (orderNumber) {
@@ -37,6 +59,9 @@
             <!-- Firestore ID (secondary, smaller) -->
             @if (orderId) {
                 <p class="order-id">{{ 'COMMON.ORDER_NUMBER' | translate }}{{ orderId }}</p>
+            }
+            @if (mpPaymentId()) {
+                <p class="order-id" style="opacity: 0.8; font-size: 0.8rem;">Folio Mercado Pago: #{{ mpPaymentId() }}</p>
             }
 
             @if (email) {
@@ -48,7 +73,10 @@
 
             @if (shipping) {
                 <div class="shipping-summary">
-                    <span class="shipping-icon">{{ shipping.isFree ? '🎉' : '🚚' }}</span>
+                    <span class="shipping-icon">
+                        <svg *ngIf="shipping.isFree" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="7"></circle><polyline points="8.21 13.89 7 23 12 20 17 23 15.79 13.88"></polyline></svg>
+                        <svg *ngIf="!shipping.isFree" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="1" y="3" width="15" height="13"></rect><polygon points="16 8 20 8 23 11 23 16 16 16 16 8"></polygon><circle cx="5.5" cy="18.5" r="2.5"></circle><circle cx="18.5" cy="18.5" r="2.5"></circle></svg>
+                    </span>
                     <div class="shipping-details">
                         <span class="shipping-label">{{ shipping.serviceName }}</span>
                         <span class="shipping-price">
@@ -61,14 +89,202 @@
                 </div>
             }
 
-            <div class="actions">
-                <a routerLink="/account/orders" class="btn-primary">
-                    {{ 'ORDER_CONFIRMATION.TRACK_ORDER' | translate }}
-                </a>
-                <a routerLink="/" class="btn-secondary">
-                    {{ 'ORDER_CONFIRMATION.RETURN_HOME' | translate }}
-                </a>
-            </div>
+            <!-- ── AUTHENTICATED / ACTIVATED CELEBRATION STATE ──────────── -->
+            @if (activationSuccess() || isLoggedIn()) {
+                <div class="linked-card">
+                    <div class="linked-icon-row">
+                        <div class="linked-check">
+                            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"></polyline></svg>
+                        </div>
+                        <div class="linked-text">
+                            <h3>{{ 'ORDER_CONFIRMATION.LINKED_SUCCESS_TITLE' | translate }}</h3>
+                            <p>{{ 'ORDER_CONFIRMATION.LINKED_SUCCESS_MSG' | translate }}</p>
+                        </div>
+                    </div>
+                    @if (currentUserEmail() || email) {
+                        <div class="linked-email-pill">
+                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg>
+                            <span>{{ currentUserEmail() || email }}</span>
+                        </div>
+                    }
+                </div>
+
+                <div class="actions">
+                    <a routerLink="/account/orders" class="btn-primary">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"></path><line x1="3" y1="6" x2="21" y2="6"></line><path d="M16 10a4 4 0 0 1-8 0"></path></svg>
+                        {{ 'ORDER_CONFIRMATION.VIEW_IN_ACCOUNT' | translate }}
+                    </a>
+                    <a routerLink="/" class="btn-secondary">
+                        {{ 'ORDER_CONFIRMATION.RETURN_HOME' | translate }}
+                    </a>
+                </div>
+            } @else if (!dismissPrompt()) {
+            <!-- ── GUEST ACCOUNT 1-STEP ACTIVATION MODULE ────────────────── -->
+                <div class="activation-card">
+                    <div class="activation-header">
+                        <div class="activation-sparkle">
+                            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg>
+                        </div>
+                        <div class="activation-titles">
+                            <h3>{{ (emailAlreadyInUse() ? 'ORDER_CONFIRMATION.ALREADY_REGISTERED_TITLE' : 'ORDER_CONFIRMATION.ACTIVATION_TITLE') | translate }}</h3>
+                            <p>{{ (emailAlreadyInUse() ? 'ORDER_CONFIRMATION.ALREADY_REGISTERED_MSG' : 'ORDER_CONFIRMATION.ACTIVATION_SUBTITLE') | translate }}</p>
+                        </div>
+                    </div>
+
+                    <!-- Benefits Pills -->
+                    @if (!emailAlreadyInUse()) {
+                        <div class="benefits-row">
+                            <div class="benefit-chip">
+                                <span class="chip-icon">🚚</span>
+                                <span>{{ 'ORDER_CONFIRMATION.BENEFIT_TRACKING' | translate }}</span>
+                            </div>
+                            <div class="benefit-chip">
+                                <span class="chip-icon">🧾</span>
+                                <span>{{ 'ORDER_CONFIRMATION.BENEFIT_INVOICES' | translate }}</span>
+                            </div>
+                            <div class="benefit-chip">
+                                <span class="chip-icon">⚡</span>
+                                <span>{{ 'ORDER_CONFIRMATION.BENEFIT_REORDER' | translate }}</span>
+                            </div>
+                        </div>
+                    }
+
+                    <!-- Associated Email Pill -->
+                    @if (email) {
+                        <div class="prefilled-email-bar">
+                            <span class="prefilled-label">{{ 'ORDER_CONFIRMATION.ASSOCIATED_EMAIL' | translate }}:</span>
+                            <span class="prefilled-val">{{ email }}</span>
+                            <span class="prefilled-lock" title="Correo verificado en checkout">
+                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg>
+                            </span>
+                        </div>
+                    }
+
+                    <!-- Error Alert -->
+                    @if (errorMessage()) {
+                        <div class="activation-error">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line></svg>
+                            <span>{{ errorMessage() }}</span>
+                        </div>
+                    }
+
+                    <!-- Form: Email Already In Use (Login & Link) -->
+                    @if (emailAlreadyInUse()) {
+                        <div class="activation-form">
+                            <div class="input-wrapper">
+                                <input
+                                    [type]="showLoginPassword() ? 'text' : 'password'"
+                                    [(ngModel)]="loginPassword"
+                                    [placeholder]="'ORDER_CONFIRMATION.LOGIN_PASSWORD_PLACEHOLDER' | translate"
+                                    class="activation-input"
+                                    (keyup.enter)="loginAndLink()"
+                                />
+                                <button type="button" class="eye-toggle" (click)="toggleLoginPassword()" aria-label="Mostrar u ocultar contraseña">
+                                    <svg *ngIf="!showLoginPassword()" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>
+                                    <svg *ngIf="showLoginPassword()" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"></path><line x1="1" y1="1" x2="23" y2="23"></line></svg>
+                                </button>
+                            </div>
+
+                            <button
+                                type="button"
+                                class="btn-activate"
+                                (click)="loginAndLink()"
+                                [disabled]="isLoggingIn() || !loginPassword().trim()">
+                                @if (isLoggingIn()) {
+                                    <span class="spinner-small"></span>
+                                    {{ 'ORDER_CONFIRMATION.LOGGING_IN' | translate }}
+                                } @else {
+                                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"></path><polyline points="10 17 15 12 10 7"></polyline><line x1="15" y1="12" x2="3" y2="12"></line></svg>
+                                    {{ 'ORDER_CONFIRMATION.LOGIN_AND_LINK_BTN' | translate }}
+                                }
+                            </button>
+
+                            <div class="activation-sublinks">
+                                <button type="button" class="sublink-btn" (click)="sendPasswordReset()" [disabled]="resetSent()">
+                                    {{ resetSent() ? ('ORDER_CONFIRMATION.RESET_SENT' | translate) : ('ORDER_CONFIRMATION.FORGOT_PASSWORD' | translate) }}
+                                </button>
+                                <span class="sublink-sep">·</span>
+                                <button type="button" class="sublink-btn" (click)="emailAlreadyInUse.set(false)">
+                                    {{ 'ORDER_CONFIRMATION.TRY_ANOTHER' | translate }}
+                                </button>
+                            </div>
+                        </div>
+                    } @else {
+                    <!-- Form: New Account Password & Activate -->
+                        <div class="activation-form">
+                            <div class="input-wrapper">
+                                <input
+                                    [type]="showPassword() ? 'text' : 'password'"
+                                    [(ngModel)]="password"
+                                    [placeholder]="'ORDER_CONFIRMATION.PASSWORD_PLACEHOLDER' | translate"
+                                    class="activation-input"
+                                    (keyup.enter)="activateAccount()"
+                                />
+                                <button type="button" class="eye-toggle" (click)="togglePassword()" aria-label="Mostrar u ocultar contraseña">
+                                    <svg *ngIf="!showPassword()" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>
+                                    <svg *ngIf="showPassword()" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"></path><line x1="1" y1="1" x2="23" y2="23"></line></svg>
+                                </button>
+                            </div>
+
+                            <button
+                                type="button"
+                                class="btn-activate"
+                                (click)="activateAccount()"
+                                [disabled]="isActivating() || password().trim().length < 6">
+                                @if (isActivating()) {
+                                    <span class="spinner-small"></span>
+                                    {{ 'ORDER_CONFIRMATION.ACTIVATING' | translate }}
+                                } @else {
+                                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="8.5" cy="7" r="4"></circle><line x1="20" y1="8" x2="20" y2="14"></line><line x1="23" y1="11" x2="17" y2="11"></line></svg>
+                                    {{ 'ORDER_CONFIRMATION.ACTIVATE_BTN' | translate }}
+                                }
+                            </button>
+
+                            <!-- Social / Google Divider -->
+                            <div class="activation-divider">
+                                <span>{{ 'ORDER_CONFIRMATION.OR_CONTINUE_WITH' | translate }}</span>
+                            </div>
+
+                            <!-- Google 1-Click Button -->
+                            <button
+                                type="button"
+                                class="btn-google"
+                                (click)="loginWithGoogleAndLink()"
+                                [disabled]="isActivating()">
+                                <svg width="18" height="18" viewBox="0 0 24 24">
+                                    <path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.66-5.17 3.66-9.17z"/>
+                                    <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.1-6.72-4.93H1.25v3.15C3.26 21.36 7.33 24 12 24z"/>
+                                    <path fill="#FBBC05" d="M5.28 14.27c-.25-.72-.38-1.49-.38-2.27s.13-1.55.38-2.27V6.58H1.25C.45 8.18 0 9.99 0 12s.45 3.82 1.25 5.42l4.03-3.15z"/>
+                                    <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.33 0 3.26 2.64 1.25 6.58l4.03 3.15c.95-2.83 3.6-4.98 6.72-4.98z"/>
+                                </svg>
+                                <span>{{ 'ORDER_CONFIRMATION.GOOGLE_BTN' | translate }}</span>
+                            </button>
+                        </div>
+                    }
+
+                    <!-- Non-intrusive dismiss / continue as guest link -->
+                    <div class="activation-footer">
+                        <button type="button" class="dismiss-link" (click)="dismissActivation()">
+                            {{ 'ORDER_CONFIRMATION.SKIP_AS_GUEST' | translate }} →
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Secondary Nav Action -->
+                <div class="actions actions-secondary">
+                    <a routerLink="/" class="btn-secondary">
+                        {{ 'ORDER_CONFIRMATION.RETURN_HOME' | translate }}
+                    </a>
+                </div>
+            } @else {
+            <!-- ── DISMISSED STATE ──────────────────────────────────────── -->
+                <div class="actions">
+                    <a routerLink="/" class="btn-primary">
+                        {{ 'ORDER_CONFIRMATION.RETURN_HOME' | translate }}
+                    </a>
+                </div>
+            }
+
         </div>
     </div>
 

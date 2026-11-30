@@ -71,8 +71,8 @@ export class ShippingConfigService {
             return [{
                 rateId: 'free',
                 carrier: 'Gratis',
-                serviceName: lang === 'es' ? 'Envío Gratis 🎉' : 'Free Shipping 🎉',
-                serviceNameEs: 'Envío Gratis 🎉',
+                serviceName: lang === 'es' ? 'Envío Gratis' : 'Free Shipping',
+                serviceNameEs: 'Envío Gratis',
                 price: 0,
                 currency: 'MXN',
                 estimatedDays: r.standardRate.maxDays,

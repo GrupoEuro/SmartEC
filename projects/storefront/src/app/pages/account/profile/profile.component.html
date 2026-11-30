@@ -1,11 +1,12 @@
 <div class="profile-container">
     <div class="header">
-        <h1>{{ 'ACCOUNT.PROFILE.TITLE' | translate }}</h1>
-        <p>{{ 'ACCOUNT.PROFILE.SUBTITLE' | translate }}</p>
+        <h1>Perfil y Datos Fiscales</h1>
+        <p>Gestiona tus datos personales e información fiscal para facturación SAT CFDI 4.0.</p>
     </div>
 
-    <div *ngIf="loading" class="text-center py-5">
-        <mat-spinner diameter="40" class="mx-auto"></mat-spinner>
+    <div *ngIf="loading" class="loading-state">
+        <mat-spinner diameter="44"></mat-spinner>
+        <p>Cargando información de perfil...</p>
     </div>
 
     <form *ngIf="!loading" [formGroup]="form" (ngSubmit)="save()" class="profile-form-layout">
@@ -13,99 +14,122 @@
         <!-- CARD 1: Personal Information -->
         <div class="glass-form-card">
             <div class="section-title">
-                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
-                    stroke-linecap="round" stroke-linejoin="round" style="margin-right: 8px;">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                     <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
                     <circle cx="12" cy="7" r="4"></circle>
                 </svg>
-                <span>{{ 'ACCOUNT.PROFILE.SECTION_PERSONAL' | translate }}</span>
+                <span>Información Personal</span>
             </div>
 
             <div class="form-grid">
-                <mat-form-field appearance="outline" class="full-width premium-field">
-                    <mat-label>{{ 'ACCOUNT.PROFILE.EMAIL' | translate }}</mat-label>
-                    <input matInput formControlName="email">
-                    <svg matSuffix class="read-only-icon" width="20" height="20" viewBox="0 0 24 24" fill="none"
-                        stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
-                        style="margin-right: 8px; color: var(--text-gray);">
-                        <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
-                        <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
-                    </svg>
-                    <mat-hint>{{ 'ACCOUNT.PROFILE.EMAIL_HINT' | translate }}</mat-hint>
-                </mat-form-field>
+                <!-- Email (Readonly) -->
+                <div class="form-group full-width">
+                    <label class="form-label">Correo Electrónico</label>
+                    <div class="input-wrapper disabled-wrapper">
+                        <input type="email" formControlName="email" readonly class="custom-input disabled-input">
+                        <svg class="input-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
+                            <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+                        </svg>
+                    </div>
+                    <span class="field-hint">El correo electrónico está vinculado a tu cuenta y no se puede editar directamente.</span>
+                </div>
 
-                <mat-form-field appearance="outline" class="premium-field">
-                    <mat-label>{{ 'ACCOUNT.PROFILE.DISPLAY_NAME' | translate }}</mat-label>
-                    <input matInput formControlName="displayName">
-                    <mat-error *ngIf="form.get('displayName')?.hasError('required')">{{ 'COMMON.REQUIRED' | translate
-                        }}</mat-error>
-                </mat-form-field>
+                <!-- Display Name -->
+                <div class="form-group">
+                    <label class="form-label">Nombre Completo <span class="required-asterisk">*</span></label>
+                    <div class="input-wrapper">
+                        <input type="text" formControlName="displayName" placeholder="Ej. Alberto Núñez Mora" class="custom-input">
+                    </div>
+                    <span *ngIf="form.get('displayName')?.touched && form.get('displayName')?.hasError('required')" class="field-error">
+                        El nombre completo es requerido.
+                    </span>
+                </div>
 
-                <mat-form-field appearance="outline" class="premium-field">
-                    <mat-label>{{ 'ACCOUNT.PROFILE.PHONE' | translate }}</mat-label>
-                    <input matInput formControlName="phone"
-                        [placeholder]="'ACCOUNT.PROFILE.PHONE_PLACEHOLDER' | translate">
-                </mat-form-field>
+                <!-- Phone -->
+                <div class="form-group">
+                    <label class="form-label">Número de Teléfono</label>
+                    <div class="input-wrapper">
+                        <input type="tel" formControlName="phone" placeholder="Ej. 55 1234 5678" class="custom-input">
+                    </div>
+                </div>
             </div>
         </div>
 
-        <!-- CARD 2: Fiscal Data (SAT) -->
+        <!-- CARD 2: Fiscal Data (SAT CFDI 4.0) -->
         <div class="glass-form-card">
             <div class="section-title">
-                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
-                    stroke-linecap="round" stroke-linejoin="round" style="margin-right: 8px;">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                     <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
                     <polyline points="14 2 14 8 20 8"></polyline>
                     <line x1="16" y1="13" x2="8" y2="13"></line>
                     <line x1="16" y1="17" x2="8" y2="17"></line>
-                    <polyline points="10 9 9 9 8 9"></polyline>
                 </svg>
-                <span>{{ 'ACCOUNT.PROFILE.SECTION_FISCAL' | translate }}</span>
+                <span>Datos Fiscales (Facturación SAT CFDI 4.0)</span>
             </div>
 
             <p class="section-desc">
-                {{ 'ACCOUNT.PROFILE.FISCAL_HELP' | translate }}
+                Información requerida para emitir facturas electrónicas CFDI 4.0 válidas en México.
             </p>
 
             <div class="form-grid">
-                <mat-form-field appearance="outline" class="premium-field">
-                    <mat-label>{{ 'ACCOUNT.PROFILE.RFC' | translate }}</mat-label>
-                    <input matInput formControlName="rfc" [placeholder]="'ACCOUNT.PROFILE.RFC_PLACEHOLDER' | translate"
-                        style="text-transform: uppercase;">
-                    <mat-hint>{{ 'ACCOUNT.PROFILE.RFC_HINT' | translate }}</mat-hint>
-                    <mat-error *ngIf="form.get('rfc')?.hasError('pattern')">{{ 'VALIDATION.FIELD_PATTERN' | translate :
-                        { field: 'RFC' } }}</mat-error>
-                </mat-form-field>
+                <!-- RFC -->
+                <div class="form-group">
+                    <label class="form-label">RFC (Registro Federal de Contribuyentes)</label>
+                    <div class="input-wrapper">
+                        <input type="text" formControlName="rfc" placeholder="Ej. NUMA940811XXX" class="custom-input uppercase-input">
+                    </div>
+                    <span class="field-hint">Personas Físicas (13 caracteres) o Morales (12 caracteres)</span>
+                </div>
 
-                <mat-form-field appearance="outline" class="premium-field">
-                    <mat-label>{{ 'ACCOUNT.PROFILE.FISCAL_ZIP' | translate }}</mat-label>
-                    <input matInput formControlName="fiscalZip" placeholder="06600">
-                </mat-form-field>
+                <!-- Fiscal Zip -->
+                <div class="form-group">
+                    <label class="form-label">Código Postal (C.P.) Fiscal</label>
+                    <div class="input-wrapper">
+                        <input type="text" formControlName="fiscalZip" placeholder="Ej. 06600" maxlength="5" class="custom-input">
+                    </div>
+                </div>
 
-                <mat-form-field appearance="outline" class="premium-field full-width">
-                    <mat-label>{{ 'ACCOUNT.PROFILE.LEGAL_NAME' | translate }}</mat-label>
-                    <input matInput formControlName="legalName"
-                        [placeholder]="'ACCOUNT.PROFILE.LEGAL_NAME_PLACEHOLDER' | translate">
-                    <mat-hint>{{ 'ACCOUNT.PROFILE.LEGAL_NAME_HINT' | translate }}</mat-hint>
-                </mat-form-field>
+                <!-- Legal Name -->
+                <div class="form-group full-width">
+                    <label class="form-label">Razón Social / Nombre Fiscal</label>
+                    <div class="input-wrapper">
+                        <input type="text" formControlName="legalName" placeholder="Nombre exacto registrado en la Constancia de Situación Fiscal" class="custom-input">
+                    </div>
+                    <span class="field-hint">Sin régimen capital (Ej. ALBERTO NUNEZ MORA MORENO)</span>
+                </div>
 
-                <mat-form-field appearance="outline" class="premium-field full-width">
-                    <mat-label>{{ 'ACCOUNT.PROFILE.FISCAL_REGIME' | translate }}</mat-label>
-                    <mat-select formControlName="fiscalRegime" panelClass="premium-select-panel">
-                        <mat-option *ngFor="let regime of fiscalRegimes" [value]="regime.code">
-                            {{ regime.code }} - {{ regime.description }}
-                        </mat-option>
-                    </mat-select>
-                </mat-form-field>
+                <!-- Fiscal Regime -->
+                <div class="form-group full-width">
+                    <label class="form-label">Régimen Fiscal</label>
+                    <div class="select-wrapper">
+                        <select formControlName="fiscalRegime" class="custom-select">
+                            <option value="">-- Seleccionar Régimen Fiscal --</option>
+                            <option *ngFor="let regime of fiscalRegimes" [value]="regime.code">
+                                {{ regime.description }}
+                            </option>
+                        </select>
+                        <svg class="select-arrow" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <polyline points="6 9 12 15 18 9"></polyline>
+                        </svg>
+                    </div>
+                </div>
 
-                <mat-form-field appearance="outline" class="premium-field full-width">
-                    <mat-label>{{ 'ACCOUNT.PROFILE.CFDI_USE' | translate }}</mat-label>
-                    <mat-select formControlName="cfdiUse" panelClass="premium-select-panel">
-                        <mat-option *ngFor="let use of cfdiUses" [value]="use.code">
-                            {{ use.code }} - {{ use.description }}
-                        </mat-option>
-                    </mat-select>
-                </mat-form-field>
+                <!-- CFDI Use -->
+                <div class="form-group full-width">
+                    <label class="form-label">Uso de CFDI Predeterminado</label>
+                    <div class="select-wrapper">
+                        <select formControlName="cfdiUse" class="custom-select">
+                            <option value="">-- Seleccionar Uso de CFDI --</option>
+                            <option *ngFor="let use of cfdiUses" [value]="use.code">
+                                {{ use.description }}
+                            </option>
+                        </select>
+                        <svg class="select-arrow" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <polyline points="6 9 12 15 18 9"></polyline>
+                        </svg>
+                    </div>
+                </div>
             </div>
         </div>
 
@@ -113,33 +137,28 @@
         <div class="glass-form-card security-card">
             <div class="security-card-content">
                 <div class="security-info">
-                    <h3>{{ 'ACCOUNT.PROFILE.SECURITY_TITLE' | translate }}</h3>
-                    <p>{{ 'ACCOUNT.PROFILE.SECURITY_DESC' | translate }}</p>
+                    <h3>Seguridad y Contraseña</h3>
+                    <p>Enviamos un enlace seguro a tu correo para restablecer tu contraseña.</p>
                 </div>
-                <button type="button" mat-stroked-button color="warn" class="reset-pwd-btn">
-                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
-                        stroke-linecap="round" stroke-linejoin="round" style="margin-right: 8px;">
-                        <path
-                            d="M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4">
-                        </path>
+                <button type="button" (click)="resetPassword()" class="reset-pwd-btn">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4"></path>
                     </svg>
-                    {{ 'ACCOUNT.PROFILE.RESET_PASSWORD' | translate }}
+                    Restablecer Contraseña
                 </button>
             </div>
         </div>
 
         <!-- Sticky Action Bar -->
         <div class="sticky-action-bar">
-            <button mat-flat-button color="primary" type="submit" [disabled]="form.invalid || saving"
-                class="save-btn glass-btn">
-                <mat-spinner *ngIf="saving" diameter="20" class="mr-2 inline"></mat-spinner>
-                <svg *ngIf="!saving" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                    stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="margin-right: 8px;">
+            <button type="submit" [disabled]="form.invalid || saving" class="save-btn glass-btn">
+                <mat-spinner *ngIf="saving" diameter="20" class="inline-spinner"></mat-spinner>
+                <svg *ngIf="!saving" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                     <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path>
                     <polyline points="17 21 17 13 7 13 7 21"></polyline>
                     <polyline points="7 3 7 8 15 8"></polyline>
                 </svg>
-                {{ (saving ? 'ACCOUNT.PROFILE.SAVING' : 'ACCOUNT.PROFILE.SAVE') | translate }}
+                <span>{{ saving ? 'Guardando Cambios...' : 'Guardar Cambios' }}</span>
             </button>
         </div>
     </form>

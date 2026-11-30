@@ -303,7 +303,10 @@ export const processPayment = functions.https.onCall(async (data, context) => {
 // for an existing order or dynamic order draft.
 // Returns preferenceId, paymentUrl, qrCodeUrl, and updates Firestore order if orderId provided.
 //
-export const createPaymentLink = functions.https.onCall(async (data, context) => {
+export const createPaymentLink = functions.runWith({
+    timeoutSeconds: 60,
+    memory: '256MB',
+}).https.onCall(async (data, context) => {
     if (!context.auth) {
         console.warn('[createPaymentLink] Guest/unauthenticated call — processing with inputs.');
     }
@@ -315,11 +318,13 @@ export const createPaymentLink = functions.https.onCall(async (data, context) =>
     }
 
     let accessToken = process.env.MP_ACCESS_TOKEN;
+    let sellerEmail = '';
     try {
         const snap = await db.collection('config').doc('integrations').get();
         if (snap.exists) {
             const mpConfig = snap.data()?.mercadopago || {};
             if (mpConfig.accessToken) accessToken = mpConfig.accessToken;
+            if (mpConfig.email) sellerEmail = String(mpConfig.email).trim().toLowerCase();
         }
     } catch (err) {
         console.warn('Could not read MP config from Firestore:', err);
@@ -330,28 +335,38 @@ export const createPaymentLink = functions.https.onCall(async (data, context) =>
     }
 
     const ref = externalReference || orderId || `order-${Date.now()}`;
-    const desc = description || `Pedido ${ref} - Eurollantas`;
-    const email = payerEmail || 'cliente@eurollantas.com.mx';
+    const desc = (description || `Pedido ${ref} - Eurollantas`).slice(0, 240);
+
+    // Sanitize payer email: avoid empty/invalid emails or seller's own email (which causes MP "Cannot pay to yourself")
+    const rawEmail = String(payerEmail || '').trim().toLowerCase();
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    const blockedSelfEmails = ['ventas@eurollantas.com.mx', 'grupoeuroproy@gmail.com', sellerEmail].filter(Boolean);
+    const safeEmail = (emailRegex.test(rawEmail) && !blockedSelfEmails.includes(rawEmail))
+        ? rawEmail
+        : `comprador.${String(ref).replace(/[^a-zA-Z0-9]/g, '').slice(-8).toLowerCase() || 'web'}@pagos-eurollantas.mx`;
 
     try {
         const totalAmount = Number(Number(amount).toFixed(2));
+        if (!Number.isFinite(totalAmount) || totalAmount <= 0) {
+            throw new functions.https.HttpsError('invalid-argument', 'El monto del Link de Pago debe ser mayor a $0.');
+        }
 
         let preferenceItems: any[];
 
         if (Array.isArray(items) && items.length > 0) {
-            preferenceItems = items.map((it: any) => ({
-                id: String(it.productId || it.sku || 'item'),
-                title: String(it.productName || it.title || desc),
-                quantity: Number(it.quantity) || 1,
+            preferenceItems = items.map((it: any, idx: number) => ({
+                id: String(it.productId || it.sku || `item-${idx + 1}`).slice(0, 120),
+                title: String(it.productName || it.title || desc).slice(0, 240),
+                quantity: Math.max(1, Math.round(Number(it.quantity) || 1)),
                 currency_id: 'MXN',
-                unit_price: Number(it.price || it.unit_price || amount),
-            }));
+                unit_price: Number(Number(it.price || it.unit_price || totalAmount).toFixed(2)),
+            })).filter((it: any) => Number.isFinite(it.unit_price) && it.unit_price > 0);
 
             const sumItems = preferenceItems.reduce((acc: number, item: any) => acc + (item.quantity * item.unit_price), 0);
-            if (Math.abs(sumItems - totalAmount) > 0.05) {
+            if (preferenceItems.length === 0 || Math.abs(sumItems - totalAmount) > 0.05) {
                 preferenceItems = [{
-                    id: ref,
-                    title: `${desc} (IVA Incluido)`,
+                    id: String(ref).slice(0, 120),
+                    title: `${desc} (IVA Incluido)`.slice(0, 240),
                     quantity: 1,
                     currency_id: 'MXN',
                     unit_price: totalAmount,
@@ -359,46 +374,72 @@ export const createPaymentLink = functions.https.onCall(async (data, context) =>
             }
         } else {
             preferenceItems = [{
-                id: ref,
-                title: `${desc} (IVA Incluido)`,
+                id: String(ref).slice(0, 120),
+                title: `${desc} (IVA Incluido)`.slice(0, 240),
                 quantity: 1,
                 currency_id: 'MXN',
                 unit_price: totalAmount,
             }];
         }
 
-        const prefRes = await fetch('https://api.mercadopago.com/checkout/preferences', {
-            method: 'POST',
-            headers: {
-                'Authorization': `Bearer ${accessToken}`,
-                'Content-Type': 'application/json',
-                'X-Idempotency-Key': `mp-pref-${ref}-${Date.now()}`,
+        const buildPayload = (includePayer: boolean) => ({
+            items: preferenceItems,
+            ...(includePayer ? { payer: { email: safeEmail } } : {}),
+            external_reference: String(ref),
+            metadata: {
+                order_id: orderId || ref,
+                external_reference: String(ref),
             },
-            body: JSON.stringify({
-                items: preferenceItems,
-                payer: { email },
-                external_reference: ref,
-                back_urls: {
-                    success: 'https://eurollantas.com.mx/checkout/success',
-                    failure: 'https://eurollantas.com.mx/checkout/failure',
-                    pending: 'https://eurollantas.com.mx/checkout/pending',
-                },
-                auto_return: 'approved',
-                statement_descriptor: 'EUROLLANTAS',
-            }),
+            notification_url: 'https://us-central1-tiendapraxis.cloudfunctions.net/mpWebhook',
+            back_urls: {
+                success: 'https://eurollantas.com.mx/checkout/success',
+                failure: 'https://eurollantas.com.mx/checkout/failure',
+                pending: 'https://eurollantas.com.mx/checkout/pending',
+            },
+            auto_return: 'approved',
+            statement_descriptor: 'EUROLLANTAS',
         });
 
-        const pref = await prefRes.json() as any;
+        // Attempt 1 (with payer) + automatic retry on transient failure or payer rejection
+        let prefRes: Response | null = null;
+        let pref: any = null;
 
-        if (!prefRes.ok || !pref.id) {
-            console.error('[createPaymentLink] Preference creation failed:', pref);
+        for (let attempt = 1; attempt <= 2; attempt++) {
+            try {
+                prefRes = await fetch('https://api.mercadopago.com/checkout/preferences', {
+                    method: 'POST',
+                    headers: {
+                        'Authorization': `Bearer ${accessToken}`,
+                        'Content-Type': 'application/json',
+                        'X-Idempotency-Key': `mp-pref-${ref}-${Date.now()}-${attempt}`,
+                    },
+                    body: JSON.stringify(buildPayload(attempt === 1)),
+                });
+                pref = await prefRes.json() as any;
+                if (prefRes.ok && pref?.id) {
+                    break;
+                }
+                console.warn(`[createPaymentLink] Attempt ${attempt} non-OK (${prefRes.status}):`, JSON.stringify(pref));
+            } catch (netErr: any) {
+                console.warn(`[createPaymentLink] Attempt ${attempt} network error:`, netErr?.message || netErr);
+                if (attempt === 2) throw netErr;
+            }
+            // Brief backoff before retry
+            await new Promise(resolve => setTimeout(resolve, 400));
+        }
+
+        if (!prefRes || !prefRes.ok || !pref?.id) {
+            console.error('[createPaymentLink] Preference creation failed after retries:', pref);
             throw new functions.https.HttpsError(
                 'internal',
-                pref.message || pref.cause?.[0]?.description || 'Error al generar el Link de Pago en MercadoPago.'
+                pref?.message || pref?.cause?.[0]?.description || 'Error al generar el Link de Pago en MercadoPago.'
             );
         }
 
-        const paymentUrl = pref.init_point || pref.sandbox_init_point;
+        const isTestToken = accessToken.startsWith('TEST-');
+        const paymentUrl = isTestToken
+            ? (pref.sandbox_init_point || pref.init_point)
+            : (pref.init_point || pref.sandbox_init_point);
         const qrCodeUrl = `https://api.qrserver.com/v1/create-qr-code/?size=300x300&data=${encodeURIComponent(paymentUrl)}`;
 
         // If orderId was passed, update the order in Firestore
@@ -424,6 +465,138 @@ export const createPaymentLink = functions.https.onCall(async (data, context) =>
         if (error.code) throw error;
         console.error('[createPaymentLink] Error:', error);
         throw new functions.https.HttpsError('internal', error.message || 'Error processing request');
+    }
+});
+
+// ─── Verify Order Payment Status on MercadoPago ──────────────────────────────
+//
+// Callable function used by the internal app's "Re-verificar Pago" button
+// and real-time monitor to actively query MercadoPago for payments matching
+// external_reference = orderId or paymentId, and update Firestore if paid.
+//
+export const verifyOrderPayment = functions.runWith({
+    timeoutSeconds: 30,
+    memory: '256MB',
+}).https.onCall(async (data, context) => {
+    const { orderId, paymentId: queryPaymentId } = data || {};
+    if (!orderId) {
+        throw new functions.https.HttpsError('invalid-argument', 'orderId is required.');
+    }
+
+    const orderRef = db.collection('orders').doc(orderId);
+    const orderSnap = await orderRef.get();
+    if (!orderSnap.exists) {
+        throw new functions.https.HttpsError('not-found', 'Order not found.');
+    }
+
+    const orderData = orderSnap.data()!;
+    const baseOrderSummary = {
+        orderId,
+        orderNumber: orderData.orderNumber || null,
+        email: orderData.customer?.email || null,
+        customerName: orderData.customer?.name || null,
+    };
+
+    let accessToken = process.env.MP_ACCESS_TOKEN;
+    try {
+        const cfgSnap = await db.collection('config').doc('integrations').get();
+        const t = cfgSnap.data()?.mercadopago?.accessToken;
+        if (t) accessToken = t;
+    } catch (_) { /* ignore */ }
+
+    if (!accessToken) {
+        return {
+            ...baseOrderSummary,
+            ok: false,
+            paymentStatus: orderData.paymentStatus || 'pending',
+            status: orderData.status || 'pending',
+            message: 'Access Token no configurado.',
+        };
+    }
+
+    try {
+        let matchedPayment: any = null;
+        const candidatePaymentId = queryPaymentId || orderData.paymentId;
+
+        // 1. If we already have a paymentId (from URL redirect or order doc), query it directly
+        if (candidatePaymentId && candidatePaymentId !== 'null') {
+            const pRes = await fetch(`https://api.mercadopago.com/v1/payments/${encodeURIComponent(String(candidatePaymentId))}`, {
+                headers: { 'Authorization': `Bearer ${accessToken}` },
+            });
+            if (pRes.ok) {
+                matchedPayment = await pRes.json();
+            }
+        }
+
+        // 2. Otherwise search by external_reference = orderId
+        if (!matchedPayment || matchedPayment.status !== 'approved') {
+            const searchUrl = `https://api.mercadopago.com/v1/payments/search?external_reference=${encodeURIComponent(String(orderId))}&sort=date_created&criteria=desc&limit=5`;
+            const sRes = await fetch(searchUrl, {
+                headers: { 'Authorization': `Bearer ${accessToken}` },
+            });
+            if (sRes.ok) {
+                const sBody = await sRes.json() as any;
+                const results: any[] = Array.isArray(sBody?.results) ? sBody.results : [];
+                const approvedHit = results.find(p => p.status === 'approved' || p.status === 'accredited');
+                matchedPayment = approvedHit || results[0] || matchedPayment;
+            }
+        }
+
+        if (!matchedPayment || !matchedPayment.id) {
+            return {
+                ...baseOrderSummary,
+                ok: true,
+                foundInMp: false,
+                paymentStatus: orderData.paymentStatus || 'pending',
+                status: orderData.status || 'pending',
+                message: 'Aún no se registra ningún intento de pago en MercadoPago para este pedido.',
+            };
+        }
+
+        const statusMap: Record<string, string> = {
+            approved: 'approved',
+            accredited: 'approved',
+            rejected: 'rejected',
+            cancelled: 'cancelled',
+            refunded: 'refunded',
+            pending: 'pending',
+            in_process: 'pending',
+            authorized: 'pending',
+        };
+        const newPaymentStatus = statusMap[matchedPayment.status || ''] ?? (orderData.paymentStatus || 'pending');
+        const isNowApproved = newPaymentStatus === 'approved';
+        const shouldAdvanceOrderStatus = isNowApproved && ['pending', 'pending_payment', 'payment_failed'].includes(orderData.status || 'pending');
+
+        await orderRef.set({
+            paymentStatus: newPaymentStatus,
+            paymentId: matchedPayment.id,
+            ...(matchedPayment.payment_method_id ? { mpPaymentMethodId: matchedPayment.payment_method_id } : {}),
+            ...(matchedPayment.installments ? { installments: matchedPayment.installments } : {}),
+            ...(shouldAdvanceOrderStatus ? { status: 'paid' } : {}),
+            updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+        }, { merge: true });
+
+        return {
+            ...baseOrderSummary,
+            ok: true,
+            foundInMp: true,
+            paymentId: matchedPayment.id,
+            paymentStatus: newPaymentStatus,
+            status: shouldAdvanceOrderStatus ? 'paid' : (orderData.status || 'pending'),
+            approved: isNowApproved,
+            message: isNowApproved
+                ? `¡Pago #${matchedPayment.id} aprobado y acreditado en MercadoPago!`
+                : `Pago #${matchedPayment.id} en estado: ${matchedPayment.status}`,
+        };
+    } catch (err: any) {
+        console.error('[verifyOrderPayment] Error:', err);
+        return {
+            ...baseOrderSummary,
+            ok: false,
+            paymentStatus: orderData.paymentStatus || 'pending',
+            status: orderData.status || 'pending',
+            message: err?.message || 'Error al verificar con MercadoPago',
+        };
     }
 });
 
@@ -453,17 +626,29 @@ export const cancelOrder = functions.https.onCall(async (data, context) => {
 
     const order = orderSnap.data()!;
     const now = Date.now();
-    const createdAt = order.createdAt?.toMillis ? order.createdAt.toMillis() : Date.now();
+    const rawCreated = order.createdAt;
+    const createdAt = rawCreated?.toMillis
+        ? rawCreated.toMillis()
+        : rawCreated?._seconds
+            ? rawCreated._seconds * 1000
+            : rawCreated?.seconds
+                ? rawCreated.seconds * 1000
+                : rawCreated
+                    ? new Date(rawCreated).getTime()
+                    : Date.now();
 
     // ── Ownership check ────────────────────────────────────────────────────────
-    // Authenticated user: uid must match order's customer uid.
+    // Authenticated user: uid or email must match order's customer.
     // Guest: sessionId from the stored order must match what the client sends.
     const callerUid = context.auth?.uid ?? null;
-    const orderUid = order.customer?.uid ?? null;
+    const callerEmail = (context.auth?.token?.email ?? '').toLowerCase();
+    const orderUid = order.customer?.uid ?? order.userId ?? order.customerId ?? null;
+    const orderEmail = (order.customer?.email ?? order.email ?? '').toLowerCase();
     const guestSessionId = data.sessionId ?? null;
     const orderSessionId = order.sessionId ?? null;
 
     const isOwner = (callerUid && orderUid && callerUid === orderUid)
+        || (callerEmail && orderEmail && callerEmail === orderEmail)
         || (guestSessionId && orderSessionId && guestSessionId === orderSessionId);
 
     if (!isOwner) {
@@ -471,7 +656,7 @@ export const cancelOrder = functions.https.onCall(async (data, context) => {
     }
 
     // ── Only web/storefront orders can be self-cancelled ──────────────────────
-    if (order.sourceChannel !== 'storefront' && order.sourceChannel !== 'web') {
+    if (order.sourceChannel && order.sourceChannel !== 'storefront' && order.sourceChannel !== 'web') {
         throw new functions.https.HttpsError('failed-precondition', 'Solo los pedidos de la tienda en línea pueden cancelarse aquí.');
     }
 
@@ -483,14 +668,22 @@ export const cancelOrder = functions.https.onCall(async (data, context) => {
         );
     }
 
-    // ── Already cancelled / refunded ──────────────────────────────────────────
+    // ── Already cancelled / refunded / shipped ─────────────────────────────────
     if (['cancelled', 'refunded', 'refund_pending'].includes(order.status)) {
         throw new functions.https.HttpsError('failed-precondition', 'Este pedido ya fue cancelado o reembolsado.');
+    }
+    if (['shipped', 'delivered'].includes(order.status)) {
+        throw new functions.https.HttpsError('failed-precondition', 'El pedido ya fue enviado. Por favor solicita una devolución.');
     }
 
     // ── Paid orders → flag for staff refund review ─────────────────────────────
     // We NEVER auto-refund without staff review — policy: review first, then refund.
-    if (order.paymentStatus === 'approved' || order.status === 'paid') {
+    const isPaidOrder = order.paymentStatus === 'approved'
+        || order.paymentStatus === 'paid'
+        || order.status === 'paid'
+        || order.status === 'processing';
+
+    if (isPaidOrder) {
         await orderRef.update({
             status: 'refund_pending',
             cancelledAt: admin.firestore.FieldValue.serverTimestamp(),
@@ -713,12 +906,12 @@ export const mpWebhook = functions.https.onRequest(async (req, res) => {
         }
 
         // ── Legacy Payments API topic ('payment') ──────────────────────────────
-        // Retained for backwards compatibility with any legacy payments.
+        // Retained for backwards compatibility and Checkout Pro (Preference) links.
         const paymentApi = new Payment(mpClient);
         const paymentData = await paymentApi.get({ id: String(resourceId) });
 
-        const orderId = paymentData.metadata?.order_id;
-        if (!orderId) { res.status(200).send('No order_id in metadata'); return; }
+        const orderId = paymentData.metadata?.order_id || (paymentData as any).external_reference;
+        if (!orderId) { res.status(200).send('No order_id in metadata or external_reference'); return; }
 
         const statusMap: Record<string, string> = {
             approved: 'approved', rejected: 'rejected', cancelled: 'cancelled',

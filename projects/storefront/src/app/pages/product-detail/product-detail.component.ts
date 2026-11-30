@@ -13,6 +13,7 @@ import { Auth } from '@angular/fire/auth';
 
 import { ProductService, LanguageService } from '@lib/core';
 import { CartService } from '../../core/services/cart.service';
+import { AppIconComponent } from '../../shared/components/app-icon/app-icon.component';
 import { MetaService } from '../../core/services/meta.service';
 import { TrackingService } from '../../core/services/tracking.service';
 import { Product } from '@lib/core';
@@ -31,7 +32,8 @@ import { WishlistService } from '../../core/services/wishlist.service';
         TranslateModule,
         ImageGalleryComponent,
         RelatedProductsComponent,
-        ProductBundlesComponent
+        ProductBundlesComponent,
+        AppIconComponent
     ],
     templateUrl: './product-detail.component.html',
     styleUrl: './product-detail.component.css'
@@ -88,7 +90,7 @@ export class ProductDetailComponent implements OnInit {
             switchMap(params => {
                 const slug = params.get('slug');
                 if (!slug) {
-                    this.router.navigate(['/catalogo']);
+                    this.router.navigate(['/comprar']);
                     return of(null);
                 }
                 return this.productService.getProductBySlug(slug).pipe(
@@ -188,8 +190,8 @@ export class ProductDetailComponent implements OnInit {
         this.metaService.addStructuredData(
             this.metaService.generateBreadcrumbSchema([
                 { name: 'Inicio',   url: 'https://importadoraeuro.com/' },
-                { name: 'Catálogo', url: 'https://importadoraeuro.com/catalogo' },
-                { name: product.brand  || '', url: `https://importadoraeuro.com/catalogo?brand=${product.brand}` },
+                { name: 'Catálogo', url: 'https://importadoraeuro.com/comprar' },
+                { name: product.brand  || '', url: `https://importadoraeuro.com/comprar?brand=${product.brand}` },
                 { name: (product.name as any)?.[currentLang] || (product.name as any)?.es || '' },
             ]),
             'schema-breadcrumb'

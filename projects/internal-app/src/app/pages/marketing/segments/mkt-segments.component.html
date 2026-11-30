@@ -22,14 +22,14 @@
                             [class.active]="timeframe() === opt.value"
                             [disabled]="isLoading()"
                             (click)="setTimeframe(opt.value)">
-                        {{ opt.label }}
+                        {{ opt.labelKey | translate }}
                     </button>
                 }
             </div>
             @if (!isLoading() && filtered().length > 0) {
-                <button class="seg-export-btn" (click)="exportCsv()" title="Export as CSV">
+                <button class="seg-export-btn" (click)="exportCsv()" [title]="'MARKETING.SEGMENTS.EXPORT_CSV' | translate">
                     <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="14" height="14"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-                    Export CSV ({{ filtered().length }})
+                    {{ 'MARKETING.SEGMENTS.EXPORT_CSV' | translate }} ({{ filtered().length }})
                 </button>
             }
         </div>
@@ -93,27 +93,80 @@
                 <span class="skpi-lbl">{{ 'MARKETING.SEGMENTS.KPI_AOV' | translate }}</span>
             </div>
             <div class="seg-kpi">
-                <span class="skpi-val yellow">{{ segmentCounts()['champions'] || 0 }}</span>
-                <span class="skpi-lbl">Champions</span>
+                <span class="skpi-val yellow">{{ repeatRate() }}%</span>
+                <span class="skpi-lbl">{{ 'MARKETING.SEGMENTS.KPI_REPEAT_RATE' | translate }}</span>
+            </div>
+            <div class="seg-kpi">
+                <span class="skpi-val accent">{{ avgReplenishmentDays() > 0 ? avgReplenishmentDays() + 'd' : '—' }}</span>
+                <span class="skpi-lbl">{{ 'MARKETING.SEGMENTS.KPI_REPLENISHMENT' | translate }}</span>
+            </div>
+            <div class="seg-kpi">
+                <span class="skpi-val green">{{ segmentCounts()['champions'] || 0 }}</span>
+                <span class="skpi-lbl">{{ 'MARKETING.SEGMENTS.KPI_CHAMPIONS' | translate }}</span>
             </div>
             <!-- Docs-read transparency badge -->
             <div class="seg-kpi seg-kpi-meta">
                 <span class="skpi-val dim">{{ docsRead() }}</span>
-                <span class="skpi-lbl">Órdenes procesadas</span>
+                <span class="skpi-lbl">{{ 'MARKETING.SEGMENTS.DOCS_PROCESSED' | translate }}</span>
             </div>
         </div>
+
+        <!-- ── Cohort Retention & Replenishment Matrix ────────────────────────── -->
+        @if (cohortRows().length > 0) {
+            <div class="seg-chart-panel" style="margin-bottom:1.25rem">
+                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:.75rem;flex-wrap:wrap;gap:.5rem">
+                    <div>
+                        <div class="seg-chart-title" style="margin-bottom:.15rem">{{ 'MARKETING.SEGMENTS.COHORT.TITLE' | translate }}</div>
+                        <div style="font-size:.75rem;color:#71717a">{{ 'MARKETING.SEGMENTS.COHORT.SUBTITLE' | translate }}</div>
+                    </div>
+                    @if (avgReplenishmentDays() > 0) {
+                        <span style="font-size:.75rem;padding:.3rem .7rem;border-radius:99px;background:rgba(99,102,241,.12);color:#a5b4fc;font-weight:600">
+                            ⏱ {{ 'MARKETING.SEGMENTS.KPI_REPLENISHMENT' | translate }}: {{ avgReplenishmentDays() }} {{ 'MARKETING.SEGMENTS.COHORT.DAYS' | translate }}
+                        </span>
+                    }
+                </div>
+                <div class="seg-table-wrap">
+                    <table class="seg-table">
+                        <thead>
+                            <tr>
+                                <th>{{ 'MARKETING.SEGMENTS.COHORT.COL_MONTH' | translate }}</th>
+                                <th class="text-right">{{ 'MARKETING.SEGMENTS.COHORT.COL_NEW' | translate }}</th>
+                                <th class="text-center">{{ 'MARKETING.SEGMENTS.COHORT.COL_M1' | translate }}</th>
+                                <th class="text-center">{{ 'MARKETING.SEGMENTS.COHORT.COL_M2' | translate }}</th>
+                                <th class="text-center">{{ 'MARKETING.SEGMENTS.COHORT.COL_M3' | translate }}</th>
+                                <th class="text-center">{{ 'MARKETING.SEGMENTS.COHORT.COL_REPEAT' | translate }}</th>
+                                <th class="text-right">{{ 'MARKETING.SEGMENTS.COHORT.COL_LTV' | translate }}</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @for (row of cohortRows(); track row.cohortMonth) {
+                                <tr>
+                                    <td class="mono" style="font-weight:700;color:#e4e4e7">{{ row.cohortMonth }}</td>
+                                    <td class="text-right mono">{{ row.newCustomers }}</td>
+                                    <td class="text-center mono" [style.background]="'rgba(99,102,241,' + (row.m1Pct / 100 * 0.45 + 0.04) + ')'">{{ row.m1Pct }}%</td>
+                                    <td class="text-center mono" [style.background]="'rgba(99,102,241,' + (row.m2Pct / 100 * 0.45 + 0.04) + ')'">{{ row.m2Pct }}%</td>
+                                    <td class="text-center mono" [style.background]="'rgba(99,102,241,' + (row.m3Pct / 100 * 0.45 + 0.04) + ')'">{{ row.m3Pct }}%</td>
+                                    <td class="text-center mono" style="color:#4ade80;font-weight:700">{{ row.repeatPct }}%</td>
+                                    <td class="text-right mono green">{{ fmtMXN(row.cohortLtv) }}</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        }
 
         <!-- ── Segment distribution chart ────────────────────────────────────── -->
         @if (totalCustomers() > 0) {
             <div class="seg-chart-panel">
-                <div class="seg-chart-title">Distribución de segmentos</div>
+                <div class="seg-chart-title">{{ 'MARKETING.SEGMENTS.COL_SEGMENT' | translate }}</div>
                 <div class="seg-chart-bars">
                     @for (item of segmentChart(); track item.seg) {
                         @if (item.count > 0) {
                             <div class="seg-chart-row"
                                  [class.active]="activeSegment() === item.seg"
-                                 (click)="activeSegment.set(item.seg)">
-                                <span class="seg-chart-label">{{ item.label }}</span>
+                                 (click)="setSegment(item.seg)">
+                                <span class="seg-chart-label">{{ item.labelKey | translate }}</span>
                                 <div class="seg-chart-bar-wrap">
                                     <div class="seg-chart-bar"
                                          [style.width.%]="item.pct"
@@ -130,33 +183,42 @@
             </div>
         }
 
-        <!-- ── Segment selector ───────────────────────────────────────────────── -->
-        <div class="seg-chips-wrap">
-            <button class="seg-chip" [class.active]="activeSegment() === 'all'"
-                    (click)="activeSegment.set('all')">
-                {{ 'MARKETING.SEGMENTS.FILTER_ALL' | translate }} ({{ totalCustomers() }})
-            </button>
-            @for (key of segmentKeys; track key) {
-                <button class="seg-chip seg-chip--tip"
-                        [class.active]="activeSegment() === key"
-                        [style.--sc]="segmentMeta[key].color"
-                        [style.--sb]="segmentMeta[key].bg"
-                        [attr.data-tip]="segmentMeta[key].desc"
-                        [attr.data-criteria]="segmentMeta[key].criteria"
-                        (click)="activeSegment.set(key)">
-                    <span class="chip-dot" [style.background]="segmentMeta[key].color"></span>
-                    {{ segmentMeta[key].label }} ({{ segmentCounts()[key] || 0 }})
+        <!-- ── Segment selector + Search ──────────────────────────────────────── -->
+        <div class="seg-chips-wrap" style="justify-content:space-between;align-items:center">
+            <div style="display:flex;gap:.5rem;flex-wrap:wrap">
+                <button class="seg-chip" [class.active]="activeSegment() === 'all'"
+                        (click)="setSegment('all')">
+                    {{ 'MARKETING.SEGMENTS.FILTER_ALL' | translate }} ({{ totalCustomers() }})
                 </button>
-            }
+                @for (key of segmentKeys; track key) {
+                    <button class="seg-chip seg-chip--tip"
+                            [class.active]="activeSegment() === key"
+                            [style.--sc]="segmentMeta[key].color"
+                            [style.--sb]="segmentMeta[key].bg"
+                            [attr.data-tip]="segmentMeta[key].descKey | translate"
+                            [attr.data-criteria]="segmentMeta[key].criteria"
+                            (click)="setSegment(key)">
+                        <span class="chip-dot" [style.background]="segmentMeta[key].color"></span>
+                        {{ segmentMeta[key].labelKey | translate }} ({{ segmentCounts()[key] || 0 }})
+                    </button>
+                }
+            </div>
+            <div style="min-width:240px">
+                <input type="text"
+                       [placeholder]="'MARKETING.SEGMENTS.SEARCH_PLACEHOLDER' | translate"
+                       [value]="searchQuery()"
+                       (input)="onSearch($any($event.target).value)"
+                       style="width:100%;padding:.45rem .85rem;border-radius:10px;border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.04);color:var(--theme-text-primary);font-size:.8rem" />
+            </div>
         </div>
 
         <!-- Active segment description + Create Campaign CTA -->
         @if (activeSegment() !== 'all') {
             <div class="seg-desc-bar" [style.--sc]="getMeta(activeSegment())?.color" [style.--sb]="getMeta(activeSegment())?.bg">
-                <span class="seg-desc-text">{{ getMeta(activeSegment())?.desc }}</span>
+                <span class="seg-desc-text">{{ (getMeta(activeSegment())?.descKey ?? '') | translate }}</span>
                 <button class="seg-campaign-btn" (click)="createCampaignForSegment()">
                     <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="14" height="14"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/></svg>
-                    {{ 'MARKETING.SEGMENTS.CREATE_CAMPAIGN_FOR' | translate }} {{ getMeta(activeSegment())?.label }}
+                    {{ 'MARKETING.SEGMENTS.CREATE_CAMPAIGN_FOR' | translate }} {{ (getMeta(activeSegment())?.labelKey ?? '') | translate }}
                 </button>
             </div>
         }
@@ -173,8 +235,10 @@
                         <tr>
                             <th>{{ 'MARKETING.SEGMENTS.COL_CUSTOMER' | translate }}</th>
                             <th class="text-center">{{ 'MARKETING.SEGMENTS.COL_SEGMENT' | translate }}</th>
+                            <th class="text-center">{{ 'MARKETING.SEGMENTS.COL_CHANNEL' | translate }}</th>
                             <th class="text-right">{{ 'MARKETING.SEGMENTS.COL_ORDERS' | translate }}</th>
                             <th class="text-right">{{ 'MARKETING.SEGMENTS.COL_REVENUE' | translate }}</th>
+                            <th class="text-right">{{ 'MARKETING.SEGMENTS.COL_AOV' | translate }}</th>
                             <th class="text-right">{{ 'MARKETING.SEGMENTS.COL_LAST_ORDER' | translate }}</th>
                             <th class="text-center">R</th>
                             <th class="text-center">F</th>
@@ -183,27 +247,30 @@
                         </tr>
                     </thead>
                     <tbody>
-                        @for (c of filtered(); track c.userId) {
+                        @for (c of pagedCustomers(); track c.userId) {
                             <tr class="seg-row">
                                 <td>
                                     <div class="cust-cell">
                                         <div class="cust-avatar" [style.background]="segmentMeta[c.segment].bg" [style.color]="segmentMeta[c.segment].color">
-                                            {{ c.name.charAt(0).toUpperCase() }}
+                                            {{ (c.name || '?').charAt(0).toUpperCase() }}
                                         </div>
                                         <div>
                                             <span class="cust-name">{{ c.name }}</span>
                                             @if (c.email) { <span class="cust-email">{{ c.email }}</span> }
+                                            @else if (c.phone) { <span class="cust-email">{{ c.phone }}</span> }
                                         </div>
                                     </div>
                                 </td>
                                 <td class="text-center">
                                     <span class="seg-pill" [style.color]="segmentMeta[c.segment].color" [style.background]="segmentMeta[c.segment].bg">
-                                        {{ segmentMeta[c.segment].label }}
+                                        {{ segmentMeta[c.segment].labelKey | translate }}
                                     </span>
                                 </td>
+                                <td class="text-center dim">{{ c.channel }}</td>
                                 <td class="text-right mono">{{ c.orders }}</td>
                                 <td class="text-right mono green">{{ fmtMXN(c.revenue) }}</td>
-                                <td class="text-right dim">{{ daysAgo(c.lastOrderDate) }}</td>
+                                <td class="text-right mono dim">{{ fmtMXN(c.aov) }}</td>
+                                <td class="text-right dim">{{ 'MARKETING.SEGMENTS.DAYS_AGO' | translate:{ days: daysAgoCount(c.lastOrderDate) } }}</td>
                                 <td class="text-center">
                                     <span class="rfm-score" [class]="'rs-' + c.R">{{ c.R }}</span>
                                 </td>
@@ -220,6 +287,28 @@
                         }
                     </tbody>
                 </table>
+                @if (totalPages() > 1) {
+                    <div style="display:flex;align-items:center;justify-content:space-between;padding:.85rem 1.1rem;border-top:1px solid rgba(255,255,255,.07);font-size:.78rem;color:#a1a1aa;">
+                        <span>
+                            Mostrando {{ page() * pageSize + 1 }}–{{ (page() + 1) * pageSize > filtered().length ? filtered().length : (page() + 1) * pageSize }} de {{ filtered().length }} clientes
+                        </span>
+                        <div style="display:flex;align-items:center;gap:.5rem;">
+                            <button type="button"
+                                    [disabled]="page() === 0"
+                                    (click)="page.set(page() - 1)"
+                                    style="padding:.35rem .75rem;border-radius:8px;border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.05);color:#e4e4e7;cursor:pointer;font-size:.75rem;">
+                                ← Anterior
+                            </button>
+                            <span style="font-weight:600;color:#e4e4e7;">Página {{ page() + 1 }} / {{ totalPages() }}</span>
+                            <button type="button"
+                                    [disabled]="page() >= totalPages() - 1"
+                                    (click)="page.set(page() + 1)"
+                                    style="padding:.35rem .75rem;border-radius:8px;border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.05);color:#e4e4e7;cursor:pointer;font-size:.75rem;">
+                                Siguiente →
+                            </button>
+                        </div>
+                    </div>
+                }
             </div>
         }
     }

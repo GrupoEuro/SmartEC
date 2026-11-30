@@ -71,7 +71,30 @@ export class WarehouseListComponent implements OnInit {
 
     async loadWarehouseMetrics(locationId: string): Promise<WarehouseMetrics> {
         try {
-            // Get inventory balances for this location
+            // Check if this is the MercadoLibre Full virtual warehouse
+            if (locationId === 'loc_meli_full' || locationId.toLowerCase().includes('meli')) {
+                const fbmSnap = await getDocs(collection(this.firestore, 'meli_fbm_inventory'));
+                if (!fbmSnap.empty) {
+                    let totalUnits = 0;
+                    let lowStockCount = 0;
+                    fbmSnap.docs.forEach(d => {
+                        const data = d.data();
+                        const avail = Number(data['availableQuantity'] ?? data['fullStock'] ?? 0);
+                        totalUnits += avail;
+                        if (data['reorderAlertLevel'] && data['reorderAlertLevel'] !== 'ok') {
+                            lowStockCount++;
+                        }
+                    });
+                    return {
+                        totalProducts: fbmSnap.docs.length,
+                        totalUnits,
+                        lowStockCount,
+                        activeTransfers: 0
+                    };
+                }
+            }
+
+            // Get inventory balances for this specific location
             const balancesSnapshot = await getDocs(
                 query(collection(this.firestore, 'inventory_balances'))
             );
@@ -84,9 +107,9 @@ export class WarehouseListComponent implements OnInit {
                 const data = doc.data();
                 if (data['locationId'] === locationId) {
                     totalProducts++;
-                    totalUnits += data['available'] || 0;
+                    totalUnits += Number(data['available'] || 0);
 
-                    if (data['available'] <= data['reorderPoint']) {
+                    if (data['available'] <= (data['reorderPoint'] || 5)) {
                         lowStockCount++;
                     }
                 }
@@ -96,10 +119,10 @@ export class WarehouseListComponent implements OnInit {
                 totalProducts,
                 totalUnits,
                 lowStockCount,
-                activeTransfers: 0 // TODO: Calculate from transfers collection
+                activeTransfers: 0
             };
         } catch (error) {
-            console.error('Error loading metrics:', error);
+            console.error('Error loading metrics for warehouse:', locationId, error);
             return {
                 totalProducts: 0,
                 totalUnits: 0,

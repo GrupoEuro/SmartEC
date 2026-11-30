@@ -9,35 +9,38 @@ import { Router } from '@angular/router';
     template: `
     <button (click)="navigateToHelp()" 
             class="help-btn" 
-            [title]="tooltip || 'View Help Guide'">
+            [title]="tooltip || 'Ver Guía de Procedimientos'">
       <span class="icon">?</span>
-      <span class="label" *ngIf="showLabel">Help</span>
+      <span class="label" *ngIf="showLabel">Ayuda</span>
     </button>
   `,
     styles: [`
     .help-btn {
       display: flex;
       align-items: center;
-      gap: 0.5rem;
-      background: rgba(45, 212, 191, 0.1); /* Teal 500/10 */
-      border: 1px solid rgba(45, 212, 191, 0.3);
-      color: #2dd4bf;
+      gap: 0.4rem;
+      background: rgba(56, 189, 248, 0.1);
+      border: 1px solid rgba(56, 189, 248, 0.3);
+      color: #38bdf8;
       padding: 0.35rem 0.75rem;
       border-radius: 999px;
       cursor: pointer;
-      transition: all 0.2s;
+      transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
       font-weight: 600;
-      font-size: 0.875rem;
+      font-size: 0.85rem;
     }
 
     .help-btn:hover {
-      background: rgba(45, 212, 191, 0.2);
+      background: rgba(56, 189, 248, 0.2);
+      border-color: rgba(56, 189, 248, 0.5);
+      color: #7dd3fc;
       transform: translateY(-1px);
+      box-shadow: 0 4px 12px rgba(56, 189, 248, 0.2);
     }
 
     .icon {
       font-weight: 800;
-      font-size: 1rem;
+      font-size: 0.95rem;
     }
   `]
 })

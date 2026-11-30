@@ -114,6 +114,8 @@ export class DistributorFormComponent {
       const docRef = await addDoc(collection(this.firestore, 'distributors'), {
         ...this.distributor,
         createdAt:   Timestamp.now(),
+        status:      'new',
+        acknowledged: false,
         // ── Attribution ──────────────────────────────────────────────────────────────────
         attribution: attr ?? null,
         source:      attr?.utm?.utm_source || attr?.referrerDomain || 'website',

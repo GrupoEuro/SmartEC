@@ -271,3 +271,162 @@
         transform: rotate(360deg);
     }
 }
+
+/* ── KPI Command Bar ── */
+.kpi-command-bar {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 1rem;
+    padding: 1.25rem 2rem 0.5rem;
+    max-width: 1200px;
+    margin: 0 auto;
+
+}
+
+.kpi-tile {
+    background: rgba(17, 24, 39, 0.7);
+    backdrop-filter: blur(12px);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: 12px;
+    padding: 1rem 1.15rem;
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    transition: all 0.2s ease;
+}
+
+.kpi-tile:hover {
+    border-color: rgba(255, 255, 255, 0.18);
+    transform: translateY(-2px);
+}
+
+.kpi-tile.blue { border-left: 3px solid #3b82f6; }
+.kpi-tile.violet { border-left: 3px solid #8b5cf6; }
+.kpi-tile.emerald { border-left: 3px solid #10b981; }
+.kpi-tile.good { border-left: 3px solid #10b981; }
+.kpi-tile.danger { border-left: 3px solid #ef4444; background: rgba(239, 68, 68, 0.08); }
+
+.tile-icon {
+    width: 40px;
+    height: 40px;
+    border-radius: 10px;
+    background: rgba(255, 255, 255, 0.05);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #94a3b8;
+}
+
+.blue .tile-icon { color: #60a5fa; background: rgba(59, 130, 246, 0.15); }
+.violet .tile-icon { color: #a78bfa; background: rgba(139, 92, 246, 0.15); }
+.emerald .tile-icon { color: #34d399; background: rgba(16, 185, 129, 0.15); }
+.danger .tile-icon { color: #f87171; background: rgba(239, 68, 68, 0.15); }
+
+.tile-content {
+    display: flex;
+    flex-direction: column;
+}
+
+.tile-value {
+    font-size: 1.35rem;
+    font-weight: 800;
+    color: #f8fafc;
+    line-height: 1.2;
+}
+
+.tile-label {
+    font-size: 0.72rem;
+    color: #94a3b8;
+    font-weight: 500;
+}
+
+/* ── Toolbar Card ── */
+.toolbar-card {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 0.75rem 2rem;
+    max-width: 1200px;
+    margin: 0 auto;
+
+}
+
+.search-field {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    background: rgba(15, 23, 42, 0.8);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: 10px;
+    padding: 0.5rem 0.85rem;
+    flex: 1;
+    max-width: 480px;
+}
+
+.search-icon { color: #64748b; }
+
+.search-input {
+    background: transparent;
+    border: none;
+    outline: none;
+    color: #f8fafc;
+    font-size: 0.85rem;
+    width: 100%;
+}
+
+.search-input::placeholder { color: #64748b; }
+
+.clear-search {
+    background: none;
+    border: none;
+    color: #64748b;
+    cursor: pointer;
+    font-size: 0.85rem;
+}
+
+.action-buttons {
+    display: flex;
+    gap: 0.5rem;
+}
+
+.btn-tool {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    background: rgba(30, 41, 59, 0.8);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    color: #cbd5e1;
+    border-radius: 8px;
+    padding: 0.45rem 0.8rem;
+    font-size: 0.78rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.18s ease;
+}
+
+.btn-tool:hover {
+    background: rgba(51, 65, 85, 0.9);
+    border-color: rgba(255, 255, 255, 0.2);
+    color: #fff;
+}
+
+.action-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    background: rgba(59, 130, 246, 0.15);
+    color: #60a5fa;
+    border: 1px solid rgba(59, 130, 246, 0.3);
+    border-radius: 6px;
+    padding: 0.2rem 0.5rem;
+    font-size: 0.7rem;
+    font-weight: 600;
+    text-decoration: none;
+    transition: all 0.15s ease;
+}
+
+.action-chip:hover {
+    background: rgba(59, 130, 246, 0.3);
+    color: #fff;
+}

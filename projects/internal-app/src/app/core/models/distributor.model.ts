@@ -12,4 +12,7 @@ export interface DistributorSubmission {
     notes?: string;
     contactedBy?: string;
     contactedAt?: Date;
+    acknowledged?: boolean;
+    acknowledgedBy?: string;
+    acknowledgedAt?: Date;
 }

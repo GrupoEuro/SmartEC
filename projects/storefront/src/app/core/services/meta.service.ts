@@ -158,8 +158,8 @@ export class MetaService {
    * Generate catalog meta tags
    */
   generateCatalogMeta(filters?: any): PageMeta {
-    let title = 'Llantas Praxis para Motocicleta';
-    let description = 'Catálogo de llantas Praxis para motocicleta. Deportivas, naked, touring, scooter. Envío a toda la República Mexicana en 1-3 días.';
+    let title = 'Tienda Oficial de Llantas Praxis para Motocicleta';
+    let description = 'Catálogo de llantas Praxis para motocicleta en México. Resistencia 6PR, máximo agarre, deportivas, ciudad, doble propósito y scooter. Envíos a todo el país.';
 
     if (filters?.categoryId) {
       title = `Llantas ${(filters.categoryName || '').substring(0, 20)} para Moto en México`;
@@ -172,10 +172,9 @@ export class MetaService {
     return {
       title,
       description,
-      keywords: 'llantas para moto, comprar llantas para moto, llantas para motocicleta México, llantas Praxis, medida de llanta moto, llantas deportivas moto, llantas doble propósito, talla de llanta moto, llantas moto San Luis Potosí, envío gratis llantas México',
+      keywords: 'llantas para moto, llantas Praxis México, llantas motocicleta Praxis, comprar llantas para moto, medida de llanta moto, llantas Rin 17, llantas Rin 18, llantas Rin 14, llantas moto San Luis Potosí, envío gratis llantas México',
       type: 'website',
-      // Always pin canonical to /catalogo regardless of which alias URL was used
-      url: `${this.DOMAIN}/catalogo`
+      url: `${this.DOMAIN}/tienda`
     };
   }
 
@@ -301,7 +300,7 @@ export class MetaService {
    * Usage: this.metaService.addStructuredData(
    *   this.metaService.generateBreadcrumbSchema([
    *     { name: 'Inicio', url: 'https://importadoraeuro.com' },
-   *     { name: 'Catálogo', url: 'https://importadoraeuro.com/catalogo' },
+   *     { name: 'Catálogo', url: 'https://importadoraeuro.com/comprar' },
    *     { name: 'Michelin' }   ← last item: no url (current page)
    *   ]), 'schema-breadcrumb'
    * );

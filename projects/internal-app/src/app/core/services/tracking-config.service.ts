@@ -21,14 +21,14 @@ export interface TrackingConfig {
 }
 
 export const DEFAULT_TRACKING_CONFIG: TrackingConfig = {
-    ga4:       { enabled: false, id: '' },
+    ga4:       { enabled: true,  id: 'G-RDPEYFMRX8' },
     meta:      { enabled: false, id: '' },
-    clarity:   { enabled: false, id: '' },
+    clarity:   { enabled: true,  id: 'ur5ya510na' },
     tiktok:    { enabled: false, id: '' },
     gtm:       { enabled: false, id: '' },
     pinterest: { enabled: false, id: '' },
     snapchat:  { enabled: false, id: '' },
-    gads:      { enabled: false, id: '' },
+    gads:      { enabled: true,  id: 'AW-4080929905' },
 };
 
 @Injectable({ providedIn: 'root' })

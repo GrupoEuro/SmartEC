@@ -5,6 +5,7 @@ import {
     query,
     where,
     orderBy,
+    limit,
     getDocs,
     Timestamp,
     collectionData
@@ -79,7 +80,8 @@ export class GlobalOrderCacheService {
                 collection(this.fs, 'orders'),
                 where('createdAt', '>=', Timestamp.fromDate(this.startOfDay(startDate))),
                 where('createdAt', '<=', Timestamp.fromDate(this.endOfDay(endDate))),
-                orderBy('createdAt', 'desc')
+                orderBy('createdAt', 'desc'),
+                limit(1200)
             );
 
             const shared$ = fromPromise(getDocs(q)).pipe(
@@ -115,7 +117,8 @@ export class GlobalOrderCacheService {
                 collection(this.fs, 'orders'),
                 where('createdAt', '>=', Timestamp.fromDate(this.startOfDay(startDate))),
                 where('createdAt', '<=', Timestamp.fromDate(this.endOfDay(endDate))),
-                orderBy('createdAt', 'desc')
+                orderBy('createdAt', 'desc'),
+                limit(1200)
             );
 
             getDocs(fullQ).then((snap: any) => {
@@ -124,6 +127,7 @@ export class GlobalOrderCacheService {
                 subject.next(orders);
             }).catch((err: any) => {
                 console.error('[GlobalOrderCache] Hybrid one-shot failed:', err);
+                subject.next([]);
             });
 
             // ── Phase 2: narrow tail onSnapshot ──────────────────────────────

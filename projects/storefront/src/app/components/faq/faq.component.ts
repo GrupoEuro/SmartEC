@@ -14,16 +14,16 @@ export class FaqComponent {
   showAll = false;
 
   allFaqs = [
-    { icon: '❓', questionKey: 'FAQ.Q1', answerKey: 'FAQ.A1' },
-    { icon: '💳', questionKey: 'FAQ.Q2', answerKey: 'FAQ.A2' },
-    { icon: '🚚', questionKey: 'FAQ.Q3', answerKey: 'FAQ.A3' },
-    { icon: '⏱️', questionKey: 'FAQ.Q4', answerKey: 'FAQ.A4' },
-    { icon: '💰', questionKey: 'FAQ.Q5', answerKey: 'FAQ.A5' },
-    { icon: '🤝', questionKey: 'FAQ.Q6', answerKey: 'FAQ.A6' },
-    { icon: '🛡️', questionKey: 'FAQ.Q7', answerKey: 'FAQ.A7' },
-    { icon: '🏍️', questionKey: 'FAQ.Q8', answerKey: 'FAQ.A8' },
-    { icon: '📦', questionKey: 'FAQ.Q9', answerKey: 'FAQ.A9' },
-    { icon: '🏭', questionKey: 'FAQ.Q10', answerKey: 'FAQ.A10' }
+    { questionKey: 'FAQ.Q1', answerKey: 'FAQ.A1' },
+    { questionKey: 'FAQ.Q2', answerKey: 'FAQ.A2' },
+    { questionKey: 'FAQ.Q3', answerKey: 'FAQ.A3' },
+    { questionKey: 'FAQ.Q4', answerKey: 'FAQ.A4' },
+    { questionKey: 'FAQ.Q5', answerKey: 'FAQ.A5' },
+    { questionKey: 'FAQ.Q6', answerKey: 'FAQ.A6' },
+    { questionKey: 'FAQ.Q7', answerKey: 'FAQ.A7' },
+    { questionKey: 'FAQ.Q8', answerKey: 'FAQ.A8' },
+    { questionKey: 'FAQ.Q9', answerKey: 'FAQ.A9' },
+    { questionKey: 'FAQ.Q10', answerKey: 'FAQ.A10' }
   ];
 
   get displayedFaqs() {

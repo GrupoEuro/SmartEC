@@ -1,14 +1,17 @@
 import { Injectable, inject } from '@angular/core';
-import { Firestore, collection, doc, updateDoc, addDoc, deleteDoc, getDocs, query, where, orderBy } from '@angular/fire/firestore';
+import { Firestore, collection, doc, updateDoc, addDoc, deleteDoc, getDocs, getDoc, query, where, orderBy, setDoc } from '@angular/fire/firestore';
+import { Storage, ref, uploadBytes, getDownloadURL } from '@angular/fire/storage';
+import { Functions, httpsCallable } from '@angular/fire/functions';
 import { Observable, from, BehaviorSubject, throwError } from 'rxjs';
 import { map, shareReplay, catchError } from 'rxjs/operators';
-import { UserProfile, UserRole, CustomerNote } from '../models/user.model';
+import { UserProfile, UserRole, CustomerNote, TaxInfo } from '../models/user.model';
 
 @Injectable({
     providedIn: 'root'
 })
 export class UserManagementService {
     private firestore = inject(Firestore);
+    private functions = inject(Functions);
     private usersCollection = collection(this.firestore, 'users');
     private customersCollection = collection(this.firestore, 'customers');
 
@@ -22,13 +25,20 @@ export class UserManagementService {
             );
         }
 
-        // Fetch directly from 'customers' collection
-        return from(getDocs(this.customersCollection)).pipe(
-            map(snapshot => {
-                const customers: UserProfile[] = [];
-                snapshot.forEach(doc => {
-                    customers.push(this.mapUser(doc.id, doc.data()));
+        // Fetch from both 'customers' collection and 'users' collection with CUSTOMER role
+        return from(Promise.all([
+            getDocs(this.customersCollection),
+            getDocs(query(this.usersCollection, where('role', '==', 'CUSTOMER')))
+        ])).pipe(
+            map(([custSnap, userSnap]) => {
+                const customerMap = new Map<string, UserProfile>();
+                custSnap.forEach(doc => customerMap.set(doc.id, this.mapUser(doc.id, doc.data())));
+                userSnap.forEach(doc => {
+                    if (!customerMap.has(doc.id)) {
+                        customerMap.set(doc.id, this.mapUser(doc.id, doc.data()));
+                    }
                 });
+                const customers = Array.from(customerMap.values());
                 this.customersCache$.next(customers); // Update cache
                 return customers;
             }),
@@ -91,6 +101,41 @@ export class UserManagementService {
         return this.getCustomerById(uid);
     }
 
+    async createCustomer(data: {
+        displayName: string;
+        email: string;
+        phone?: string;
+        company?: string;
+        rfc?: string;
+        zipCode?: string;
+    }): Promise<UserProfile> {
+        const newDocRef = doc(this.customersCollection);
+        const uid = newDocRef.id;
+
+        const customerDoc: Record<string, any> = {
+            uid,
+            displayName: data.displayName,
+            email: data.email || '',
+            phone: data.phone || '',
+            company: data.company || '',
+            role: 'CUSTOMER',
+            isActive: true,
+            createdAt: new Date(),
+            stats: { totalOrders: 0, totalSpend: 0 },
+            taxInfo: {
+                rfc: data.rfc || '',
+                razonSocial: data.company || data.displayName,
+                zipCode: data.zipCode || ''
+            }
+        };
+
+        await setDoc(newDocRef, customerDoc);
+
+        const mappedCustomer = this.mapUser(uid, customerDoc);
+        this.customersCache$.next(null);
+        return mappedCustomer;
+    }
+
 
     getStaff(): Observable<UserProfile[]> {
         return from(getDocs(this.usersCollection)).pipe(
@@ -98,9 +143,14 @@ export class UserManagementService {
                 const staff: UserProfile[] = [];
                 snapshot.forEach(doc => {
                     const data = doc.data();
-                    const role = data['role'];
-                    // Include all staff roles
-                    if (['SUPER_ADMIN', 'ADMIN', 'EDITOR', 'MANAGER', 'OPERATIONS'].includes(role)) {
+                    const role = (data['role'] || '').toUpperCase();
+                    const allowedPortals = data['allowedPortals'];
+                    // Include any user with staff role OR configured portal permissions
+                    if (
+                        ['SUPER_ADMIN', 'ADMIN', 'EDITOR', 'MANAGER', 'OPERATIONS'].includes(role) ||
+                        (Array.isArray(allowedPortals) && allowedPortals.length > 0) ||
+                        role !== 'CUSTOMER'
+                    ) {
                         staff.push(this.mapUser(doc.id, data));
                     }
                 });
@@ -120,6 +170,7 @@ export class UserManagementService {
             photoURL: data['photoURL'] || '',
             role: data['role'] || 'CUSTOMER',
             isActive: data['isActive'] !== undefined ? data['isActive'] : true,
+            allowedPortals: Array.isArray(data['allowedPortals']) ? data['allowedPortals'] : undefined,
             createdAt: createdAt,
             lastLogin: lastLogin,
             phone: data['phone'],
@@ -198,36 +249,155 @@ export class UserManagementService {
     }
 
 
-    inviteUser(email: string, role: UserRole) {
-        // Determine ID? If we use auto-id, AuthService sync logic works (it queries by email).
-        const newUser: Partial<UserProfile> = {
-            email: email.toLowerCase(),
-            role: role,
-            isActive: true,
-            createdAt: new Date(),
-            // uid will be assigned by Firestore or on claim
+    inviteUser(email: string, role: UserRole, allowedPortals?: string[]): Observable<string> {
+        const rawEmail = email.trim().toLowerCase();
+        const cleanEmail = rawEmail.normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+
+        return from(
+            (async () => {
+                let snap = await getDocs(query(this.usersCollection, where('email', '==', cleanEmail)));
+                if (snap.empty && rawEmail !== cleanEmail) {
+                    snap = await getDocs(query(this.usersCollection, where('email', '==', rawEmail)));
+                }
+
+                if (!snap.empty) {
+                    const existingDoc = snap.docs[0];
+                    const existingRef = doc(this.firestore, 'users', existingDoc.id);
+                    await updateDoc(existingRef, {
+                        role: role,
+                        isActive: true,
+                        allowedPortals: allowedPortals && allowedPortals.length ? allowedPortals : undefined,
+                        updatedAt: new Date()
+                    });
+                    return existingDoc.id;
+                } else {
+                    const newUser: Partial<UserProfile> = {
+                        email: cleanEmail,
+                        role: role,
+                        isActive: true,
+                        allowedPortals: allowedPortals && allowedPortals.length ? allowedPortals : undefined,
+                        createdAt: new Date(),
+                    };
+                    const docRef = await addDoc(this.usersCollection, newUser);
+                    return docRef.id;
+                }
+            })()
+        );
+    }
+
+    updateUserRole(uid: string, role: UserRole): Observable<void> {
+        return from(
+            (async () => {
+                const userRef = doc(this.firestore, 'users', uid);
+                const snap = await getDoc(userRef);
+                if (snap.exists()) {
+                    await updateDoc(userRef, { role, updatedAt: new Date() });
+                }
+            })()
+        );
+    }
+
+    updateUserPortals(uid: string, allowedPortals: string[]): Observable<void> {
+        return from(
+            (async () => {
+                const userRef = doc(this.firestore, 'users', uid);
+                const snap = await getDoc(userRef);
+                if (snap.exists()) {
+                    await updateDoc(userRef, { allowedPortals, updatedAt: new Date() });
+                } else {
+                    // Try email lookup fallback
+                    const qSnap = await getDocs(query(this.usersCollection, where('email', '==', uid)));
+                    if (!qSnap.empty) {
+                        await updateDoc(qSnap.docs[0].ref, { allowedPortals, updatedAt: new Date() });
+                    }
+                }
+            })()
+        );
+    }
+
+    toggleUserStatus(uid: string, isActive: boolean): Observable<void> {
+        return from(
+            (async () => {
+                const userRef = doc(this.firestore, 'users', uid);
+                const snap = await getDoc(userRef);
+                if (snap.exists()) {
+                    await updateDoc(userRef, { isActive, updatedAt: new Date() });
+                }
+            })()
+        );
+    }
+
+    updateDisplayName(uid: string, displayName: string): Observable<void> {
+        return from(
+            (async () => {
+                const userRef = doc(this.firestore, 'users', uid);
+                const snap = await getDoc(userRef);
+                if (snap.exists()) {
+                    await updateDoc(userRef, { displayName, updatedAt: new Date() });
+                }
+            })()
+        );
+    }
+
+    private storage = inject(Storage);
+
+    updateCustomerTaxInfo(uid: string, taxInfo: TaxInfo): Observable<void> {
+        const custRef = doc(this.firestore, 'customers', uid);
+        const userRef = doc(this.firestore, 'users', uid);
+        const payload = { taxInfo: { ...taxInfo, updatedAt: new Date() } };
+
+        return from(
+            Promise.all([
+                setDoc(custRef, payload, { merge: true }),
+                setDoc(userRef, payload, { merge: true })
+            ]).then(() => {})
+        );
+    }
+
+    async uploadCustomerCsfFile(uid: string, file: File): Promise<string> {
+        const storagePath = `customers/${uid}/csf_${Date.now()}_${file.name.replace(/[^a-zA-Z0-9._-]/g, '_')}`;
+        const fileRef = ref(this.storage, storagePath);
+        const uploadResult = await uploadBytes(fileRef, file);
+        const downloadUrl = await getDownloadURL(uploadResult.ref);
+
+        const custRef = doc(this.firestore, 'customers', uid);
+        const userRef = doc(this.firestore, 'users', uid);
+        const csfData = {
+            'taxInfo.csfUrl': downloadUrl,
+            'taxInfo.csfFileName': file.name,
+            'taxInfo.csfUploadedAt': new Date(),
+            'taxInfo.updatedAt': new Date()
         };
-        return from(addDoc(this.usersCollection, newUser));
-    }
 
-    updateUserRole(uid: string, role: UserRole) {
-        const userRef = doc(this.firestore, 'users', uid);
-        return from(updateDoc(userRef, { role }));
-    }
+        await Promise.all([
+            setDoc(custRef, csfData, { merge: true }),
+            setDoc(userRef, csfData, { merge: true })
+        ]);
 
-    toggleUserStatus(uid: string, isActive: boolean) {
-        const userRef = doc(this.firestore, 'users', uid);
-        return from(updateDoc(userRef, { isActive }));
-    }
-
-    updateDisplayName(uid: string, displayName: string) {
-        const userRef = doc(this.firestore, 'users', uid);
-        return from(updateDoc(userRef, { displayName }));
+        return downloadUrl;
     }
 
     deleteUser(uid: string) {
         // Be careful with delete, but for invites it's useful
         const userRef = doc(this.firestore, 'users', uid);
         return from(deleteDoc(userRef));
+    }
+
+    /**
+     * IT Support & Admin direct password assignment for staff and internal users
+     */
+    async adminSetUserPassword(uid: string, email: string, password: string): Promise<{ success: boolean; message: string; uid?: string; email?: string }> {
+        const callable = httpsCallable<{ uid?: string; email?: string; password: string }, { success: boolean; message: string; uid?: string; email?: string }>(this.functions, 'adminSetUserPassword');
+        const res = await callable({ uid, email, password });
+        return res.data;
+    }
+
+    /**
+     * 100% reliable self-service password reset dispatch via Resend
+     */
+    async requestSelfPasswordReset(email: string, portalType: string = 'admin'): Promise<{ success: boolean; message: string }> {
+        const callable = httpsCallable<{ email: string; portalType?: string }, { success: boolean; message: string }>(this.functions, 'requestSelfPasswordReset');
+        const res = await callable({ email, portalType });
+        return res.data;
     }
 }

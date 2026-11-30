@@ -56,7 +56,7 @@ export class ChannelReportComponent implements OnInit {
     rawListings      = signal<any[]>([]);
 
     @ViewChild('trendCanvas') trendCanvasRef?: ElementRef<HTMLCanvasElement>;
-    private trendChart?: Chart;
+    private trendChart?: any;
 
     readonly config = computed(() =>
         CHANNEL_CONFIGS[this.channelId()] ?? CHANNEL_CONFIGS['WEB']

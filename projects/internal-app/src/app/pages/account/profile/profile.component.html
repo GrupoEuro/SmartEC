@@ -106,6 +106,9 @@
     <div class="security-section">
         <h3>{{ 'ACCOUNT.PROFILE.SECURITY_TITLE' | translate }}</h3>
         <p>{{ 'ACCOUNT.PROFILE.SECURITY_DESC' | translate }}</p>
-        <button mat-stroked-button color="warn">{{ 'ACCOUNT.PROFILE.RESET_PASSWORD' | translate }}</button>
+        <button mat-stroked-button color="warn" (click)="resetPassword()" [disabled]="sendingReset">
+            <mat-spinner *ngIf="sendingReset" diameter="16" class="mr-2 inline"></mat-spinner>
+            {{ 'ACCOUNT.PROFILE.RESET_PASSWORD' | translate }}
+        </button>
     </div>
 </div>

@@ -23,6 +23,7 @@ import { Observable, map, from, tap } from 'rxjs';
 import { Order, OrderStatus } from '../models/order.model';
 import { StateRegistryService } from './state-registry.service';
 import { InventoryLedgerService } from './inventory-ledger.service';
+import { EmailCommunicationService } from './email-communication.service';
 
 @Injectable({
     providedIn: 'root'
@@ -31,6 +32,7 @@ export class OrderService {
     private firestore = inject(Firestore);
     private stateRegistry = inject(StateRegistryService);
     private ledgerService = inject(InventoryLedgerService);
+    private emailService = inject(EmailCommunicationService);
 
     // Inspector State
     private _ordersState = signal<Order[]>([]);
@@ -236,13 +238,38 @@ export class OrderService {
             // 3. Rollup: persist this order into the monthly_stats aggregate (1 write, 0 reads)
             await this.updateMonthlyRollup(order, +1);
 
-            // 4. UPDATE RESERVATIONS WITH REAL ORDER ID (Optional Polish)
-            // Currently they are linked to 'PENDING_ORDER'. 
-            // Ideally we update the Ledger entries' referenceId. 
-            // But that's expensive. 'PENDING_ORDER' checks might be confusing.
-            // Better strategy: Generate ID first? 
-            // Firestore allow setDoc with custom ID.
-            // Let's rely on the fact that the Order exists now.
+            // 4. Trigger Transactional Email Notification
+            try {
+                const isOnBehalf = (order as any).origin === 'on_behalf' || (order as any).createdOnBehalf || (order as any).source === 'counter';
+                const trigger = isOnBehalf ? 'onbehalf_order_created' : 'web_order_created';
+                this.emailService.triggerOrderNotification({
+                    ...order,
+                    id: docRef.id,
+                    orderNumber: (order as any).orderNumber || docRef.id.slice(0, 8).toUpperCase()
+                } as Order, trigger);
+            } catch (emailErr) {
+                console.error('[OrderService] Email notification dispatch failed silently:', emailErr);
+            }
+
+            // 5. Create notification for bell
+            try {
+                const notifRef = collection(this.firestore, 'notifications');
+                const orderNum = (order as any).orderNumber || docRef.id.slice(0, 8).toUpperCase();
+                const custName = order.customer?.name || (order as any).customerName || 'Cliente';
+                const formattedTotal = Number(order.total || 0).toLocaleString('es-MX', { style: 'currency', currency: 'MXN' });
+                await addDoc(notifRef, {
+                    type: 'info',
+                    title: (order as any).origin === 'on_behalf' ? 'Nuevo Pedido Asistido (B2B)' : 'Nuevo Pedido',
+                    message: `Pedido #${orderNum} de ${custName} (${formattedTotal})`,
+                    link: `/operations/orders`,
+                    read: false,
+                    timestamp: Timestamp.now(),
+                    createdBy: 'internal-app',
+                    metadata: { type: 'new_order', relatedId: docRef.id }
+                });
+            } catch (notifErr) {
+                console.warn('[OrderService] Could not write notification doc:', notifErr);
+            }
 
             return docRef.id;
 
@@ -325,8 +352,8 @@ export class OrderService {
                         }
                     }
                 }
-                // 2. RETURN/CANCELLATION (Restock if it was previously shipped)
-                else if ((status === 'cancelled' || status === 'refunded') && previousStatus === 'shipped') {
+                // 2. RETURN/CANCELLATION (Restock if it was previously shipped or delivered)
+                else if ((status === 'cancelled' || status === 'refunded' || status === 'returned') && (previousStatus === 'shipped' || previousStatus === 'delivered')) {
                     for (const item of currentOrder.items) {
                         try {
                             await this.ledgerService.logTransaction(
@@ -340,6 +367,21 @@ export class OrderService {
                             );
                         } catch (err) {
                             console.error(`Failed to restock ${item.productId}:`, err);
+                        }
+                    }
+                }
+                // 3. CANCELLATION BEFORE SHIPMENT (Release Reserved Stock)
+                else if ((status === 'cancelled' || status === 'refunded') && ['pending', 'pending_payment', 'paid', 'processing', 'refund_pending'].includes(previousStatus)) {
+                    for (const item of currentOrder.items || []) {
+                        try {
+                            await this.ledgerService.releaseStock(
+                                item.productId,
+                                item.quantity,
+                                id,
+                                `Order ${status} (release reservation): ${id}`
+                            );
+                        } catch (err) {
+                            console.warn(`Failed to release reserved stock for ${item.productId}:`, err);
                         }
                     }
                 }
@@ -395,6 +437,138 @@ export class OrderService {
     }
 
     /**
+     * Remove a product (or reduce its quantity) from an existing order.
+     * If removing the last remaining item in the order, automatically cancels the order
+     * (or moves a paid web order to `refund_pending`) and releases reserved stock.
+     */
+    async removeOrderItem(
+        id: string,
+        productId: string,
+        quantityToRemove?: number,
+        reason?: string,
+        actor?: { uid: string; displayName: string; role: string }
+    ): Promise<{ cancelledOrder: boolean; newStatus?: OrderStatus }> {
+        const orderDoc = doc(this.firestore, `orders/${id}`);
+        const currentOrderSnap = await getDocs(query(this.ordersCollection, where('__name__', '==', id)));
+        if (currentOrderSnap.empty) throw new Error('Order not found');
+
+        const currentOrder = currentOrderSnap.docs[0].data() as Order;
+        const items = [...(currentOrder.items || [])];
+        const idx = items.findIndex(i => i.productId === productId);
+        if (idx === -1) throw new Error('Artículo no encontrado en el pedido');
+
+        const targetItem = items[idx];
+        const qtyRemoved = quantityToRemove && quantityToRemove > 0
+            ? Math.min(quantityToRemove, targetItem.quantity)
+            : targetItem.quantity;
+        const resolvedActor = actor ?? { uid: 'system', displayName: 'Sistema', role: 'SYSTEM' };
+        const cleanReason = (reason || 'El cliente ya no requiere el artículo').trim();
+
+        const isRemovingEntireLine = qtyRemoved >= targetItem.quantity;
+        const isLastItemInOrder = isRemovingEntireLine && items.length === 1;
+
+        // Case A: Removing the ONLY item in the order -> Cancel the order
+        if (isLastItemInOrder) {
+            const isPaid = ['approved', 'paid'].includes((currentOrder as any).paymentStatus ?? '');
+            const isWebOrder = (currentOrder as any).sourceChannel === 'storefront';
+            const targetCancelStatus: OrderStatus = (isPaid && isWebOrder) ? 'refund_pending' : 'cancelled';
+            const cancelNote = `Último artículo eliminado (${qtyRemoved}x ${targetItem.productName} [${targetItem.sku}]) — Pedido cancelado. Motivo: ${cleanReason}`;
+
+            await this.updateStatus(id, targetCancelStatus, cancelNote, undefined, resolvedActor);
+            await updateDoc(orderDoc, {
+                cancelledBy: 'staff',
+                cancelledByUid: resolvedActor.uid,
+                cancelReason: cleanReason,
+                cancelledAt: Timestamp.now()
+            });
+
+            return { cancelledOrder: true, newStatus: targetCancelStatus };
+        }
+
+        // Case B: Order still has other items (or remaining quantity on this item)
+        // 1. Release reserved stock for the removed quantity (if order hasn't been shipped yet)
+        if (['pending', 'pending_payment', 'paid', 'processing'].includes(currentOrder.status)) {
+            try {
+                await this.ledgerService.releaseStock(
+                    productId,
+                    qtyRemoved,
+                    id,
+                    `Artículo eliminado del pedido #${currentOrder.orderNumber || id}: ${cleanReason}`
+                );
+            } catch (err) {
+                console.warn(`Could not release reserved stock for ${productId}:`, err);
+            }
+        }
+
+        // 2. Update items array
+        if (isRemovingEntireLine) {
+            items.splice(idx, 1);
+        } else {
+            const remainingQty = targetItem.quantity - qtyRemoved;
+            items[idx] = {
+                ...targetItem,
+                quantity: remainingQty,
+                subtotal: Number((targetItem.price * remainingQty).toFixed(2))
+            };
+        }
+
+        // 3. Recalculate subtotal, tax, and total (preserving IVA-included vs additive tax mode)
+        const oldSubtotal = currentOrder.subtotal || (currentOrder.items || []).reduce((s, i) => s + (i.subtotal || i.price * i.quantity), 0);
+        const shippingCost = currentOrder.shippingCost || 0;
+        const discount = currentOrder.discount || 0;
+        const wasTaxIncluded = Math.abs((oldSubtotal + shippingCost - discount) - (currentOrder.total || 0)) < 1;
+
+        const newSubtotal = Number(items.reduce((s, i) => s + (i.subtotal || i.price * i.quantity), 0).toFixed(2));
+        const newTax = wasTaxIncluded
+            ? Number((newSubtotal - (newSubtotal / 1.16)).toFixed(2))
+            : Number((newSubtotal * 0.16).toFixed(2));
+        const newTotal = wasTaxIncluded
+            ? Number(Math.max(0, newSubtotal + shippingCost - discount).toFixed(2))
+            : Number(Math.max(0, newSubtotal + newTax + shippingCost - discount).toFixed(2));
+
+        const history = currentOrder.history || [];
+        const newHistoryItem = {
+            status: currentOrder.status,
+            timestamp: Timestamp.now(),
+            note: `Artículo eliminado: ${qtyRemoved}x ${targetItem.productName} (${targetItem.sku}) — Motivo: ${cleanReason}`,
+            updatedBy: resolvedActor.uid,
+            updatedByActor: resolvedActor,
+            action: 'item_removed' as any
+        };
+
+        await updateDoc(orderDoc, {
+            items,
+            subtotal: newSubtotal,
+            tax: newTax,
+            total: newTotal,
+            updatedAt: Timestamp.now(),
+            history: [...history, newHistoryItem]
+        });
+
+        // 4. Adjust monthly_stats rollup for the removed revenue & pieces
+        try {
+            const revenueDelta = (currentOrder.total || 0) - newTotal;
+            if (revenueDelta > 0) {
+                const createdAt: any = (currentOrder as any).createdAt;
+                const date: Date = createdAt instanceof Date ? createdAt : (createdAt?.toDate ? createdAt.toDate() : new Date());
+                const yyyyMm = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
+                const channel = (currentOrder as any).sourceChannel ?? 'storefront';
+                const rollupRef = doc(this.firestore, `monthly_stats/${yyyyMm}`);
+                await setDoc(rollupRef, {
+                    sales: increment(-revenueDelta),
+                    pieces: increment(-qtyRemoved),
+                    byChannel: { [channel]: increment(-revenueDelta) },
+                    updatedAt: Timestamp.now()
+                }, { merge: true });
+            }
+        } catch (err) {
+            console.warn('[OrderService] monthly_stats partial item removal rollup failed:', err);
+        }
+
+        return { cancelledOrder: false, newStatus: currentOrder.status };
+    }
+
+    /**
      * Atomically update the monthly_stats/YYYY-MM rollup document.
      *
      * delta = +1  → add this order's contribution
@@ -438,44 +612,119 @@ export class OrderService {
     }
 
     /**
-     * Convert Firestore Timestamps to Date objects.
-     * Also synthesizes a minimum history for legacy orders.
+     * Convert Firestore Timestamps to Date objects and build a unified,
+     * merged timeline from both history[] (internal) and statusHistory[] (MeLi webhooks/polls).
+     *
+     * MercadoLibre is the source of truth for shipment status — any webhook event
+     * is merged into the display timeline so the order detail always shows the
+     * complete picture regardless of which system originated the change.
      */
     private convertTimestamps(order: any): Order {
         const createdAt = order.createdAt?.toDate ? order.createdAt.toDate() : (order.createdAt ? new Date(order.createdAt) : new Date());
         const updatedAt = order.updatedAt?.toDate ? order.updatedAt.toDate() : (order.updatedAt ? new Date(order.updatedAt) : createdAt);
 
-        let history = (order.history || []).map((h: any) => ({
+        // ── 1. Convert internal history[] entries ──────────────────────────────
+        let history: any[] = (order.history || []).map((h: any) => ({
             ...h,
+            _source: 'internal',
             timestamp: h.timestamp?.toDate ? h.timestamp.toDate() : (h.timestamp ? new Date(h.timestamp) : new Date())
         }));
 
-        // For legacy orders with no history, synthesize one from available data
+        // ── 2. Synthesize minimum history for legacy orders with no entries ─────
         if (history.length === 0) {
             history.push({
-                status: 'pending',
+                status:    'pending',
                 timestamp: createdAt,
-                note: 'Order created',
-                updatedBy: 'system'
+                note:      'Placed on MercadoLibre',
+                updatedBy: 'system',
+                updatedByActor: { uid: 'system', displayName: 'Sistema', role: 'SYSTEM' },
+                _source:   'internal',
             });
-
-            // If the order has already progressed past pending, add a synthetic final entry
             const terminalStatuses = ['processing', 'shipped', 'delivered', 'cancelled', 'refunded', 'returned'];
             if (terminalStatuses.includes(order.status) && order.status !== 'pending') {
                 history.push({
-                    status: order.status,
+                    status:    order.status,
                     timestamp: updatedAt,
-                    note: `Status: ${order.status}`,
-                    updatedBy: 'system'
+                    note:      'Payment approved',
+                    updatedBy: 'system',
+                    updatedByActor: { uid: 'system', displayName: 'Sistema', role: 'SYSTEM' },
+                    _source:   'internal',
                 });
             }
         }
+
+        // ── 3. Convert statusHistory[] (MeLi webhooks, polls, label downloads) ─
+        const meliEvents: any[] = (order.statusHistory || []).map((ev: any) => {
+            const ts = ev.ts?.toDate ? ev.ts.toDate() : (ev.ts ? new Date(ev.ts) : new Date());
+
+            // Map MeLi event to an OrderHistory-compatible shape so the template
+            // can render it without any changes.
+            const meliStatusToOrderStatus: Record<string, string> = {
+                'handling':       'processing',
+                'ready_to_ship':  'processing',
+                'shipped':        'shipped',
+                'delivered':      'delivered',
+                'not_delivered':  'not_delivered',
+                'cancelled':      'cancelled',
+            };
+
+            const resolvedStatus =
+                ev.internalStatus ||
+                (ev.meliShipStatus ? meliStatusToOrderStatus[ev.meliShipStatus] : null) ||
+                order.status;
+
+            const sourceLabel: Record<string, string> = {
+                'meli_webhook':  'MeLi Webhook',
+                'internal_app':  'App Interna',
+                'meli_api_poll': 'Poll automático (15min)',
+            };
+
+            const actorName = ev.actor === 'meli_platform'
+                ? '⚠ MercadoLibre Platform'
+                : (sourceLabel[ev.source] ?? ev.source ?? 'Sistema');
+
+            return {
+                status:    resolvedStatus,
+                timestamp: ts,
+                note:      ev.note ?? '',
+                updatedBy: ev.actor ?? ev.source ?? 'system',
+                updatedByActor: {
+                    uid:         ev.actor ?? ev.source ?? 'system',
+                    displayName: actorName,
+                    role:        ev.actor === 'meli_platform' ? 'MELI_PLATFORM' : 'SYSTEM',
+                },
+                // Carry forward MeLi-specific fields for richer display
+                meliShipStatus: ev.meliShipStatus,
+                meliSubstatus:  ev.meliSubstatus,
+                isExternalPrint: ev.actor === 'meli_platform' && ev.meliSubstatus === 'printed',
+                trackingNumber: ev.trackingNumber,
+                _source:        'meli',
+            };
+        });
+
+        // ── 4. Merge + deduplicate + sort chronologically ─────────────────────
+        // Deduplicate by rounding timestamps to the nearest 2s to avoid
+        // near-simultaneous double-entries (webhook fires AND history[] written).
+        const bucket = (date: Date) => Math.round(date.getTime() / 2000);
+        const seen = new Set<string>();
+        const merged: any[] = [];
+
+        for (const entry of [...history, ...meliEvents]) {
+            const key = `${entry.status ?? ''}-${bucket(entry.timestamp)}`;
+            if (!seen.has(key)) {
+                seen.add(key);
+                merged.push(entry);
+            }
+        }
+
+        merged.sort((a, b) => a.timestamp.getTime() - b.timestamp.getTime());
 
         return {
             ...order,
             createdAt,
             updatedAt,
-            history
+            history: merged,
         };
     }
 }
+

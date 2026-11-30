@@ -34,7 +34,7 @@
                     <!-- Users -->
                     <div class="stat-card-hero">
                         <div class="stat-label">{{ 'COMMAND_CENTER.KPI.CUSTOMERS' | translate }}</div>
-                        <div class="stat-value-large">{{ stats.users }}</div>
+                        <div class="stat-value-large">{{ stats.users | number }}</div>
                         <div class="stat-trend positive">
                             <span>↗</span> {{ 'COMMAND_CENTER.TRENDS.VS_LAST_MONTH' | translate }}
                         </div>
@@ -43,16 +43,16 @@
                     <!-- Products -->
                     <div class="stat-card-hero">
                         <div class="stat-label">{{ 'COMMAND_CENTER.KPI.PRODUCTS' | translate }}</div>
-                        <div class="stat-value-large">{{ stats.products }}</div>
+                        <div class="stat-value-large">{{ stats.products | number }}</div>
                         <div class="stat-trend neutral">
-                            <span>•</span> {{ stats.productsActive }} {{ 'COMMAND_CENTER.STATUS.ACTIVE' | translate }}
+                            <span>•</span> {{ stats.productsActive | number }} {{ 'COMMAND_CENTER.STATUS.ACTIVE' | translate }}
                         </div>
                     </div>
 
                     <!-- Distributors -->
                     <div class="stat-card-hero">
                         <div class="stat-label">{{ 'COMMAND_CENTER.KPI.DISTRIBUTORS' | translate }}</div>
-                        <div class="stat-value-large">{{ stats.distributors }}</div>
+                        <div class="stat-value-large">{{ stats.distributors | number }}</div>
                         <div class="stat-trend positive">
                             <span>+2</span> {{ 'COMMAND_CENTER.TRENDS.THIS_WEEK' | translate }}
                         </div>
@@ -61,7 +61,7 @@
                     <!-- Total Orders (Site Pulse) -->
                     <div class="stat-card-hero">
                         <div class="stat-label">{{ 'COMMAND_CENTER.KPI.ORDERS' | translate }}</div>
-                        <div class="stat-value-large">{{ stats.orders }}</div>
+                        <div class="stat-value-large">{{ stats.orders | number }}</div>
                         <div class="stat-trend positive">
                             <span>❤️</span> {{ 'COMMAND_CENTER.KPI.SITE_PULSE' | translate }}
                         </div>

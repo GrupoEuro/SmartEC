@@ -2,6 +2,7 @@ import { Component, inject, signal, OnInit } from '@angular/core';
 import { CommonModule, Location } from '@angular/common';
 import { ReactiveFormsModule, FormBuilder, FormGroup, Validators, FormsModule } from '@angular/forms';
 import { Router, ActivatedRoute, RouterLink } from '@angular/router';
+import { TranslateModule } from '@ngx-translate/core';
 import { Firestore, doc, getDoc, setDoc, addDoc, collection, Timestamp, getDocs, query, where } from '@angular/fire/firestore';
 import { ThemeService } from '../../../../../core/services/theme.service';
 import { AuthService } from '../../../../../core/services/auth.service';
@@ -21,7 +22,7 @@ export interface CouponOption {
 @Component({
     selector: 'app-campaign-form',
     standalone: true,
-    imports: [CommonModule, ReactiveFormsModule, FormsModule, RouterLink, AppIconComponent, MediaPickerDialogComponent],
+    imports: [CommonModule, ReactiveFormsModule, FormsModule, RouterLink, TranslateModule, AppIconComponent, MediaPickerDialogComponent],
     templateUrl: './campaign-form.component.html',
     styleUrl: './campaign-form.component.css'
 })
@@ -88,15 +89,17 @@ export class CampaignFormComponent implements OnInit {
 
     private initForm() {
         this.form = this.fb.group({
-            name:          ['', Validators.required],
-            description:   [''],
-            priority:      [1, [Validators.required, Validators.min(1), Validators.max(10)]],
-            isActive:      [true],
-            startDate:     ['', Validators.required],
-            endDate:       ['', Validators.required],
-            themeId:       ['default', Validators.required],
-            promoStripText: [''],
-            activeCouponId: [null]
+            name:             ['', Validators.required],
+            description:      [''],
+            priority:         [1, [Validators.required, Validators.min(1), Validators.max(10)]],
+            isActive:         [true],
+            startDate:        ['', Validators.required],
+            endDate:          ['', Validators.required],
+            themeId:          ['default', Validators.required],
+            promoStripText:   [''],
+            activeCouponId:   [null],
+            metaCampaignId:   [''],
+            googleCampaignId: ['']
         });
     }
 
@@ -144,15 +147,17 @@ export class CampaignFormComponent implements OnInit {
                     end.setMinutes(end.getMinutes()     - end.getTimezoneOffset());
 
                     this.form.patchValue({
-                        name:           data['name'],
-                        description:    data['description'],
-                        priority:       data['priority'],
-                        isActive:       data['isActive'],
-                        startDate:      start.toISOString().slice(0, 16),
-                        endDate:        end.toISOString().slice(0, 16),
-                        themeId:        data['themeId'],
-                        promoStripText: data['promoStripText'],
-                        activeCouponId: data['activeCouponId'] ?? null
+                        name:             data['name'],
+                        description:      data['description'],
+                        priority:         data['priority'],
+                        isActive:         data['isActive'],
+                        startDate:        start.toISOString().slice(0, 16),
+                        endDate:          end.toISOString().slice(0, 16),
+                        themeId:          data['themeId'],
+                        promoStripText:   data['promoStripText'],
+                        activeCouponId:   data['activeCouponId'] ?? null,
+                        metaCampaignId:   data['metaCampaignId'] ?? '',
+                        googleCampaignId: data['googleCampaignId'] ?? ''
                     });
 
                     // Load existing slides

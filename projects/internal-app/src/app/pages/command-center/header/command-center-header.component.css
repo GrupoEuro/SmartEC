@@ -144,6 +144,49 @@
     gap: 0.75rem;
 }
 
+/* Quick Hub Switcher */
+.cc-hub-switcher {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    background: rgba(30, 41, 59, 0.5);
+    border: 1px solid rgba(148, 163, 184, 0.15);
+    border-radius: 0.65rem;
+    padding: 3px;
+}
+
+.cc-hub-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 4px 10px;
+    border-radius: 0.45rem;
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: #94a3b8;
+    text-decoration: none;
+    transition: all 0.18s;
+    white-space: nowrap;
+}
+
+.cc-hub-pill:hover {
+    color: #f8fafc;
+    background: rgba(251, 191, 36, 0.14);
+}
+
+.cc-hub-pill-portal {
+    padding: 4px 7px;
+    border-left: 1px solid rgba(148, 163, 184, 0.15);
+    border-radius: 0 0.45rem 0.45rem 0;
+    color: #fbbf24;
+}
+
+@media (max-width: 1180px) {
+    .cc-hub-pill span {
+        display: none;
+    }
+}
+
 /* Glass Buttons */
 /* Glass Buttons */
 .glass-btn {

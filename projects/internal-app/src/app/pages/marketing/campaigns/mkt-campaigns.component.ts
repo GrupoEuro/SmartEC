@@ -2,13 +2,14 @@ import { Component, inject, Signal, computed, OnInit, OnDestroy, signal } from '
 import { CommonModule, DatePipe } from '@angular/common';
 import { RouterLink, Router } from '@angular/router';
 import { TranslateModule } from '@ngx-translate/core';
-import { Firestore, collection, collectionData, query, orderBy, Timestamp, getDocs, where } from '@angular/fire/firestore';
+import { Firestore, collection, collectionData, query, orderBy, limit, Timestamp, getDocs, where } from '@angular/fire/firestore';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { Subscription } from 'rxjs';
 import { Campaign } from '../../../core/models/campaign.model';
 import { AppIconComponent } from '../../../shared/components/app-icon/app-icon.component';
 import { CouponService } from '../../../core/services/coupon.service';
 import { AdInsightsPanelComponent } from './ad-insights-panel/ad-insights-panel.component';
+import { isRevenueOrder } from '../../../core/models/order.model';
 
 interface CouponSnippet { id: string; code: string; type: string; value: number; }
 
@@ -87,27 +88,31 @@ export class MktCampaignsComponent implements OnInit, OnDestroy {
             const from = new Date();
             from.setDate(from.getDate() - 90);
 
+            const emptySnap = { docs: [] as any[], forEach: (_fn: any) => {} };
             const [orderSnap, cartSnap] = await Promise.all([
                 getDocs(
                     query(
                         collection(this.firestore, 'orders'),
                         where('createdAt', '>=', Timestamp.fromDate(from)),
                         orderBy('createdAt', 'desc'),
+                        limit(800),
                     )
-                ),
+                ).catch(() => emptySnap),
                 getDocs(
                     query(
                         collection(this.firestore, 'cartSnapshots'),
-                        where('appliedCampaignId', '!=', null),
                         where('createdAt', '>=', Timestamp.fromDate(from)),
+                        orderBy('createdAt', 'desc'),
+                        limit(800),
                     )
-                ),
+                ).catch(() => emptySnap),
             ]);
 
             // Build orders/revenue map keyed by utm_campaign slug
             const map = new Map<string, { orders: number; revenue: number }>();
             orderSnap.forEach(doc => {
                 const d = doc.data() as any;
+                if (!isRevenueOrder(d.status)) return;
                 const camp = (d.attribution?.utm?.utm_campaign ?? '').toLowerCase().trim();
                 if (!camp) return;
                 const rev = d.total ?? d.totalAmount ?? 0;
@@ -163,10 +168,10 @@ export class MktCampaignsComponent implements OnInit, OnDestroy {
         const base  = Math.max(imp, 1);
 
         return [
-            { label: 'Impresiones', value: imp,  pct: 100,                         dropPct: null,                                            color: '#6366f1' },
-            { label: 'Clicks',      value: clk,  pct: (clk  / base) * 100,         dropPct: imp  > 0 ? (1 - clk  / imp)  * 100 : null,      color: '#3b82f6' },
-            { label: 'Carrito',     value: cart, pct: (cart / base) * 100,         dropPct: clk  > 0 ? (1 - cart / clk)  * 100 : null,      color: '#f59e0b' },
-            { label: 'Órdenes',     value: ord,  pct: (ord  / base) * 100,         dropPct: cart > 0 ? (1 - ord  / cart) * 100 : null,      color: '#22c55e' },
+            { label: 'MARKETING.CAMPAIGNS.FUNNEL_IMPRESSIONS', value: imp,  pct: 100,                         dropPct: null,                                            color: '#6366f1' },
+            { label: 'MARKETING.CAMPAIGNS.FUNNEL_CLICKS',      value: clk,  pct: (clk  / base) * 100,         dropPct: imp  > 0 ? (1 - clk  / imp)  * 100 : null,      color: '#3b82f6' },
+            { label: 'MARKETING.CAMPAIGNS.FUNNEL_CART',        value: cart, pct: (cart / base) * 100,         dropPct: clk  > 0 ? (1 - cart / clk)  * 100 : null,      color: '#f59e0b' },
+            { label: 'MARKETING.CAMPAIGNS.FUNNEL_ORDERS',      value: ord,  pct: (ord  / base) * 100,         dropPct: cart > 0 ? (1 - ord  / cart) * 100 : null,      color: '#22c55e' },
         ];
     }
 

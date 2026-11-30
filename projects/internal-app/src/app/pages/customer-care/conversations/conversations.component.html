@@ -6,6 +6,28 @@
         </div>
         
         <div class="header-actions">
+            <!-- Instant Search -->
+            <div class="filter-group search-group">
+                <app-icon name="search" [size]="14" class="filter-icon"></app-icon>
+                <input type="text"
+                       [ngModel]="searchQuery()"
+                       (ngModelChange)="searchQuery.set($event)"
+                       placeholder="Buscar cliente, handle o mensaje…"
+                       class="filter-search-input">
+            </div>
+
+            <!-- Filter: Agent -->
+            <div class="filter-group">
+                <app-icon name="user" [size]="14" class="filter-icon"></app-icon>
+                <select [ngModel]="filterAgent()" (ngModelChange)="filterAgent.set($event)" class="filter-select">
+                    <option value="all">Todos los agentes</option>
+                    <option value="unassigned">Sin asignar</option>
+                    @for (agent of agents(); track agent.uid) {
+                        <option [value]="agent.uid">{{ agent.displayName || agent.email }}</option>
+                    }
+                </select>
+            </div>
+
             <!-- Filter: Status -->
             <div class="filter-group">
                 <app-icon name="filter" [size]="14" class="filter-icon"></app-icon>
@@ -26,7 +48,7 @@
                 </select>
             </div>
 
-            <button class="refresh-btn" (click)="loadData()" [disabled]="loading()">
+            <button class="refresh-btn" (click)="loadData()" [disabled]="loading()" title="Actualizar">
                 <app-icon name="refresh-cw" [size]="14" [class.spin]="loading()"></app-icon>
             </button>
         </div>
@@ -38,7 +60,7 @@
                 <div class="spinner"></div>
                 <p>Cargando historial...</p>
             </div>
-        } @else if (conversations().length === 0) {
+        } @else if (filteredConversations().length === 0) {
             <div class="empty-state">
                 <app-icon name="inbox" [size]="48"></app-icon>
                 <h3>No se encontraron conversaciones</h3>
@@ -55,11 +77,11 @@
                             <th>Asignado A</th>
                             <th>Última Actividad</th>
                             <th>Creado</th>
-                            <th></th>
+                            <th>Acciones</th>
                         </tr>
                     </thead>
                     <tbody>
-                        @for (conv of conversations(); track conv.id) {
+                        @for (conv of filteredConversations(); track conv.id) {
                             <tr>
                                 <td>
                                     <div class="customer-cell">
@@ -82,16 +104,50 @@
                                     </span>
                                 </td>
                                 <td>
-                                    <span class="status-pill" [class]="'status-' + conv.status">
-                                        {{ statusLabel(conv.status) }}
-                                    </span>
+                                    <div style="display:flex; flex-direction:column; gap:.25rem; align-items:flex-start;">
+                                        <span class="status-pill" [class]="'status-' + conv.status">
+                                            {{ statusLabel(conv.status) }}
+                                        </span>
+                                        @if (conv.channel === 'mercadolibre' && (conv.meliAnswered || conv.status === 'resolved' || conv.lastMessage?.direction === 'outbound')) {
+                                            @if (conv.answeredVia === 'meli_website' || conv.lastMessage?.answeredVia === 'meli_website' || (conv.answeredByName || '').includes('MercadoLibre')) {
+                                                <span style="font-size:.64rem; font-weight:700; padding:.1rem .45rem; border-radius:999px; background:rgba(255,230,0,.14); color:#fde047; border:1px solid rgba(255,230,0,.35);">
+                                                    🌐 Respondido en ML Web
+                                                </span>
+                                            } @else {
+                                                <span style="font-size:.64rem; font-weight:700; padding:.1rem .45rem; border-radius:999px; background:rgba(16,185,129,.14); color:#34d399; border:1px solid rgba(16,185,129,.35);">
+                                                    ✓ Respondido en Unibox
+                                                </span>
+                                            }
+                                        }
+                                    </div>
                                 </td>
                                 <td>
                                     <div class="agent-cell">
                                         @if (conv.assignedTo) {
-                                            <span class="agent-name">Agente Asignado</span>
+                                            @if (getAgentProfile(conv.assignedTo); as agent) {
+                                                <div class="agent-chip" (click)="openReassignModal(conv)" title="Clic para reasignar ({{ agent.email }})">
+                                                    <div class="agent-mini-avatar">
+                                                        @if (agent.photoURL) {
+                                                            <img [src]="agent.photoURL" alt="">
+                                                        } @else {
+                                                            <span>{{ initials(agent.displayName || agent.email) }}</span>
+                                                        }
+                                                    </div>
+                                                    <span class="agent-name">{{ agent.displayName || agent.email }}</span>
+                                                </div>
+                                            } @else {
+                                                <div class="agent-chip" (click)="openReassignModal(conv)" title="Clic para reasignar">
+                                                    <div class="agent-mini-avatar">
+                                                        <app-icon name="user" [size]="12"></app-icon>
+                                                    </div>
+                                                    <span class="agent-name">{{ getAgentName(conv.assignedTo) }}</span>
+                                                </div>
+                                            }
                                         } @else {
-                                            <span class="unassigned">Sin asignar</span>
+                                            <button class="btn-assign-inline" (click)="openReassignModal(conv)" title="Asignar a un agente">
+                                                <app-icon name="user-plus" [size]="12"></app-icon>
+                                                <span>Sin asignar</span>
+                                            </button>
                                         }
                                     </div>
                                 </td>
@@ -103,7 +159,10 @@
                                 </td>
                                 <td>
                                     <div class="actions-cell">
-                                        <a [routerLink]="['/customer-care/inbox']" [queryParams]="{ channel: conv.channel }" class="action-btn" title="Ver en Inbox">
+                                        <button class="action-btn" (click)="openReassignModal(conv)" title="Transferir / Reasignar agente">
+                                            <app-icon name="corner-up-right" [size]="15"></app-icon>
+                                        </button>
+                                        <a [routerLink]="['/customer-care/inbox']" [queryParams]="{ channel: conv.channel, id: conv.id }" class="action-btn" title="Abrir en Inbox">
                                             <app-icon name="external-link" [size]="16"></app-icon>
                                         </a>
                                     </div>

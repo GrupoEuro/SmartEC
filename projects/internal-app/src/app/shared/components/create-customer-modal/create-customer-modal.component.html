@@ -1,0 +1,64 @@
+<div *ngIf="isOpen" class="modal-overlay" (click)="closeModal()">
+  <div class="modal-card" (click)="$event.stopPropagation()">
+    
+    <button class="btn-close" (click)="closeModal()">✕</button>
+
+    <div class="modal-header">
+      <h2>👤 Registrar Nuevo Cliente</h2>
+      <p class="subtitle">Añade los datos de contacto y facturación del nuevo cliente</p>
+    </div>
+
+    <form (ngSubmit)="saveCustomer()">
+      <div class="form-grid">
+        
+        <!-- NOMBRE -->
+        <div class="form-group full-width">
+          <label>Nombre Completo / Contacto <span class="required">*</span>:</label>
+          <input type="text" [(ngModel)]="displayName" name="displayName" required class="form-input" placeholder="Ej: Carlos Mendoza Reyes">
+        </div>
+
+        <!-- CORREO -->
+        <div class="form-group">
+          <label>Correo Electrónico <span class="required">*</span>:</label>
+          <input type="email" [(ngModel)]="email" name="email" required class="form-input" placeholder="carlos@empresa.com">
+        </div>
+
+        <!-- TELÉFONO -->
+        <div class="form-group">
+          <label>Teléfono / WhatsApp:</label>
+          <input type="tel" [(ngModel)]="phone" name="phone" class="form-input" placeholder="Ej: 444 123 4567">
+        </div>
+
+        <!-- EMPRESA / RAZÓN SOCIAL -->
+        <div class="form-group full-width">
+          <label>Empresa / Razón Social (Opcional):</label>
+          <input type="text" [(ngModel)]="company" name="company" class="form-input" placeholder="Ej: Translogística del Centro S.A. de C.V.">
+        </div>
+
+        <!-- RFC -->
+        <div class="form-group">
+          <label>RFC (Opcional):</label>
+          <input type="text" [(ngModel)]="rfc" name="rfc" class="form-input uppercase-input" placeholder="TCE120415XXX">
+        </div>
+
+        <!-- CÓDIGO POSTAL FISCAL -->
+        <div class="form-group">
+          <label>C.P. Fiscal (Opcional):</label>
+          <input type="text" [(ngModel)]="zipCode" name="zipCode" class="form-input" placeholder="78000">
+        </div>
+
+      </div>
+
+      <!-- MODAL ACTIONS -->
+      <div class="modal-actions">
+        <button type="button" class="btn-cancel" (click)="closeModal()" [disabled]="isSaving">Cancelar</button>
+        <button type="submit" class="btn-save" [disabled]="isSaving">
+          <span *ngIf="!isSaving">✨ Crear Cliente</span>
+          <span *ngIf="isSaving">Guardando...</span>
+        </button>
+      </div>
+
+    </form>
+
+  </div>
+</div>

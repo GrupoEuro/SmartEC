@@ -18,7 +18,7 @@ import { Observable, of } from 'rxjs';
             <div class="flex flex-col md:flex-row items-center gap-4">
                 <!-- Main Product -->
                 <div class="flex items-center gap-3 w-full md:w-auto">
-                    <img [src]="mainProduct.images.main || 'assets/images/euro-logo-new.png'" (error)="mainProduct.images.main = 'assets/images/euro-logo-new.png'" class="w-16 h-16 object-cover rounded-md border border-white/10">
+                    <img [src]="mainProduct.images.main || 'assets/images/euro-logo-new.webp'" (error)="mainProduct.images.main = 'assets/images/euro-logo-new.webp'" class="w-16 h-16 object-cover rounded-md border border-white/10">
                     <div class="text-sm">
                         <span class="font-bold block text-white">{{ mainProduct.name.es }}</span>
                         <span class="text-[#a0a0a0]">\${{ mainProduct.price }}</span>
@@ -31,7 +31,7 @@ import { Observable, of } from 'rxjs';
                 <!-- Bundle Items -->
                 @for (item of bundleItems(); track item.id) {
                     <div class="flex items-center gap-3 w-full md:w-auto">
-                        <img [src]="item.images.main || 'assets/images/euro-logo-new.png'" (error)="item.images.main = 'assets/images/euro-logo-new.png'" class="w-16 h-16 object-cover rounded-md border border-white/10">
+                        <img [src]="item.images.main || 'assets/images/euro-logo-new.webp'" (error)="item.images.main = 'assets/images/euro-logo-new.webp'" class="w-16 h-16 object-cover rounded-md border border-white/10">
                         <div class="text-sm">
                             <a [routerLink]="['/product', item.slug]" class="font-bold block text-white hover:text-[#00ACD8] line-clamp-1 transition-colors">{{ item.name.es }}</a>
                             <span class="text-[#a0a0a0]">\${{ item.price }}</span>

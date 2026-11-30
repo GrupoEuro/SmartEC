@@ -1,6 +1,7 @@
 import { Component, inject, signal, computed, OnInit, OnDestroy } from '@angular/core';
 import { CommonModule, DatePipe } from '@angular/common';
 import { toSignal } from '@angular/core/rxjs-interop';
+import { TranslateModule } from '@ngx-translate/core';
 import {
     AbandonedCartsService, AbandonedCart, CartStage, CartAudience, JourneyEvent
 } from './abandoned-carts.service';
@@ -35,7 +36,7 @@ function calendarTo(key: TimeframeKey): number | null {
 @Component({
     selector: 'app-abandoned-carts',
     standalone: true,
-    imports: [CommonModule, DatePipe, AppIconComponent],
+    imports: [CommonModule, DatePipe, AppIconComponent, TranslateModule],
     templateUrl: './abandoned-carts.component.html',
     styleUrls: ['./abandoned-carts.component.css']
 })
@@ -209,7 +210,9 @@ export class AbandonedCartsComponent implements OnInit, OnDestroy {
         const msg    = `Hola! Vimos que dejaste tu carrito con ${cart.items.length} producto(s) ` +
                        `(${items}) por un total de ${value}${city}. ` +
                        `¿Te podemos ayudar a completar tu compra? 😊`;
-        window.open(`https://wa.me/5214442004677?text=${encodeURIComponent(msg)}`, '_blank');
+        const phone = cart.phone ? cart.phone.replace(/\D/g, '') : '524441946502';
+        const targetPhone = phone.startsWith('52') ? phone : `52${phone}`;
+        window.open(`https://wa.me/${targetPhone}?text=${encodeURIComponent(msg)}`, '_blank');
     }
 
     openRecoveryEmail(cart: AbandonedCart) {
@@ -262,7 +265,37 @@ export class AbandonedCartsComponent implements OnInit, OnDestroy {
     }
 
     stageLabel(stage: CartStage): string {
-        return stage === 'checkout_started' ? 'Checkout Started' : 'Browsing';
+        return stage === 'checkout_started'
+            ? 'MARKETING.ABANDONED_CARTS.TABLE.STAGE_CHECKOUT'
+            : 'MARKETING.ABANDONED_CARTS.TABLE.STAGE_BROWSING';
+    }
+
+    exportCsv() {
+        const carts = this.filteredCarts();
+        if (!carts.length) return;
+        const headers = ['Cliente / Sesión', 'Email', 'Teléfono', 'Audiencia', 'Etapa', 'Valor Carrito (MXN)', 'Artículos', 'Fuente', 'Campaña', 'Ciudad', 'Última Actividad'];
+        const lines = carts.map(c => [
+            `"${(c.displayName || '').replace(/"/g, '""')}"`,
+            `"${c.email || ''}"`,
+            `"${c.phone || ''}"`,
+            `"${c.audience}"`,
+            `"${c.stage}"`,
+            c.cartValue.toFixed(2),
+            `"${(c.items || []).map(i => `${i.quantity}x ${i.name}`).join('; ').replace(/"/g, '""')}"`,
+            `"${c.source || ''}"`,
+            `"${c.campaign || ''}"`,
+            `"${c.city || ''}"`,
+            `"${new Date(c.lastSeenMs).toISOString()}"`,
+        ].join(','));
+        const bom = '\uFEFF';
+        const csv = bom + [headers.join(','), ...lines].join('\n');
+        const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `abandoned-carts-${this.timeframeFilter()}-${new Date().toISOString().slice(0, 10)}.csv`;
+        a.click();
+        URL.revokeObjectURL(url);
     }
 
     getSourceIcon(source: string): string {

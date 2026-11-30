@@ -1,32 +1,32 @@
 import { CanActivateFn, Router } from '@angular/router';
 import { inject } from '@angular/core';
 import { AuthService } from '../services/auth.service';
-import { map, take, tap } from 'rxjs/operators';
+import { map, switchMap, take } from 'rxjs/operators';
 
 export const commandCenterGuard: CanActivateFn = (route, state) => {
     const authService = inject(AuthService);
     const router = inject(Router);
 
-    return authService.userProfile$.pipe(
-        take(1),
-        map(user => {
-            // Check if user is logged in
-            if (!user) {
-                console.log('Command Center: Not logged in - Redirecting to admin login');
-                router.navigate(['/admin/login']);
-                return false;
-            }
-
-            // Check if user has MANAGER or SUPER_ADMIN role
-            const allowedRoles = ['SUPER_ADMIN', 'MANAGER'];
-            if (allowedRoles.includes(user.role)) {
-                return true;
-            }
-
-            // User doesn't have permission
-            console.log('Command Center: Access denied - User role:', user.role);
-            router.navigate(['/admin/dashboard']);
+    const check = (user: any) => {
+        if (!user) {
+            router.navigate(['/admin/login'], { queryParams: { returnUrl: state.url } });
             return false;
-        })
+        }
+        if (authService.hasPortalAccess(user, 'command-center')) {
+            return true;
+        }
+        router.navigate(['/portal']);
+        return false;
+    };
+
+    const syncProfile = authService.currentProfile();
+    if (syncProfile !== null && authService.currentUser() !== null) {
+        return check(syncProfile);
+    }
+
+    return authService.authReady$.pipe(
+        switchMap(() => authService.userProfile$),
+        take(1),
+        map(user => check(user))
     );
 };

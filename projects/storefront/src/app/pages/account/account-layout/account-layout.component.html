@@ -1,16 +1,16 @@
 <div class="account-shell">
     <!-- Hero Banner Greeting -->
     <div class="account-hero">
-        <div class="hero-content" *ngIf="authService.user$ | async as user">
+        <div class="hero-content">
             <div class="avatar-circle">
-                <img *ngIf="user.photoURL; else initials" [src]="user.photoURL" [alt]="user.displayName">
+                <img *ngIf="avatarUrl; else initials" [src]="avatarUrl" [alt]="displayName">
                 <ng-template #initials>
-                    <span>{{ user.displayName ? user.displayName.charAt(0).toUpperCase() : 'U' }}</span>
+                    <span>{{ displayName ? displayName.charAt(0).toUpperCase() : 'A' }}</span>
                 </ng-template>
             </div>
             <div class="hero-text">
-                <h1>{{ 'ACCOUNT.OVERVIEW.WELCOME' | translate: { name: user.displayName || 'Guest' } }}</h1>
-                <p>{{ user.email }}</p>
+                <h1>Bienvenido, {{ displayName }}</h1>
+                <p>{{ displayEmail }}</p>
             </div>
         </div>
     </div>

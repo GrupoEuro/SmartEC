@@ -185,6 +185,61 @@ export class DistributorListComponent implements OnInit {
         }
     }
 
+    get unacknowledgedLeads(): DistributorSubmission[] {
+        return this.distributors.filter(d => !d.acknowledged && (d.status === 'new' || !d.status));
+    }
+
+    get unacknowledgedCount(): number {
+        return this.unacknowledgedLeads.length;
+    }
+
+    async acknowledgeLead(distributor: DistributorSubmission) {
+        try {
+            const userEmail = await this.authService.user$.pipe(
+                map(u => u?.email || 'Operador Admin')
+            ).toPromise();
+
+            await this.distributorService.acknowledgeLead(distributor.id, userEmail || 'Operador Admin');
+            this.toast.success(`✔ Solicitud de "${distributor.business || distributor.name}" marcada como Visto`);
+            this.loadDistributors();
+        } catch (e) {
+            console.error('Error acknowledging lead:', e);
+            this.toast.error('Error al registrar enterado');
+        }
+    }
+
+    copyLeadSummary(distributor: DistributorSubmission) {
+        const stateName = this.getStateName(distributor.state);
+        const text = `📋 *NUEVA SOLICITUD DE DISTRIBUIDOR - IMPORTADORA EURO*\n` +
+            `--------------------------------------------------\n` +
+            `🏢 *Empresa:* ${distributor.business || 'N/A'}\n` +
+            `👤 *Contacto:* ${distributor.name}\n` +
+            `📧 *Email:* ${distributor.email}\n` +
+            `📱 *Teléfono:* ${distributor.phone}\n` +
+            `📍 *Ubicación:* ${stateName}\n` +
+            `🛞 *Volumen Estimado:* ${distributor.volume || 'No especificado'}\n` +
+            `💬 *Comentarios:* ${distributor.comments || 'Sin comentarios'}\n` +
+            `📅 *Fecha Registro:* ${distributor.createdAt.toLocaleDateString()}\n` +
+            `--------------------------------------------------`;
+
+        if (navigator.clipboard) {
+            navigator.clipboard.writeText(text).then(() => {
+                this.toast.success('📋 Ficha copiada al portapapeles (Lista para WhatsApp / Email)');
+            }).catch(() => {
+                this.toast.error('No se pudo copiar automáticamente');
+            });
+        }
+    }
+
+    openWhatsApp(distributor: DistributorSubmission) {
+        const cleanPhone = (distributor.phone || '').replace(/\D/g, '');
+        const fullPhone = cleanPhone.length === 10 ? `52${cleanPhone}` : cleanPhone;
+        const message = encodeURIComponent(
+            `Hola ${distributor.name}, te contactamos de Importadora Eurollantas en respuesta a tu solicitud de distribución para "${distributor.business}". ¿Tienes unos minutos para platicar?`
+        );
+        window.open(`https://wa.me/${fullPhone}?text=${message}`, '_blank');
+    }
+
     async quickStatusChange(distributor: DistributorSubmission, newStatus: string) {
         try {
             const user = await this.authService.user$.pipe(

@@ -7,10 +7,12 @@ import { LanguageService } from '../../../core/services/language.service';
 import { AppIconComponent } from '../../../shared/components/app-icon/app-icon.component';
 import { MARKETING_NAVIGATION_CONFIG } from '../../../core/config/marketing-navigation.config';
 
+import { UserProfileModalComponent } from '../../../shared/components/user-profile-modal/user-profile-modal.component';
+
 @Component({
     selector: 'app-marketing-layout',
     standalone: true,
-    imports: [CommonModule, RouterModule, TranslateModule, AppIconComponent],
+    imports: [CommonModule, RouterModule, TranslateModule, AppIconComponent, UserProfileModalComponent],
     templateUrl: './marketing-layout.component.html',
     styleUrls: ['./marketing-layout.component.css'],
 })
@@ -18,6 +20,7 @@ export class MarketingLayoutComponent {
     isSidebarCollapsed = signal(false);
     isUserMenuOpen     = false;
     isLangMenuOpen     = false;
+    isProfileModalOpen = false;
 
     user$         = this.authService.user$;
     userProfile$  = this.authService.userProfile$;

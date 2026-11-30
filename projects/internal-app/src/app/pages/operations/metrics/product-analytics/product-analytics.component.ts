@@ -71,6 +71,8 @@ export class ProductAnalyticsComponent implements OnInit, OnDestroy {
     pageSize          = 25;
     activeTab         = signal<'products' | 'channels'>('products');
 
+    isExporting       = signal(false);
+
     // Backfill state
     isBackfilling  = signal(false);
     backfillResult = signal<{ ordersWritten: number; itemsWritten: number; dataset: string } | null>(null);
@@ -254,6 +256,44 @@ export class ProductAnalyticsComponent implements OnInit, OnDestroy {
     sortIcon(col: SortCol): string {
         if (this.sortCol() !== col) return '↕';
         return this.sortDir() === 'desc' ? '↓' : '↑';
+    }
+
+    async exportToExcel() {
+        this.isExporting.set(true);
+        try {
+            const XLSX = await import('xlsx');
+            const rows = this.filteredRows();
+            const totRev = this.totalRevenue() || 1;
+
+            const data = rows.map((r, i) => ({
+                '# Ranking': i + 1,
+                'SKU': r.sku || '—',
+                'Producto / Descripción': r.product_name || '—',
+                'Marca': r.brand || '—',
+                'Ingresos Totales (MXN)': r.total_revenue,
+                'Unidades Vendidas': r.total_units,
+                'Órdenes Totales': r.total_orders,
+                'Precio Unitario Prom. (MXN)': Math.round(r.avg_unit_price || 0),
+                '% Participación': Number(((r.total_revenue / totRev) * 100).toFixed(1)),
+            }));
+
+            const worksheet = XLSX.utils.json_to_sheet(data);
+            worksheet['!cols'] = [
+                { wch: 10 }, { wch: 18 }, { wch: 45 }, { wch: 15 },
+                { wch: 22 }, { wch: 18 }, { wch: 15 }, { wch: 25 }, { wch: 18 }
+            ];
+
+            const workbook = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(workbook, worksheet, 'Productos SKUs');
+
+            const rangeLabel = this.selectedRange().label.replace(/\s+/g, '_');
+            const dateStr = new Date().toISOString().split('T')[0];
+            XLSX.writeFile(workbook, `Ventas_Productos_SKUs_${rangeLabel}_${dateStr}.xlsx`);
+        } catch (err) {
+            console.error('[ProductAnalytics] Export error:', err);
+        } finally {
+            this.isExporting.set(false);
+        }
     }
 
     // ── Chart ─────────────────────────────────────────────────────────────────

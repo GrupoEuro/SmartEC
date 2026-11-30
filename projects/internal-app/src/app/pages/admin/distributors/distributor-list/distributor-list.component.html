@@ -23,6 +23,72 @@
     <!-- Main Content Area -->
     <main class="product-grid-view">
 
+        <!-- ⚡ REAL-TIME ALERT BANNER FOR NEW UNACKNOWLEDGED LEADS -->
+        <div *ngIf="unacknowledgedCount > 0" class="hero-alert-banner">
+            <div class="alert-banner-header">
+                <div class="alert-title-wrap">
+                    <span class="pulse-icon">🔔</span>
+                    <div>
+                        <h2 class="alert-title">¡Nuevas Solicitudes de Distribución Recibidas!</h2>
+                        <p class="alert-subtitle">Tienes {{ unacknowledgedCount }} solicitud{{ unacknowledgedCount > 1 ? 'es' : '' }} pendiente{{ unacknowledgedCount > 1 ? 's' : '' }} por revisar y dar seguimiento.</p>
+                    </div>
+                </div>
+                <span class="unack-count-badge">{{ unacknowledgedCount }} NUEVA{{ unacknowledgedCount > 1 ? 'S' : '' }}</span>
+            </div>
+
+            <div class="unack-cards-scroll">
+                <div *ngFor="let lead of unacknowledgedLeads" class="lead-alert-card">
+                    <div class="lead-card-header">
+                        <span class="business-name">{{ lead.business || 'Negocio Sin Nombre' }}</span>
+                        <span class="time-ago-badge">NUEVO</span>
+                    </div>
+
+                    <div class="lead-card-body">
+                        <div class="lead-info-row">
+                            <span class="info-label">👤 Contacto:</span>
+                            <span class="info-val font-semibold">{{ lead.name }}</span>
+                        </div>
+                        <div class="lead-info-row">
+                            <span class="info-label">📱 Teléfono:</span>
+                            <a [href]="'tel:' + lead.phone" class="info-val phone-link">{{ lead.phone }}</a>
+                        </div>
+                        <div class="lead-info-row">
+                            <span class="info-label">📧 Email:</span>
+                            <span class="info-val email-text">{{ lead.email }}</span>
+                        </div>
+                        <div class="lead-info-row">
+                            <span class="info-label">📍 Ubicación:</span>
+                            <span class="info-val location-badge">{{ getStateName(lead.state) }}</span>
+                        </div>
+                        <div class="lead-info-row" *ngIf="lead.volume">
+                            <span class="info-label">🛞 Volumen Est.:</span>
+                            <span class="info-val volume-text">{{ lead.volume }}</span>
+                        </div>
+                        <div class="lead-comments-box" *ngIf="lead.comments">
+                            <span class="comments-label">💬 Comentarios:</span>
+                            <p class="comments-text">"{{ lead.comments }}"</p>
+                        </div>
+                    </div>
+
+                    <div class="lead-card-actions">
+                        <button class="btn-ack-primary" (click)="acknowledgeLead(lead)">
+                            <span class="btn-icon">✔</span>
+                            <span>Marcar como Visto / Enterado</span>
+                        </button>
+
+                        <div class="secondary-actions-row">
+                            <button class="btn-share-secondary" (click)="copyLeadSummary(lead)" title="Copiar Ficha Resumen">
+                                <span>📋 Copiar Ficha</span>
+                            </button>
+                            <button class="btn-wa-action" (click)="openWhatsApp(lead)" title="Enviar mensaje por WhatsApp">
+                                <span>📱 WhatsApp Directo</span>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
         <!-- Unified Search & Filter Toolbar -->
         <div class="table-toolbar">
             <div class="search-box">
@@ -109,10 +175,28 @@
                                 </div>
                             </td>
                             <td class="text-right">
-                                <button class="btn-icon-ghost" (click)="openEditModal(distributor)"
-                                    [title]="'ADMIN.COMMON.EDIT' | translate">
-                                    ✏️
-                                </button>
+                                <div class="row-actions-group">
+                                    <button *ngIf="!distributor.acknowledged && distributor.status === 'new'" 
+                                            class="btn-action-pill btn-ack-pill" 
+                                            (click)="acknowledgeLead(distributor)" 
+                                            title="Marcar como Visto / Enterado">
+                                        ✔ Visto
+                                    </button>
+                                    <button class="btn-action-pill btn-share-pill" 
+                                            (click)="copyLeadSummary(distributor)" 
+                                            title="Copiar Ficha Resumen (WhatsApp/Email)">
+                                        📋 Ficha
+                                    </button>
+                                    <button class="btn-action-pill btn-wa-pill" 
+                                            (click)="openWhatsApp(distributor)" 
+                                            title="Contactar por WhatsApp Directo">
+                                        📱 WA
+                                    </button>
+                                    <button class="btn-icon-ghost" (click)="openEditModal(distributor)"
+                                        [title]="'ADMIN.COMMON.EDIT' | translate">
+                                        ✏️
+                                    </button>
+                                </div>
                             </td>
                         </tr>
 

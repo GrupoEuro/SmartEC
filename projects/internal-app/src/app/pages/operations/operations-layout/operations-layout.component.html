@@ -1,5 +1,14 @@
 <div class="operations-layout theme-ops">
-    <aside class="sidebar bg-zinc-900 border-r border-zinc-800" [class.collapsed]="isSidebarCollapsed()">
+    <aside class="sidebar bg-zinc-900 border-r border-zinc-800"
+        [class.collapsed]="isSidebarCollapsed()"
+        [class.resizing]="isResizing()"
+        [style.width.px]="effectiveSidebarWidth()">
+        <!-- Interactive Drag-to-Resize Handle -->
+        <div class="sidebar-resizer"
+             (mousedown)="startResize($event)"
+             (dblclick)="resetSidebarWidth()"
+             title="Arrastra para ajustar el ancho · Doble clic para restablecer">
+        </div>
         <!-- Sidebar Header -->
         <div class="sidebar-header">
             <div class="header-content">
@@ -56,15 +65,15 @@
                         <ng-container *ngFor="let child of item.children">
                             <a [routerLink]="child.route" routerLinkActive="active-nav-item"
                                 class="nav-item flex items-center gap-3 px-3 py-2.5 rounded-lg text-zinc-400 hover:text-white hover:bg-zinc-800 transition-all group relative overflow-hidden ml-2"
-                                [title]="isSidebarCollapsed() ? (child.title | translate) : ''">
+                                [title]="(child.title | translate)">
                                 <app-icon [name]="child.icon" [size]="18"
-                                    class="group-hover:text-emerald-400 transition-colors relative z-10"></app-icon>
-                                <span class="font-medium text-sm whitespace-nowrap relative z-10"
+                                    class="group-hover:text-emerald-400 transition-colors relative z-10 shrink-0"></app-icon>
+                                <span class="font-medium text-sm truncate relative z-10 flex-1 min-w-0"
                                     [class.hidden]="isSidebarCollapsed()">{{ child.title | translate }}</span>
 
                                 <!-- Child Badge -->
                                 <span *ngIf="child.badge && !isSidebarCollapsed()"
-                                    class="ml-auto text-[10px] font-bold px-1.5 py-0.5 rounded text-white"
+                                    class="ml-auto shrink-0 text-[10px] font-bold px-1.5 py-0.5 rounded text-white"
                                     [ngClass]="child.badge.color || 'bg-blue-600'">
                                     {{ child.badge.text }}
                                 </span>
@@ -105,11 +114,17 @@
     </aside>
 
     <!-- Main Content Area -->
-    <main class="operations-content bg-zinc-950" [class.expanded]="isSidebarCollapsed()">
+    <main class="operations-content bg-zinc-950"
+        [class.expanded]="isSidebarCollapsed()"
+        [class.resizing]="isResizing()"
+        [style.margin-left.px]="effectiveSidebarWidth()">
         <header class="operations-header bg-zinc-800/80 backdrop-blur-md border-b border-zinc-700 text-white">
             <div class="spacer"></div>
 
             <div class="header-actions-group">
+                <!-- Notifications Center -->
+                <app-notification-bell></app-notification-bell>
+
                 <!-- Language Switcher -->
                 <div class="lang-switcher-wrapper" [class.open]="isLangMenuOpen">
                     <button class="lang-btn-ops" (click)="isLangMenuOpen = !isLangMenuOpen">
@@ -157,16 +172,20 @@
                             <span class="d-email">{{ user.email }}</span>
                         </div>
                         <div class="dropdown-divider"></div>
-                        <a href="https://www.importadoraeuro.com" target="_blank" rel="noopener"
-                            class="dropdown-item">
-                            <span class="icon"><app-icon name="globe" [size]="16"></app-icon></span>
-                            {{ 'ADMIN.GO_TO_WEBSITE' | translate }}
-                            <span style="margin-left:auto;font-size:0.7rem;opacity:0.35">↗</span>
-                        </a>
+                        <button class="dropdown-item" (click)="isProfileModalOpen = true; isUserMenuOpen = false">
+                            <span class="icon"><app-icon name="user" [size]="16"></app-icon></span>
+                            Editar Mi Perfil
+                        </button>
                         <a routerLink="/portal" class="dropdown-item"
                             (click)="isUserMenuOpen = false">
                             <span class="icon"><app-icon name="layout-dashboard" [size]="16"></app-icon></span>
                             {{ 'ADMIN.GO_TO_PORTAL' | translate }}
+                        </a>
+                        <a href="https://importadoraeuro.com" target="_blank" rel="noopener"
+                            class="dropdown-item">
+                            <span class="icon"><app-icon name="globe" [size]="16"></app-icon></span>
+                            {{ 'ADMIN.GO_TO_WEBSITE' | translate }}
+                            <span style="margin-left:auto;font-size:0.7rem;opacity:0.35">↗</span>
                         </a>
                         <div class="dropdown-divider"></div>
                         <button (click)="logout()" class="dropdown-item hover:bg-red-900/20 text-red-400">
@@ -185,3 +204,5 @@
         </div>
     </main>
 </div>
+
+<app-user-profile-modal [isOpen]="isProfileModalOpen" (close)="isProfileModalOpen = false"></app-user-profile-modal>

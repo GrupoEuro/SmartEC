@@ -15,15 +15,16 @@ export const operationsGuard: CanActivateFn = (route, state) => {
     return authService.userProfile$.pipe(
         take(1),
         map(profile => {
-            if (!profile) {
+            const effectiveProfile = authService.realAdminProfile?.() || profile;
+            if (!effectiveProfile) {
                 router.navigate(['/admin/login'], {
                     queryParams: { returnUrl: state.url }
                 });
                 return false;
             }
 
-            const allowedRoles = ['SUPER_ADMIN', 'ADMIN', 'OPERATIONS'];
-            if (allowedRoles.includes(profile.role)) {
+            const allowedRoles = ['SUPER_ADMIN', 'ADMIN', 'OPERATIONS', 'MANAGER', 'STAFF'];
+            if (allowedRoles.includes(effectiveProfile.role)) {
                 return true;
             }
 

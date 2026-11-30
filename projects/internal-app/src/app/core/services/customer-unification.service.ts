@@ -41,19 +41,20 @@ export class CustomerUnificationService {
         const customerMap = new Map<string, UnifiedCustomer>();
 
         for (const order of orders) {
-            // Identity Resolution Key: Email (Lowercased)
-            // Fallback: Phone or Name if email is missing (common in some POS scenarios)
-            const email = order.customer.email?.toLowerCase().trim();
-            if (!email) continue; // Skip anonymous/no-email orders for now
-
-            const key = email;
+            const anyOrder = order as any;
+            // Identity Resolution Key: Email (Lowercased), Phone, or Buyer ID/Name
+            const email = (order.customer?.email || anyOrder.userEmail || anyOrder.buyer?.email)?.toLowerCase().trim();
+            const phone = (order.customer?.phone || anyOrder.buyer?.phone || anyOrder.customerPhone)?.trim();
+            const displayName = order.customer?.name || anyOrder.userName || anyOrder.customerName || anyOrder.buyer?.nickname || email || phone || 'Cliente';
+            const key = email || phone || (anyOrder.userId ? `uid:${anyOrder.userId}` : anyOrder.buyer?.id ? `meli:${anyOrder.buyer.id}` : '');
+            if (!key) continue;
 
             if (!customerMap.has(key)) {
                 customerMap.set(key, {
-                    id: key, // Using email as temp ID
-                    displayName: order.customer.name,
-                    email: email,
-                    phone: order.customer.phone,
+                    id: key,
+                    displayName: displayName,
+                    email: email || '',
+                    phone: phone || '',
                     channels: [],
                     linkedIds: [],
                     totalLifetimeValue: 0,

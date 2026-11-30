@@ -7,6 +7,9 @@ import { OrderService } from '../../../core/services/order.service';
 import { ProductService } from '../../../core/services/product.service';
 import { firstValueFrom, forkJoin, take } from 'rxjs';
 
+import { ExcelExportService } from '../../../core/services/excel-export.service';
+import { ToastService } from '../../../core/services/toast.service';
+
 interface AnalysisProduct {
   id: string;
   name: string;
@@ -29,10 +32,44 @@ interface AnalysisProduct {
 export class AbcAnalysisComponent {
   private orderService = inject(OrderService);
   private productService = inject(ProductService);
+  private excelService = inject(ExcelExportService);
+  private toast = inject(ToastService);
 
   isLoading = signal(false);
+  isExporting = signal(false);
   lastUpdated = signal<Date | null>(null);
   analyzedProducts = signal<AnalysisProduct[]>([]);
+
+  async exportAbcToExcel() {
+    const products = this.analyzedProducts();
+    if (products.length === 0) {
+      this.toast.error('No hay datos del análisis ABC para exportar.');
+      return;
+    }
+
+    this.isExporting.set(true);
+    try {
+      const dataToExport = products.map(p => ({
+        'Clasificación ABC': p.class || 'N/A',
+        'SKU': p.sku || 'N/A',
+        'Nombre Producto': p.name || 'N/A',
+        'Ingresos Totales ($)': p.revenue || 0,
+        'Unidades Vendidas': p.units || 0,
+        'Stock Actual': p.currentStock || 0,
+        'Porcentaje Acumulado (%)': p.cumulativePercent ? `${p.cumulativePercent.toFixed(1)}%` : '0%',
+        'Última Venta': p.lastSale ? p.lastSale.toISOString().split('T')[0] : 'Sin Ventas'
+      }));
+
+      const dateStr = new Date().toISOString().split('T')[0];
+      await this.excelService.exportToExcel(dataToExport, `Analisis_ABC_Inventario_${dateStr}`, 'Clasificacion_ABC');
+      this.toast.success(`Se exportaron ${products.length} productos del Análisis ABC a Excel.`);
+    } catch (err) {
+      console.error('Export ABC error:', err);
+      this.toast.error('Error exportando análisis ABC a Excel.');
+    } finally {
+      this.isExporting.set(false);
+    }
+  }
 
   // Computed Stats
   stats = computed(() => {

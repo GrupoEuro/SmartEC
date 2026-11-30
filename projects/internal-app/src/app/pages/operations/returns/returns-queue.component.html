@@ -1,0 +1,607 @@
+<div class="returns-page-container">
+    <app-admin-page-header
+        title="Bandeja de Devoluciones y Garantías (RMA)"
+        subtitle="Autorización obligatoria por operador, control de logística inversa y dictamen técnico de llantas">
+    </app-admin-page-header>
+
+    <!-- Top KPI Stats Grid -->
+    <div class="stats-grid mb-6">
+        <div class="stat-card glass-panel" (click)="statusFilter.set('pending')" [class.active-stat]="statusFilter() === 'pending'">
+            <div class="stat-icon-wrapper bg-amber-500/10 text-amber-400 border border-amber-500/20">
+                <app-icon name="alert-triangle" [size]="24"></app-icon>
+            </div>
+            <div class="stat-content">
+                <div class="stat-label">Pendientes de Revisión</div>
+                <div class="stat-value text-amber-400 font-bold text-2xl flex items-center gap-2">
+                    {{ pendingCount() }}
+                    @if (pendingCount() > 0) {
+                        <span class="pulse-dot"></span>
+                    }
+                </div>
+                <div class="stat-hint">Requieren dictamen de operador</div>
+            </div>
+        </div>
+
+        <div class="stat-card glass-panel" (click)="statusFilter.set('transit')" [class.active-stat]="statusFilter() === 'transit'">
+            <div class="stat-icon-wrapper bg-sky-500/10 text-sky-400 border border-sky-500/20">
+                <app-icon name="truck" [size]="24"></app-icon>
+            </div>
+            <div class="stat-content">
+                <div class="stat-label">Autorizadas / En Tránsito</div>
+                <div class="stat-value text-sky-400 font-bold text-2xl">{{ inTransitCount() }}</div>
+                <div class="stat-hint">Guía emitida / Entrega en tienda</div>
+            </div>
+        </div>
+
+        <div class="stat-card glass-panel" (click)="statusFilter.set('warehouse')" [class.active-stat]="statusFilter() === 'warehouse'">
+            <div class="stat-icon-wrapper bg-blue-500/10 text-blue-400 border border-blue-500/20">
+                <app-icon name="package" [size]="24"></app-icon>
+            </div>
+            <div class="stat-content">
+                <div class="stat-label">En Inspección de Almacén</div>
+                <div class="stat-value text-blue-400 font-bold text-2xl">{{ warehouseCount() }}</div>
+                <div class="stat-hint">Verificación física de banda / DOT</div>
+            </div>
+        </div>
+
+        <div class="stat-card glass-panel" (click)="statusFilter.set('resolved')" [class.active-stat]="statusFilter() === 'resolved'">
+            <div class="stat-icon-wrapper bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
+                <app-icon name="check-circle" [size]="24"></app-icon>
+            </div>
+            <div class="stat-content">
+                <div class="stat-label">Resueltas / Reembolsadas</div>
+                <div class="stat-value text-emerald-400 font-bold text-2xl">{{ resolvedCount() }}</div>
+                <div class="stat-hint">Reingresadas o indemnizadas</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Filters & Action Bar -->
+    <div class="controls-panel glass-panel mb-6 p-4 flex flex-col md:flex-row gap-4 items-center justify-between">
+        <!-- Search -->
+        <div class="search-box-wrapper w-full md:w-96 relative">
+            <app-icon name="search" [size]="18" class="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400"></app-icon>
+            <input
+                type="text"
+                class="search-input w-full pl-10 pr-4 py-2.5 bg-slate-900/60 border border-slate-700/60 rounded-xl text-white placeholder-slate-400 focus:outline-none focus:border-indigo-500 transition-all text-sm"
+                placeholder="Buscar por RMA, Orden, Cliente o Teléfono..."
+                [ngModel]="searchQuery()"
+                (ngModelChange)="searchQuery.set($event)">
+        </div>
+
+        <!-- Filter Pills -->
+        <div class="filter-pills flex items-center gap-1.5 flex-wrap">
+            <button
+                class="pill-btn"
+                [class.active]="statusFilter() === 'all'"
+                (click)="statusFilter.set('all')">
+                Todas ({{ totalCount() }})
+            </button>
+            <button
+                class="pill-btn"
+                [class.active]="statusFilter() === 'pending'"
+                (click)="statusFilter.set('pending')">
+                ⚠️ Por Revisar ({{ pendingCount() }})
+            </button>
+            <button
+                class="pill-btn"
+                [class.active]="statusFilter() === 'transit'"
+                (click)="statusFilter.set('transit')">
+                🚚 En Tránsito ({{ inTransitCount() }})
+            </button>
+            <button
+                class="pill-btn"
+                [class.active]="statusFilter() === 'warehouse'"
+                (click)="statusFilter.set('warehouse')">
+                🔍 En Almacén ({{ warehouseCount() }})
+            </button>
+            <button
+                class="pill-btn"
+                [class.active]="statusFilter() === 'resolved'"
+                (click)="statusFilter.set('resolved')">
+                ✅ Resueltas ({{ resolvedCount() }})
+            </button>
+            <button
+                class="pill-btn"
+                [class.active]="statusFilter() === 'rejected'"
+                (click)="statusFilter.set('rejected')">
+                ❌ Rechazadas
+            </button>
+        </div>
+    </div>
+
+    <!-- Returns List Table / Cards -->
+    <div class="glass-panel overflow-hidden">
+        @if (isLoading()) {
+            <div class="p-16 text-center text-slate-400">
+                <div class="spinner-border mb-3 inline-block"></div>
+                <p>Cargando solicitudes de devolución...</p>
+            </div>
+        } @else if (filteredReturns().length === 0) {
+            <div class="p-16 text-center">
+                <app-icon name="check-circle" [size]="48" class="text-slate-600 mb-3 inline-block"></app-icon>
+                <h3 class="text-lg font-bold text-white mb-1">Sin solicitudes pendientes en esta vista</h3>
+                <p class="text-sm text-slate-400">No se encontraron devoluciones que coincidan con los filtros seleccionados.</p>
+            </div>
+        } @else {
+            <div class="overflow-x-auto">
+                <table class="w-full text-left border-collapse">
+                    <thead>
+                        <tr class="border-b border-slate-700/60 bg-slate-900/40 text-xs font-semibold uppercase tracking-wider text-slate-400">
+                            <th class="py-3.5 px-4">Solicitud / Orden</th>
+                            <th class="py-3.5 px-4">Canal</th>
+                            <th class="py-3.5 px-4">Cliente</th>
+                            <th class="py-3.5 px-4">Llantas Reclamadas</th>
+                            <th class="py-3.5 px-4">Motivo Principal</th>
+                            <th class="py-3.5 px-4">Evidencia</th>
+                            <th class="py-3.5 px-4">Monto</th>
+                            <th class="py-3.5 px-4">Estado</th>
+                            <th class="py-3.5 px-4 text-right">Acciones</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-800/60 text-sm">
+                        @for (ret of filteredReturns(); track ret.id) {
+                            <tr class="hover:bg-slate-800/30 transition-colors">
+                                <!-- RMA & Order -->
+                                <td class="py-4 px-4 font-mono">
+                                    <div class="font-bold text-indigo-400 text-sm flex items-center gap-1.5">
+                                        <app-icon name="rotate-ccw" [size]="14"></app-icon>
+                                        {{ ret.returnNumber }}
+                                    </div>
+                                    <a [routerLink]="['/operations/orders', ret.orderId]" class="text-xs text-slate-400 hover:text-white flex items-center gap-1 mt-1 transition-colors">
+                                        <app-icon name="external-link" [size]="12"></app-icon>
+                                        {{ ret.orderNumber }}
+                                    </a>
+                                </td>
+
+                                <!-- Channel -->
+                                <td class="py-4 px-4">
+                                    @if (ret.sourceChannel === 'on_behalf') {
+                                        <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-purple-500/10 text-purple-300 border border-purple-500/30">
+                                            <span>📞</span> Asistido
+                                        </span>
+                                    } @else {
+                                        <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-blue-500/10 text-blue-300 border border-blue-500/30">
+                                            <span>🌐</span> Tienda Web
+                                        </span>
+                                    }
+                                </td>
+
+                                <!-- Customer -->
+                                <td class="py-4 px-4">
+                                    <div class="font-medium text-white">{{ ret.customer.name }}</div>
+                                    <div class="text-xs text-slate-400">{{ ret.customer.phone || ret.customer.email }}</div>
+                                </td>
+
+                                <!-- Items -->
+                                <td class="py-4 px-4 max-w-xs">
+                                    @for (item of ret.items; track item.productId) {
+                                        <div class="mb-1 last:mb-0">
+                                            <span class="font-bold text-white text-xs">{{ item.quantity }}x</span>
+                                            <span class="text-slate-300 text-xs ml-1">{{ item.productName || item.sku }}</span>
+                                            @if (item.measure) {
+                                                <span class="badge-measure ml-1">{{ item.measure }}</span>
+                                            }
+                                        </div>
+                                    }
+                                </td>
+
+                                <!-- Reason -->
+                                <td class="py-4 px-4">
+                                    <span class="text-xs font-medium text-slate-300 block">
+                                        {{ getReasonLabel(ret.items[0].reason || 'WRONG_ITEM') }}
+                                    </span>
+                                    <span class="text-[11px] text-slate-500 block truncate max-w-[180px]">
+                                        {{ ret.items[0].notes || 'Sin notas adicionales' }}
+                                    </span>
+                                </td>
+
+                                <!-- Photos -->
+                                <td class="py-4 px-4">
+                                    @if (ret.photos && ret.photos.length > 0) {
+                                        <div class="flex items-center gap-1.5">
+                                            @for (photo of ret.photos.slice(0, 3); track $index) {
+                                                <img
+                                                    [src]="photo.url"
+                                                    alt="Evidencia"
+                                                    class="w-10 h-10 object-cover rounded-lg border border-slate-700 cursor-pointer hover:scale-110 hover:border-indigo-400 transition-all"
+                                                    (click)="openPhotoViewer(photo.url)">
+                                            }
+                                            @if (ret.photos.length > 3) {
+                                                <span class="text-xs font-bold text-slate-400 cursor-pointer" (click)="openDetailModal(ret)">
+                                                    +{{ ret.photos.length - 3 }}
+                                                </span>
+                                            }
+                                        </div>
+                                    } @else {
+                                        <span class="text-xs text-slate-500 italic">Sin fotos</span>
+                                    }
+                                </td>
+
+                                <!-- Amount -->
+                                <td class="py-4 px-4 font-bold text-white font-mono">
+                                    {{ formatCurrency(ret.totalRefundRequested) }}
+                                </td>
+
+                                <!-- Status Badge -->
+                                <td class="py-4 px-4">
+                                    <span class="status-badge" [ngClass]="getStatusClass(ret.status)">
+                                        {{ getStatusLabel(ret.status) }}
+                                    </span>
+                                    <div class="text-[11px] text-slate-500 mt-1">
+                                        {{ formatDate(ret.createdAt) }}
+                                    </div>
+                                </td>
+
+                                <!-- Actions Context Menu -->
+                                <td class="py-4 px-4 text-right">
+                                    <div class="flex items-center justify-end gap-2">
+                                        @if (ret.status === 'pending_review' || ret.status === 'info_needed') {
+                                            <button
+                                                class="btn-action-primary"
+                                                (click)="openReviewModal(ret)"
+                                                title="Autorizar o rechazar como operador">
+                                                <app-icon name="user-check" [size]="14"></app-icon>
+                                                <span>Dictaminar</span>
+                                            </button>
+                                        }
+
+                                        @if (ret.status === 'authorized' || ret.status === 'in_transit' || ret.status === 'received') {
+                                            <button
+                                                class="btn-action-warning"
+                                                (click)="openInspectModal(ret)"
+                                                title="Completar inspección técnica física en almacén">
+                                                <app-icon name="clipboard-check" [size]="14"></app-icon>
+                                                <span>Inspección</span>
+                                            </button>
+                                        }
+
+                                        @if (ret.status === 'inspected_approved') {
+                                            <button
+                                                class="btn-action-success"
+                                                (click)="openResolveModal(ret)"
+                                                title="Procesar reembolso o liquidación">
+                                                <app-icon name="dollar-sign" [size]="14"></app-icon>
+                                                <span>Liquidar</span>
+                                            </button>
+                                        }
+
+                                        <button
+                                            class="btn-action-ghost"
+                                            (click)="openDetailModal(ret)"
+                                            title="Ver historial y auditoría completa">
+                                            <app-icon name="eye" [size]="15"></app-icon>
+                                        </button>
+                                    </div>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════════════════════ -->
+<!-- MODAL 1: REVISIÓN DE OPERADOR HUMANO (GATEKEEPER) -->
+<!-- ═══════════════════════════════════════════════════════════════════════════ -->
+@if (activeModal() === 'review' && selectedReturn()) {
+    <div class="modal-backdrop" (click)="closeModal()">
+        <div class="modal-card glass-panel" (click)="$event.stopPropagation()">
+            <div class="modal-header border-b border-slate-700/60 pb-3 flex items-center justify-between">
+                <div>
+                    <h3 class="text-lg font-bold text-white flex items-center gap-2">
+                        <app-icon name="user-check" [size]="20" class="text-amber-400"></app-icon>
+                        Dictamen de Operador Humano: {{ selectedReturn()!.returnNumber }}
+                    </h3>
+                    <p class="text-xs text-slate-400">Orden {{ selectedReturn()!.orderNumber }} • Cliente: {{ selectedReturn()!.customer.name }}</p>
+                </div>
+                <button class="text-slate-400 hover:text-white" (click)="closeModal()">✕</button>
+            </div>
+
+            <form [formGroup]="reviewForm" (ngSubmit)="submitReview()" class="p-4 space-y-4">
+                <!-- Decision selector -->
+                <div>
+                    <label class="block text-xs font-semibold uppercase tracking-wider text-slate-300 mb-2">Decisión del Operador</label>
+                    <div class="grid grid-cols-3 gap-3">
+                        <label class="radio-card" [class.selected]="reviewForm.get('decision')?.value === 'approved'">
+                            <input type="radio" formControlName="decision" value="approved" class="hidden">
+                            <span class="text-emerald-400 font-bold text-sm block">✅ Autorizar Retorno</span>
+                            <span class="text-[11px] text-slate-400">Procede devolución física</span>
+                        </label>
+                        <label class="radio-card" [class.selected]="reviewForm.get('decision')?.value === 'info_needed'">
+                            <input type="radio" formControlName="decision" value="info_needed" class="hidden">
+                            <span class="text-purple-400 font-bold text-sm block">📸 Pedir Fotos</span>
+                            <span class="text-[11px] text-slate-400">Requiere mejor evidencia</span>
+                        </label>
+                        <label class="radio-card" [class.selected]="reviewForm.get('decision')?.value === 'rejected'">
+                            <input type="radio" formControlName="decision" value="rejected" class="hidden">
+                            <span class="text-rose-400 font-bold text-sm block">❌ Rechazar</span>
+                            <span class="text-[11px] text-slate-400">Fuera de política / improcedente</span>
+                        </label>
+                    </div>
+                </div>
+
+                @if (reviewForm.get('decision')?.value === 'approved') {
+                    <div class="grid grid-cols-2 gap-4">
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-300 mb-1">Resolución Prevista</label>
+                            <select formControlName="resolutionType" class="form-select w-full bg-slate-900 border border-slate-700 rounded-lg p-2 text-sm text-white">
+                                <option value="refund">Reembolso Monetario (Mercado Pago / SPEI)</option>
+                                <option value="exchange">Cambio por otra medida / modelo</option>
+                                <option value="store_credit">Nota de Crédito (Saldo a Favor)</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-300 mb-1">Método de Retorno Físico</label>
+                            <select formControlName="shippingMethod" class="form-select w-full bg-slate-900 border border-slate-700 rounded-lg p-2 text-sm text-white">
+                                <option value="carrier_return">Paquetería (Guía Skydropx)</option>
+                                <option value="store_dropoff">Entrega en Sucursal San Luis Potosí</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    @if (reviewForm.get('shippingMethod')?.value === 'carrier_return') {
+                        <div class="grid grid-cols-2 gap-4">
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-300 mb-1">Número de Guía (Tracking)</label>
+                                <input type="text" formControlName="trackingNumber" placeholder="Ej. 9876543210" class="w-full bg-slate-900 border border-slate-700 rounded-lg p-2 text-sm text-white">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-300 mb-1">Paquetería</label>
+                                <input type="text" formControlName="carrier" placeholder="Estafeta, FedEx, DHL" class="w-full bg-slate-900 border border-slate-700 rounded-lg p-2 text-sm text-white">
+                            </div>
+                        </div>
+                    } @else {
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-300 mb-1">Sucursal de Entrega</label>
+                            <select formControlName="branchId" class="form-select w-full bg-slate-900 border border-slate-700 rounded-lg p-2 text-sm text-white">
+                                <option value="SLP-01">San Luis Potosí — Matriz Juárez</option>
+                                <option value="SLP-02">San Luis Potosí — Av. Carranza</option>
+                                <option value="CEDIS-01">CEDIS Central Eurollantas</option>
+                            </select>
+                        </div>
+                    }
+                }
+
+                <!-- Dictamen note -->
+                <div>
+                    <label class="block text-xs font-semibold uppercase tracking-wider text-slate-300 mb-1">
+                        Fundamento Técnico y Notas del Asesor (Obligatorio)
+                    </label>
+                    <textarea
+                        formControlName="decisionNote"
+                        rows="3"
+                        class="w-full bg-slate-900 border border-slate-700 rounded-lg p-2.5 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500"
+                        placeholder="Describe la justificación comercial/técnica para autorizar, requerir más fotos o rechazar la devolución..."></textarea>
+                </div>
+
+                <div class="modal-footer flex items-center justify-end gap-3 pt-3 border-t border-slate-700/60">
+                    <button type="button" class="btn-ghost" (click)="closeModal()" [disabled]="isActionLoading()">Cancelar</button>
+                    <button type="submit" class="btn-primary" [disabled]="reviewForm.invalid || isActionLoading()">
+                        @if (isActionLoading()) { Guardando... } @else { Confirmar Dictamen de Operador }
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+}
+
+<!-- ═══════════════════════════════════════════════════════════════════════════ -->
+<!-- MODAL 2: INSPECCIÓN FÍSICA EN ALMACÉN -->
+<!-- ═══════════════════════════════════════════════════════════════════════════ -->
+@if (activeModal() === 'inspect' && selectedReturn()) {
+    <div class="modal-backdrop" (click)="closeModal()">
+        <div class="modal-card glass-panel" (click)="$event.stopPropagation()">
+            <div class="modal-header border-b border-slate-700/60 pb-3 flex items-center justify-between">
+                <div>
+                    <h3 class="text-lg font-bold text-white flex items-center gap-2">
+                        <app-icon name="clipboard-check" [size]="20" class="text-sky-400"></app-icon>
+                        Inspección Técnica en Almacén: {{ selectedReturn()!.returnNumber }}
+                    </h3>
+                    <p class="text-xs text-slate-400">Verificación de banda, profundidad y montaje de la llanta arribada</p>
+                </div>
+                <button class="text-slate-400 hover:text-white" (click)="closeModal()">✕</button>
+            </div>
+
+            <form [formGroup]="inspectionForm" (ngSubmit)="submitInspection()" class="p-4 space-y-4">
+                <div>
+                    <label class="block text-xs font-semibold uppercase tracking-wider text-slate-300 mb-2">Resultado del Peritaje</label>
+                    <div class="grid grid-cols-3 gap-3">
+                        <label class="radio-card" [class.selected]="inspectionForm.get('result')?.value === 'RESTOCK_NEW'">
+                            <input type="radio" formControlName="result" value="RESTOCK_NEW" class="hidden">
+                            <span class="text-emerald-400 font-bold text-sm block">📦 Apto Reingreso Stock</span>
+                            <span class="text-[11px] text-slate-400">Llanta intacta sin rodar</span>
+                        </label>
+                        <label class="radio-card" [class.selected]="inspectionForm.get('result')?.value === 'SCRAP_WARRANTY'">
+                            <input type="radio" formControlName="result" value="SCRAP_WARRANTY" class="hidden">
+                            <span class="text-amber-400 font-bold text-sm block">🛡️ Garantía de Fábrica</span>
+                            <span class="text-[11px] text-slate-400">Defecto avalado para Scrap</span>
+                        </label>
+                        <label class="radio-card" [class.selected]="inspectionForm.get('result')?.value === 'REJECTED_DAMAGED'">
+                            <input type="radio" formControlName="result" value="REJECTED_DAMAGED" class="hidden">
+                            <span class="text-rose-400 font-bold text-sm block">❌ Daño por Uso / Rechazo</span>
+                            <span class="text-[11px] text-slate-400">Llanta rodada o ponchada</span>
+                        </label>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-2 gap-4">
+                    <div class="bg-slate-900/60 p-3 rounded-lg border border-slate-700">
+                        <label class="flex items-center gap-2 cursor-pointer">
+                            <input type="checkbox" formControlName="tireWasMounted" class="rounded text-indigo-500 w-4 h-4">
+                            <span class="text-sm font-semibold text-white">¿La llanta fue montada en el rin?</span>
+                        </label>
+                        <p class="text-xs text-slate-400 mt-1">Revisa marcas de lubricante o uña de desmontadora en la ceja.</p>
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-300 mb-1">Profundidad Residual de Piso (mm)</label>
+                        <input type="number" formControlName="residualTreadDepthMm" step="0.1" class="w-full bg-slate-900 border border-slate-700 rounded-lg p-2 text-sm text-white">
+                        <small class="text-xs text-slate-500">Llanta nueva típica: 7.5 - 9.0 mm</small>
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-semibold uppercase tracking-wider text-slate-300 mb-1">Notas de Inspección Almacén (Obligatorio)</label>
+                    <textarea
+                        formControlName="notes"
+                        rows="3"
+                        class="w-full bg-slate-900 border border-slate-700 rounded-lg p-2.5 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500"
+                        placeholder="Anota lote DOT verificado, estado físico de la ceja y si ingresa a rack o a área de scrap..."></textarea>
+                </div>
+
+                <div class="modal-footer flex items-center justify-end gap-3 pt-3 border-t border-slate-700/60">
+                    <button type="button" class="btn-ghost" (click)="closeModal()" [disabled]="isActionLoading()">Cancelar</button>
+                    <button type="submit" class="btn-primary" [disabled]="inspectionForm.invalid || isActionLoading()">
+                        @if (isActionLoading()) { Guardando... } @else { Registrar Dictamen de Almacén }
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+}
+
+<!-- ═══════════════════════════════════════════════════════════════════════════ -->
+<!-- MODAL 3: RESOLUCIÓN FINANCIERA & REEMBOLSO -->
+<!-- ═══════════════════════════════════════════════════════════════════════════ -->
+@if (activeModal() === 'resolve' && selectedReturn()) {
+    <div class="modal-backdrop" (click)="closeModal()">
+        <div class="modal-card glass-panel" (click)="$event.stopPropagation()">
+            <div class="modal-header border-b border-slate-700/60 pb-3 flex items-center justify-between">
+                <div>
+                    <h3 class="text-lg font-bold text-white flex items-center gap-2">
+                        <app-icon name="dollar-sign" [size]="20" class="text-emerald-400"></app-icon>
+                        Liquidación Financiera: {{ selectedReturn()!.returnNumber }}
+                    </h3>
+                    <p class="text-xs text-slate-400">Orden {{ selectedReturn()!.orderNumber }} • Monto solicitado: {{ formatCurrency(selectedReturn()!.totalRefundRequested) }}</p>
+                </div>
+                <button class="text-slate-400 hover:text-white" (click)="closeModal()">✕</button>
+            </div>
+
+            <form [formGroup]="resolutionForm" (ngSubmit)="submitResolution()" class="p-4 space-y-4">
+                <div>
+                    <label class="block text-xs font-semibold text-slate-300 mb-1">Tipo de Resolución</label>
+                    <select formControlName="resolutionType" class="form-select w-full bg-slate-900 border border-slate-700 rounded-lg p-2.5 text-sm text-white">
+                        <option value="refund">Reembolso a Tarjeta / Cuenta (Mercado Pago o SPEI)</option>
+                        <option value="exchange">Orden de Reemplazo (Cambio físico)</option>
+                        <option value="store_credit">Nota de Crédito SAT (CFDI Egreso)</option>
+                    </select>
+                </div>
+
+                <div class="grid grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-300 mb-1">Monto Base de Llantas Devueltas</label>
+                        <input type="number" formControlName="refundAmount" class="w-full bg-slate-900 border border-slate-700 rounded-lg p-2 text-sm text-white">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-300 mb-1">Cuota de Reabastecimiento (Restock Fee)</label>
+                        <input type="number" formControlName="restockFee" class="w-full bg-slate-900 border border-slate-700 rounded-lg p-2 text-sm text-white">
+                    </div>
+                </div>
+
+                <div class="p-3 bg-emerald-500/10 border border-emerald-500/30 rounded-xl flex items-center justify-between">
+                    <span class="text-sm font-semibold text-emerald-300">Monto Neto a Desembolsar:</span>
+                    <span class="text-lg font-bold text-emerald-400 font-mono">
+                        {{ formatCurrency((resolutionForm.get('refundAmount')?.value || 0) - (resolutionForm.get('restockFee')?.value || 0)) }}
+                    </span>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-semibold text-slate-300 mb-1">Notas Contables / Auditoría</label>
+                    <textarea formControlName="notes" rows="2" class="w-full bg-slate-900 border border-slate-700 rounded-lg p-2 text-sm text-white" placeholder="Ej. Aprobado por Gerencia, transferencia ejecutada o reembolso MP solicitado..."></textarea>
+                </div>
+
+                <div class="modal-footer flex items-center justify-end gap-3 pt-3 border-t border-slate-700/60">
+                    <button type="button" class="btn-ghost" (click)="closeModal()" [disabled]="isActionLoading()">Cancelar</button>
+                    <button type="submit" class="btn-primary" [disabled]="resolutionForm.invalid || isActionLoading()">
+                        @if (isActionLoading()) { Procesando... } @else { Ejecutar y Cerrar Devolución }
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+}
+
+<!-- ═══════════════════════════════════════════════════════════════════════════ -->
+<!-- MODAL 4: DETALLE & AUDITORÍA COMPLETA -->
+<!-- ═══════════════════════════════════════════════════════════════════════════ -->
+@if (activeModal() === 'detail' && selectedReturn()) {
+    <div class="modal-backdrop" (click)="closeModal()">
+        <div class="modal-card glass-panel max-w-2xl" (click)="$event.stopPropagation()">
+            <div class="modal-header border-b border-slate-700/60 pb-3 flex items-center justify-between">
+                <div>
+                    <h3 class="text-lg font-bold text-white flex items-center gap-2">
+                        <app-icon name="file-text" [size]="20" class="text-indigo-400"></app-icon>
+                        Detalle y Trazabilidad RMA: {{ selectedReturn()!.returnNumber }}
+                    </h3>
+                    <p class="text-xs text-slate-400">Orden {{ selectedReturn()!.orderNumber }} • Estado: {{ getStatusLabel(selectedReturn()!.status) }}</p>
+                </div>
+                <button class="text-slate-400 hover:text-white" (click)="closeModal()">✕</button>
+            </div>
+
+            <div class="p-4 space-y-4 max-h-[70vh] overflow-y-auto">
+                <!-- Items list -->
+                <div class="bg-slate-900/50 p-3 rounded-xl border border-slate-800">
+                    <h4 class="text-xs font-bold uppercase text-slate-400 mb-2">Artículos Reclamados</h4>
+                    @for (item of selectedReturn()!.items; track item.productId) {
+                        <div class="flex justify-between items-center py-1.5 border-b border-slate-800 last:border-b-0 text-sm">
+                            <div>
+                                <span class="font-bold text-white">{{ item.quantity }}x</span>
+                                <span class="text-slate-200 ml-1">{{ item.productName }}</span>
+                                <span class="badge-measure ml-1">{{ item.measure }}</span>
+                            </div>
+                            <span class="font-mono text-white">{{ formatCurrency(item.unitPrice * item.quantity) }}</span>
+                        </div>
+                    }
+                </div>
+
+                <!-- Photos Grid -->
+                @if (selectedReturn()!.photos && selectedReturn()!.photos.length > 0) {
+                    <div>
+                        <h4 class="text-xs font-bold uppercase text-slate-400 mb-2">Evidencias Fotográficas ({{ selectedReturn()!.photos.length }})</h4>
+                        <div class="grid grid-cols-4 gap-2">
+                            @for (photo of selectedReturn()!.photos; track $index) {
+                                <img [src]="photo.url" alt="Foto" class="w-full h-24 object-cover rounded-lg border border-slate-700 cursor-pointer hover:scale-105 transition-all" (click)="openPhotoViewer(photo.url)">
+                            }
+                        </div>
+                    </div>
+                }
+
+                <!-- Timeline History -->
+                <div>
+                    <h4 class="text-xs font-bold uppercase text-slate-400 mb-2">Línea de Tiempo y Auditoría</h4>
+                    <div class="space-y-2 border-l-2 border-slate-700 pl-3">
+                        @for (h of selectedReturn()!.history; track $index) {
+                            <div class="text-xs">
+                                <div class="font-bold text-white flex items-center gap-1.5">
+                                    <span class="status-badge text-[10px]" [ngClass]="getStatusClass(h.status)">{{ getStatusLabel(h.status) }}</span>
+                                    <span>por {{ h.actor.displayName || 'Sistema' }}</span>
+                                    <span class="text-slate-500 text-[10px]">{{ formatDate(h.timestamp) }}</span>
+                                </div>
+                                <p class="text-slate-400 mt-0.5">{{ h.note }}</p>
+                            </div>
+                        }
+                    </div>
+                </div>
+            </div>
+
+            <div class="modal-footer flex items-center justify-end p-3 border-t border-slate-700/60">
+                <button type="button" class="btn-primary" (click)="closeModal()">Cerrar</button>
+            </div>
+        </div>
+    </div>
+}
+
+<!-- ═══════════════════════════════════════════════════════════════════════════ -->
+<!-- MODAL 5: VISOR DE FOTOS FULLSCREEN -->
+<!-- ═══════════════════════════════════════════════════════════════════════════ -->
+@if (activeModal() === 'photo' && selectedPhotoUrl()) {
+    <div class="modal-backdrop z-50 flex items-center justify-center p-4" (click)="closeModal()">
+        <div class="relative max-w-4xl max-h-[90vh]" (click)="$event.stopPropagation()">
+            <img [src]="selectedPhotoUrl()" alt="Evidencia en tamaño completo" class="max-w-full max-h-[85vh] rounded-xl shadow-2xl border border-slate-700 object-contain">
+            <button class="absolute top-2 right-2 bg-slate-900/80 text-white rounded-full w-8 h-8 flex items-center justify-center hover:bg-slate-800" (click)="closeModal()">✕</button>
+        </div>
+    </div>
+}

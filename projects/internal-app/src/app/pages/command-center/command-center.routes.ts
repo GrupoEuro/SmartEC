@@ -14,6 +14,11 @@ export const commandCenterRoutes: Routes = [
                 pathMatch: 'full'
             },
             {
+                path: 'executive',
+                redirectTo: 'dashboard',
+                pathMatch: 'full'
+            },
+            {
                 path: 'dashboard',
                 loadComponent: () => import('./dashboard/command-center-dashboard.component')
                     .then(m => m.CommandCenterDashboardComponent),

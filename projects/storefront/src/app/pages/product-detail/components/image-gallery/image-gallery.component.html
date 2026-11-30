@@ -3,10 +3,13 @@
     <div class="main-image-wrapper">
         <div class="main-image" #mainImgContainer (mousemove)="onMouseMove($event)" (mouseleave)="onMouseLeave()"
             (click)="openLightbox(selectedImageIndex)">
-            <img [src]="images[selectedImageIndex] || 'assets/images/euro-logo-new.png'" [alt]="productName" width="600"
+            <img [src]="images[selectedImageIndex] || 'assets/images/euro-logo-new.webp'" [alt]="productName" width="600"
                 height="600" class="hero-img">
 
-            <div class="zoom-hint" *ngIf="!showZoom">🔍 Click to expand</div>
+            <div class="zoom-hint" *ngIf="!showZoom">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="display:inline-block; vertical-align:middle; margin-right:4px;"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+                Click para ampliar
+            </div>
         </div>
 
         <!-- Flyout Zoom Window -->

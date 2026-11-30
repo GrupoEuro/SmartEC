@@ -122,23 +122,60 @@ export class ProductListComponent implements OnInit {
         );
     }
 
+    parseDate(value: any): Date {
+        if (!value) return new Date(0);
+        if (value instanceof Date) return value;
+        if (typeof value.toDate === 'function') return value.toDate();
+        if (typeof value.seconds === 'number') return new Date(value.seconds * 1000);
+        const parsed = new Date(value);
+        return isNaN(parsed.getTime()) ? new Date(0) : parsed;
+    }
+
+    formatDate(value: any): string {
+        const d = this.parseDate(value);
+        if (d.getTime() === 0) return '—';
+        return d.toLocaleDateString('es-MX', {
+            day: '2-digit',
+            month: 'short',
+            year: 'numeric'
+        });
+    }
+
     applyFilters(products: Product[]): Product[] {
         let filtered = products;
 
-        // Search filter
-        if (this.searchTerm.trim()) {
-            const searchLower = this.searchTerm.toLowerCase();
-            filtered = filtered.filter(p =>
-                p.name.en.toLowerCase().includes(searchLower) ||
-                p.name.es.toLowerCase().includes(searchLower) ||
-                p.brand.toLowerCase().includes(searchLower) ||
-                p.sku.toLowerCase().includes(searchLower)
-            );
+        // Search filter with safe accent-insensitive matching
+        if (this.searchTerm && this.searchTerm.trim()) {
+            const rawSearch = this.searchTerm.trim().toLowerCase();
+            const searchLower = rawSearch.normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+
+            filtered = filtered.filter(p => {
+                const nameEn = (typeof p.name === 'string' ? p.name : (p.name?.en || '')).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+                const nameEs = (typeof p.name === 'string' ? p.name : (p.name?.es || '')).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+                const brand = (p.brand || '').toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+                const sku = (p.sku || '').toLowerCase();
+                const category = (p.category || p.categoryId || '').toLowerCase();
+                const descriptionEn = (typeof p.description === 'string' ? p.description : (p.description?.en || '')).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+                const descriptionEs = (typeof p.description === 'string' ? p.description : (p.description?.es || '')).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+                
+                // Specifications matching (e.g. 205/55R16, width, aspect ratio, diameter)
+                const specs = (p.specifications || {}) as Record<string, any>;
+                const specString = `${specs['width'] || ''}/${specs['aspectRatio'] || ''}R${specs['diameter'] || ''} ${specs['loadIndex'] || ''}${specs['speedRating'] || ''}`.toLowerCase();
+
+                return nameEn.includes(searchLower) ||
+                       nameEs.includes(searchLower) ||
+                       brand.includes(searchLower) ||
+                       sku.includes(searchLower) ||
+                       category.includes(searchLower) ||
+                       descriptionEn.includes(searchLower) ||
+                       descriptionEs.includes(searchLower) ||
+                       specString.includes(searchLower);
+            });
         }
 
         // Category filter
         if (this.selectedCategory) {
-            filtered = filtered.filter(p => p.categoryId === this.selectedCategory);
+            filtered = filtered.filter(p => p.categoryId === this.selectedCategory || p.category === this.selectedCategory);
         }
 
         // Brand filter
@@ -182,7 +219,9 @@ export class ProductListComponent implements OnInit {
 
             switch (this.sortField) {
                 case 'name':
-                    comparison = a.name.en.localeCompare(b.name.en);
+                    const nameA = typeof a.name === 'string' ? a.name : (a.name?.es || a.name?.en || '');
+                    const nameB = typeof b.name === 'string' ? b.name : (b.name?.es || b.name?.en || '');
+                    comparison = nameA.localeCompare(nameB);
                     break;
                 case 'price':
                     comparison = a.price - b.price;
@@ -191,8 +230,8 @@ export class ProductListComponent implements OnInit {
                     comparison = a.stockQuantity - b.stockQuantity;
                     break;
                 case 'date':
-                    const dateA = a.createdAt instanceof Date ? a.createdAt : new Date();
-                    const dateB = b.createdAt instanceof Date ? b.createdAt : new Date();
+                    const dateA = this.parseDate(a.createdAt || a.updatedAt);
+                    const dateB = this.parseDate(b.createdAt || b.updatedAt);
                     comparison = dateA.getTime() - dateB.getTime();
                     break;
             }
@@ -201,6 +240,28 @@ export class ProductListComponent implements OnInit {
         });
 
         return sorted;
+    }
+
+    getCategoryName(product: Product, categories: Category[] | null): string {
+        let catName = product.category;
+        if (!catName && product.categoryId && categories) {
+            const found = categories.find(c => c.id === product.categoryId);
+            if (found) {
+                catName = found.name?.es || found.name?.en || found.slug;
+            }
+        }
+        if (!catName || catName.toLowerCase() === 'neumáticos' || catName.toLowerCase() === 'neumaticos' || catName.toLowerCase() === 'tires') {
+            return 'Llantas';
+        }
+        return catName;
+    }
+
+    getCategoryBadgeAttr(product: Product): string {
+        const cat = (product.category || '').toLowerCase();
+        if (!cat || cat === 'neumáticos' || cat === 'neumaticos' || cat === 'tires' || cat === 'llantas') {
+            return 'Llantas';
+        }
+        return product.category || 'Llantas';
     }
 
     applyPagination(products: Product[]): Product[] {

@@ -1,94 +1,112 @@
 <div class="panel-overlay" *ngIf="isOpen" (click)="close()">
-    <div class="panel-content" (click)="$event.stopPropagation()">
+    <div class="panel-content bg-zinc-950/95 backdrop-blur-xl border-l border-zinc-800/80 text-white shadow-2xl" (click)="$event.stopPropagation()">
         <!-- Header -->
-        <div class="panel-header">
-            <h2>{{ 'OPERATIONS.CUSTOMERS.CUSTOMER_DETAILS' | translate }}</h2>
-            <button class="btn-close" (click)="close()" aria-label="Close">✕</button>
+        <div class="panel-header px-6 py-4 border-b border-zinc-800/80 bg-zinc-900/60 flex items-center justify-between">
+            <div class="flex items-center gap-2">
+                <app-icon name="user" [size]="18" class="text-blue-400"></app-icon>
+                <h2 class="text-base font-bold text-white tracking-wide">Resumen de Cliente</h2>
+            </div>
+            <button class="w-8 h-8 rounded-full bg-zinc-800/60 hover:bg-zinc-700 text-zinc-400 hover:text-white flex items-center justify-center transition-colors cursor-pointer" (click)="close()" aria-label="Close">
+                ✕
+            </button>
         </div>
 
         <!-- Loading State -->
-        <div class="panel-body" *ngIf="isLoading">
-            <div class="loading-state">
-                <div class="spinner"></div>
-                <p>{{ 'OPERATIONS.CUSTOMERS.LOADING' | translate }}</p>
+        <div class="panel-body p-6" *ngIf="isLoading">
+            <div class="flex flex-col items-center justify-center py-16 text-zinc-400 gap-3">
+                <div class="w-10 h-10 border-3 border-blue-500/30 border-t-blue-500 rounded-full animate-spin"></div>
+                <p class="text-sm">Cargando expediente...</p>
             </div>
         </div>
 
         <!-- Error State -->
-        <div class="panel-body" *ngIf="error && !isLoading">
-            <div class="error-state">
-                <span class="error-icon">⚠️</span>
-                <p>{{ error }}</p>
-                <button class="btn-secondary" (click)="loadCustomerData()">
-                    {{ 'OPERATIONS.CUSTOMERS.RETRY' | translate }}
+        <div class="panel-body p-6" *ngIf="error && !isLoading">
+            <div class="flex flex-col items-center justify-center py-12 text-center text-rose-400 gap-3">
+                <app-icon name="alert-triangle" [size]="32"></app-icon>
+                <p class="text-sm font-medium">{{ error }}</p>
+                <button class="px-4 py-2 bg-zinc-800 hover:bg-zinc-700 text-white rounded-lg text-xs font-semibold transition-colors" (click)="loadCustomerData()">
+                    Reintentar
                 </button>
             </div>
         </div>
 
         <!-- Content -->
-        <div class="panel-body" *ngIf="!isLoading && !error && customer">
+        <div class="panel-body p-6 space-y-6 overflow-y-auto flex-1" *ngIf="!isLoading && !error && customer">
             <!-- Customer Profile -->
-            <div class="profile-section">
-                <div class="profile-header">
-                    <div class="avatar-large" *ngIf="!customer.photoURL">
-                        {{ (customer.displayName || customer.email || '?').charAt(0) | uppercase }}
-                    </div>
-                    <img *ngIf="customer.photoURL" [src]="customer.photoURL" class="avatar-large" alt="Avatar">
-                    <div class="profile-info">
-                        <h3>{{ customer.displayName || 'Guest' }}</h3>
-                        <p class="email">{{ customer.email }}</p>
-                        <p class="phone" *ngIf="customer.phone">📞 {{ customer.phone }}</p>
-                    </div>
+            <div class="profile-card bg-zinc-900/50 p-4 rounded-xl border border-zinc-800/80 flex items-center gap-4">
+                <div class="w-12 h-12 rounded-full bg-gradient-to-br from-blue-600 to-indigo-600 flex items-center justify-center text-lg font-bold text-white shadow-md flex-shrink-0" *ngIf="!customer.photoURL">
+                    {{ (customer.displayName || customer.email || '?').charAt(0) | uppercase }}
+                </div>
+                <img *ngIf="customer.photoURL" [src]="customer.photoURL" class="w-12 h-12 rounded-full object-cover border border-zinc-700 flex-shrink-0" alt="Avatar">
+                <div class="profile-info overflow-hidden">
+                    <h3 class="font-bold text-white text-base truncate">{{ customer.displayName || 'Sin nombre registrado' }}</h3>
+                    <p class="text-xs text-zinc-400 font-mono truncate mt-0.5">{{ customer.email }}</p>
+                    <p class="text-xs text-blue-400 mt-1 flex items-center gap-1 font-medium" *ngIf="customer.phone">
+                        <app-icon name="phone" [size]="12"></app-icon>
+                        {{ customer.phone }}
+                    </p>
                 </div>
             </div>
 
-            <!-- Quick Stats -->
-            <div class="stats-grid">
-                <div class="stat-card">
-                    <div class="stat-icon">📦</div>
-                    <div class="stat-info">
-                        <div class="stat-value">{{ customer.stats?.totalOrders || 0 }}</div>
-                        <div class="stat-label">{{ 'OPERATIONS.CUSTOMERS.TOTAL_ORDERS' | translate }}</div>
+            <!-- Quick Stats Grid -->
+            <div class="grid grid-cols-2 gap-3">
+                <div class="bg-zinc-900/60 p-4 rounded-xl border border-zinc-800/80">
+                    <div class="flex items-center justify-between text-zinc-500 mb-1">
+                        <span class="text-[11px] font-bold uppercase tracking-wider">TOTAL PEDIDOS</span>
+                        <app-icon name="package" [size]="15" class="text-blue-400"></app-icon>
                     </div>
+                    <div class="text-2xl font-bold text-white">{{ customer.stats?.totalOrders || 0 }}</div>
                 </div>
-                <div class="stat-card">
-                    <div class="stat-icon">💰</div>
-                    <div class="stat-info">
-                        <div class="stat-value">{{ formatCurrency(customer.stats?.totalSpend || 0) }}</div>
-                        <div class="stat-label">{{ 'OPERATIONS.CUSTOMERS.TOTAL_SPEND' | translate }}</div>
+
+                <div class="bg-zinc-900/60 p-4 rounded-xl border border-zinc-800/80">
+                    <div class="flex items-center justify-between text-zinc-500 mb-1">
+                        <span class="text-[11px] font-bold uppercase tracking-wider">GASTO TOTAL</span>
+                        <app-icon name="dollar-sign" [size]="15" class="text-emerald-400"></app-icon>
                     </div>
+                    <div class="text-xl font-bold text-emerald-400 font-mono">{{ formatCurrency(customer.stats?.totalSpend || 0) }}</div>
                 </div>
             </div>
 
-            <!-- Recent Orders -->
-            <div class="section">
-                <h4>{{ 'OPERATIONS.CUSTOMERS.RECENT_ORDERS' | translate }}</h4>
-                <div class="orders-list" *ngIf="recentOrders.length > 0">
-                    <div class="order-item" *ngFor="let order of recentOrders" (click)="viewOrder(order.id!)">
-                        <div class="order-header">
-                            <span class="order-number">#{{ order.orderNumber }}</span>
-                            <span class="order-status" [ngClass]="getStatusBadgeClass(order.status)">
-                                {{ 'OPERATIONS.ORDERS.STATUS.' + order.status.toUpperCase() | translate }}
+            <!-- Recent Orders Section -->
+            <div class="space-y-3">
+                <div class="flex items-center justify-between">
+                    <h4 class="text-xs font-bold uppercase tracking-wider text-zinc-400 flex items-center gap-1.5">
+                        <app-icon name="shopping-bag" [size]="14" class="text-zinc-500"></app-icon>
+                        Pedidos Recientes
+                    </h4>
+                    <span class="text-[10px] bg-zinc-800 px-2 py-0.5 rounded-full text-zinc-400 font-mono">{{ recentOrders.length }}</span>
+                </div>
+
+                <div class="space-y-2" *ngIf="recentOrders.length > 0">
+                    <div *ngFor="let order of recentOrders" (click)="viewOrder(order.id!)"
+                        class="p-3 bg-zinc-900/40 hover:bg-zinc-800/60 rounded-xl border border-zinc-800/60 hover:border-zinc-700 transition-all cursor-pointer group">
+                        <div class="flex items-center justify-between mb-1.5">
+                            <span class="font-mono text-xs font-bold text-blue-400 group-hover:text-blue-300 transition-colors">#{{ order.orderNumber }}</span>
+                            <span class="text-[10px] px-2 py-0.5 rounded-full font-semibold" [ngClass]="getStatusBadgeClass(order.status)">
+                                {{ order.status }}
                             </span>
                         </div>
-                        <div class="order-details">
-                            <span class="order-date">{{ formatDate(order.createdAt) }}</span>
-                            <span class="order-total">{{ formatCurrency(order.total) }}</span>
+                        <div class="flex items-center justify-between text-xs">
+                            <span class="text-zinc-500">{{ formatDate(order.createdAt) }}</span>
+                            <span class="font-mono font-bold text-white">{{ formatCurrency(order.total) }}</span>
                         </div>
                     </div>
                 </div>
-                <div class="empty-state-small" *ngIf="recentOrders.length === 0">
-                    <p>{{ 'OPERATIONS.CUSTOMERS.NO_ORDERS' | translate }}</p>
+
+                <div *ngIf="recentOrders.length === 0" class="py-8 text-center bg-zinc-900/20 rounded-xl border border-zinc-800/40">
+                    <app-icon name="inbox" [size]="24" class="text-zinc-600 mx-auto mb-2 opacity-60"></app-icon>
+                    <p class="text-xs text-zinc-500">Sin pedidos registrados aún</p>
                 </div>
             </div>
+        </div>
 
-            <!-- Actions -->
-            <div class="panel-actions">
-                <button class="btn-primary full-width" (click)="viewFull()">
-                    <span class="icon">👁️</span>
-                    {{ 'OPERATIONS.CUSTOMERS.VIEW_FULL_DETAILS' | translate }}
-                </button>
-            </div>
+        <!-- Actions -->
+        <div class="p-6 border-t border-zinc-800/80 bg-zinc-900/40" *ngIf="customer">
+            <button (click)="viewFull()"
+                class="w-full py-3 px-4 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white font-bold text-sm transition-all shadow-lg shadow-blue-600/20 flex items-center justify-center gap-2 cursor-pointer border border-blue-500/30">
+                <app-icon name="user" [size]="16"></app-icon>
+                Ver Expediente Completo
+            </button>
         </div>
     </div>
 </div>

@@ -194,13 +194,25 @@ export class OrderService {
 
             const docRef = await addDoc(this.ordersCollection, orderData);
 
-            // 3. UPDATE RESERVATIONS WITH REAL ORDER ID (Optional Polish)
-            // Currently they are linked to 'PENDING_ORDER'. 
-            // Ideally we update the Ledger entries' referenceId. 
-            // But that's expensive. 'PENDING_ORDER' checks might be confusing.
-            // Better strategy: Generate ID first? 
-            // Firestore allow setDoc with custom ID.
-            // Let's rely on the fact that the Order exists now.
+            // Create notification for Admin Bell
+            try {
+                const notifRef = collection(this.firestore, 'notifications');
+                const orderNum = order.orderNumber || docRef.id.substring(0, 8);
+                const custName = order.customer?.name || (order as any).customerName || 'Cliente';
+                const formattedTotal = Number(order.total || 0).toLocaleString('es-MX', { style: 'currency', currency: 'MXN' });
+                await addDoc(notifRef, {
+                    type: 'info',
+                    title: 'Nuevo Pedido Web',
+                    message: `Pedido #${orderNum} de ${custName} (${formattedTotal})`,
+                    link: `/operations/orders`,
+                    read: false,
+                    timestamp: Timestamp.now(),
+                    createdBy: 'storefront',
+                    metadata: { type: 'new_order', relatedId: docRef.id }
+                });
+            } catch (notifErr) {
+                console.warn('[OrderService] Could not write notification doc:', notifErr);
+            }
 
             return docRef.id;
 

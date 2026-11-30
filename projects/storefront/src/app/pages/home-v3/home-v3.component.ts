@@ -4,12 +4,14 @@ import { Router, RouterModule } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { CartService } from '../../core/services/cart.service';
 import { MetaService } from '../../core/services/meta.service';
+import { SettingsService } from '../../core/services/settings.service';
 import { Product } from '../../core/models/product.model';
+import { BannerService, Banner } from '@lib/core';
 
 export interface FeaturedDeal {
   id: string;
   name: string;
-  brand: 'Praxis' | 'Michelin' | 'Continental' | 'Pirelli';
+  brand: 'Praxis';
   sku: string;
   slug: string;
   size: string;
@@ -48,58 +50,98 @@ export class HomeV3Component implements OnInit, OnDestroy {
   private router = inject(Router);
   private cartService = inject(CartService);
   private meta = inject(MetaService);
+  private settingsSvc = inject(SettingsService);
+  private bannerService = inject(BannerService, { optional: true });
 
-  // Hero Carousel Signals
+  // Hero Carousel & Dynamic Banners Signals
   currentSlide = signal<number>(0);
   private slideTimer: any;
+  b2bBanner = signal<Banner | null>(null);
+  promoBanner = signal<Banner | null>(null);
 
   heroSlides: HeroSlide[] = [
     {
       id: 0,
-      badge: 'OFERTA VERANO 2026 ⚡',
+      badge: 'OFERTA VERANO 2026',
       title: 'Encuentra la Llanta Exacta para tu Moto con',
       highlight: 'Descuento Directo',
       subtitle: 'Distribuidor exclusivo de llantas Praxis en México. Hasta 6 MSI con MercadoPago y garantía directa de fábrica por 1 año.',
       ctaText: 'EXPLORAR OPORTUNIDADES →',
-      ctaLink: '/catalogo',
-      bgImage: 'assets/images/banners/hero-carousel-praxis.png',
+      ctaLink: '/tienda',
+      bgImage: 'assets/images/banners/hero-carousel-praxis.webp',
       bgGradient: 'radial-gradient(circle at 70% 20%, rgba(0, 172, 216, 0.25) 0%, transparent 60%)'
     },
     {
       id: 1,
-      badge: 'MICHELIN PREMIUM 🛡️',
+      badge: 'PRAXIS PREMIUM',
       title: 'Máxima Adherencia y Seguridad Urbana con',
-      highlight: 'Michelin City & Pilot',
-      subtitle: 'Tecnología de compuesto de sílice para frenado superior en superficies húmedas y mayor rendimiento por kilómetro.',
-      ctaText: 'VER LLANTAS MICHELIN →',
-      ctaLink: '/catalogo?brand=Michelin',
-      bgImage: 'assets/images/banners/hero-carousel-michelin.png',
+      highlight: 'Praxis City & Sport',
+      subtitle: 'Tecnología de compuesto de alto agarre para frenado superior en asfalto húmedo y mayor rendimiento por kilómetro.',
+      ctaText: 'VER CATÁLOGO PRAXIS →',
+      ctaLink: '/tienda',
+      bgImage: 'assets/images/banners/hero-carousel-michelin.webp',
       bgGradient: 'radial-gradient(circle at 70% 20%, rgba(255, 215, 0, 0.2) 0%, transparent 60%)'
     },
     {
       id: 2,
-      badge: 'MAYOREO & FLOTILLAS 📦',
+      badge: 'MAYOREO & FLOTILLAS',
       title: 'Surtido Directo de Importador para',
       highlight: 'Talleres y Refaccionarias',
       subtitle: 'Descuentos escalonados por volumen, facturación inmediata CFDI 4.0 y atención personalizada a flotillas en todo México.',
       ctaText: 'COTIZAR COMERCIOS →',
       ctaLink: '/nosotros',
-      bgImage: 'assets/images/banners/hero-carousel-b2b.png',
+      bgImage: 'assets/images/banners/hero-carousel-b2b.webp',
       bgGradient: 'radial-gradient(circle at 70% 20%, rgba(56, 239, 125, 0.2) 0%, transparent 60%)'
+    }
+  ];
+
+  // WhatsApp helper (driven by Admin -> Settings -> Features)
+  get whatsappUrl(): string {
+    return this.settingsSvc.buildWhatsAppUrl();
+  }
+  get whatsappFloatingLabel(): string {
+    return this.settingsSvc.whatsappFloatingLabel;
+  }
+
+  // Material Descargable (4 PDFs oficiales en secuencia)
+  downloadableMaterials = [
+    {
+      title: 'Catálogo de Llantas Praxis 2026',
+      description: 'Ebook con especificaciones técnicas, dibujos de piso, medidas y compuestos.',
+      iconId: 'catalog',
+      fileUrl: 'assets/downloads/catalogo-praxis-2026.pdf',
+      fileName: 'catalogo-praxis-2026.pdf',
+      badge: 'Catálogo Oficial'
+    },
+    {
+      title: 'Fichero de Aplicaciones por Moto',
+      description: 'Guía de equivalencias y medidas para Italika, Honda, Yamaha, Bajaj y más.',
+      iconId: 'specs',
+      fileUrl: 'assets/downloads/fichero-aplicaciones-praxis-2026.pdf',
+      fileName: 'fichero-aplicaciones-praxis-2026.pdf',
+      badge: 'Fichero Digital'
+    },
+    {
+      title: 'Lista de Precios 2026',
+      description: 'Precios sugeridos de venta al público y márgenes comerciales vigentes.',
+      iconId: 'prices',
+      fileUrl: 'assets/downloads/lista-precios-praxis-2026.pdf',
+      fileName: 'lista-precios-praxis-2026.pdf',
+      badge: 'Lista Actualizada'
+    },
+    {
+      title: 'Material Promocional Praxis',
+      description: 'Afiches, banners gráficos, logotipos de alta resolución e identidad visual.',
+      iconId: 'marketing',
+      fileUrl: 'assets/downloads/material-promocional-praxis.pdf',
+      fileName: 'material-promocional-praxis.pdf',
+      badge: 'Recursos MKT'
     }
   ];
 
   // ZIP Delivery Calculator Signals
   userZip = signal<string>('');
   calculatedDelivery = signal<string>('');
-
-  // Social Proof Sales Ticker Toast Signal
-  recentSale = signal<{ name: string; city: string; item: string; time: string } | null>({
-    name: 'Roberto M.',
-    city: 'Guadalajara, JAL',
-    item: '2x Praxis Raptor 120/70-17',
-    time: 'hace 4 min'
-  });
 
   // Tire Finder Filter Form Signals
   selectedRim = signal<string>('');
@@ -113,13 +155,12 @@ export class HomeV3Component implements OnInit, OnDestroy {
   widthOptions = ['70', '80', '90', '100', '110', '120', '130', '140', '150', '180'];
   aspectOptions = ['60', '70', '80', '90', '100'];
 
-  // Categories Shortcuts
-  categories = [
-    { title: 'Trabajo / Reparto', subtitle: 'Llantas de alto kilometraje para Italika, Honda, Yamaha', icon: '🏍️', tag: 'Italika & Work', brand: 'Praxis', searchParam: 'trabajo' },
-    { title: 'Deportiva & Pista', subtitle: 'Agarre extremo en curvas con compuesto Praxi-Grip', icon: '⚡', tag: 'Raptor Series', brand: 'Praxis', searchParam: 'deportiva' },
-    { title: 'Doble Propósito', subtitle: 'Dominio en asfalto y terracería con tacos reforzados', icon: '🏔️', tag: 'All-Terrain', brand: 'Praxis', searchParam: 'doble-proposito' },
-    { title: 'Scooters & Ciudad', subtitle: 'Maniobrabilidad urbana y frenado seguro en mojado', icon: '🛵', tag: 'City Commute', brand: 'Michelin', searchParam: 'scooter' },
-    { title: 'Cámaras & Rines', subtitle: 'Refuerzo de butilo premium para máxima presión', icon: '🛠️', tag: 'Accesorios', brand: 'Praxis', searchParam: 'camaras' }
+  // Popular Rim Sizes shortcuts
+  popularRimSizes = [
+    { rim: '17', title: 'Rin 17 Pulgadas', subtitle: 'Medida estándar para motos urbanas y sport (Italika 250Z, CB190, Pulsar)', tag: 'Urbano & Sport' },
+    { rim: '18', title: 'Rin 18 Pulgadas', subtitle: 'Llantas de alto kilometraje para trabajo y reparto (FT150, Cargo 150, Boxer)', tag: 'Trabajo Rudo' },
+    { rim: '14', title: 'Rin 14 Pulgadas', subtitle: 'Rodado confiable para motonetas y scooters (WS150, BWS 125)', tag: 'Scooter & City' },
+    { rim: '12', title: 'Rin 12 Pulgadas', subtitle: 'Gran agilidad en tráfico citadino y frenado rápido (D125, DS150)', tag: 'Motoneta Ágil' }
   ];
 
   // Flash Deals (Ofertas Relámpago)
@@ -138,8 +179,8 @@ export class HomeV3Component implements OnInit, OnDestroy {
       rating: 4.9,
       reviewsCount: 84,
       inStock: true,
-      image: 'assets/images/products/praxis-raptor.png',
-      badge: 'MÁS VENDIDO ⚡',
+      image: 'assets/images/products/praxis-raptor.webp',
+      badge: 'MÁS VENDIDO',
       isFlash: true
     },
     {
@@ -156,26 +197,26 @@ export class HomeV3Component implements OnInit, OnDestroy {
       rating: 4.8,
       reviewsCount: 142,
       inStock: true,
-      image: 'assets/images/products/praxis-urban.png',
-      badge: 'OFERTA EXPRESS 🔥',
+      image: 'assets/images/products/praxis-urban.webp',
+      badge: 'OFERTA EXPRESS',
       isFlash: true
     },
     {
-      id: 'michelin-city-pro-110-80-14',
-      name: 'Llanta Michelin City Pro 110/80-14 Scooter',
-      brand: 'Michelin',
-      sku: 'MCH-CTP-1108014',
-      slug: 'llanta-michelin-city-pro-110-80-14',
+      id: 'praxis-city-110-80-14',
+      name: 'Llanta Praxis City Scooter 110/80-14',
+      brand: 'Praxis',
+      sku: 'PRX-CTY-1108014',
+      slug: 'llanta-praxis-city-scooter-110-80-14',
       size: '110/80-14',
       application: 'Scooter / WS150',
-      originalPrice: 1890,
-      promoPrice: 1599,
-      discountPct: 15,
-      rating: 5.0,
+      originalPrice: 1490,
+      promoPrice: 1199,
+      discountPct: 19,
+      rating: 4.9,
       reviewsCount: 67,
       inStock: true,
-      image: 'assets/images/products/michelin-city.png',
-      badge: 'PREMIUM MICHELIN 🛡️',
+      image: 'assets/images/products/praxis-urban.webp',
+      badge: 'ALTA DURABILIDAD',
       isFlash: true
     },
     {
@@ -192,8 +233,8 @@ export class HomeV3Component implements OnInit, OnDestroy {
       rating: 4.9,
       reviewsCount: 95,
       inStock: true,
-      image: 'assets/images/products/praxis-trail.png',
-      badge: 'NUEVA GENERACIÓN 🚀',
+      image: 'assets/images/products/praxis-trail.webp',
+      badge: 'NUEVA GENERACIÓN',
       isFlash: true
     }
   ];
@@ -214,8 +255,8 @@ export class HomeV3Component implements OnInit, OnDestroy {
       rating: 4.9,
       reviewsCount: 110,
       inStock: true,
-      image: 'assets/images/products/praxis-raptor.png',
-      badge: 'RECOMENDADO PILOTOS 🏁'
+      image: 'assets/images/products/praxis-raptor.webp',
+      badge: 'RECOMENDADO PILOTOS'
     },
     {
       id: 'praxis-work-300-18',
@@ -231,8 +272,8 @@ export class HomeV3Component implements OnInit, OnDestroy {
       rating: 4.7,
       reviewsCount: 204,
       inStock: true,
-      image: 'assets/images/products/praxis-urban.png',
-      badge: 'ALTO KILOMETRAJE 📦'
+      image: 'assets/images/products/praxis-urban.webp',
+      badge: 'ALTO KILOMETRAJE'
     },
     {
       id: 'praxis-supermotech-100-90-19',
@@ -248,46 +289,106 @@ export class HomeV3Component implements OnInit, OnDestroy {
       rating: 4.8,
       reviewsCount: 78,
       inStock: true,
-      image: 'assets/images/products/praxis-trail.png',
-      badge: 'MAX RESISTENCIA 🛡️'
+      image: 'assets/images/products/praxis-trail.webp',
+      badge: 'MAX RESISTENCIA'
     },
     {
-      id: 'michelin-pilot-street-130-70-17',
-      name: 'Llanta Michelin Pilot Street 2 130/70-17',
-      brand: 'Michelin',
-      sku: 'MCH-PST-1307017',
-      slug: 'llanta-michelin-pilot-street-130-70-17',
+      id: 'praxis-pilot-street-130-70-17',
+      name: 'Llanta Praxis Pro Sport 130/70-17',
+      brand: 'Praxis',
+      sku: 'PRX-PST-1307017',
+      slug: 'llanta-praxis-pro-sport-130-70-17',
       size: '130/70-17',
       application: 'Sport Touring Urban',
-      originalPrice: 2490,
-      promoPrice: 2150,
-      discountPct: 13,
-      rating: 5.0,
+      originalPrice: 1890,
+      promoPrice: 1450,
+      discountPct: 23,
+      rating: 4.9,
       reviewsCount: 156,
       inStock: true,
-      image: 'assets/images/products/michelin-city.png',
-      badge: 'MÁXIMO AGARRE 🌧️'
+      image: 'assets/images/products/praxis-raptor.webp',
+      badge: 'MÁXIMO AGARRE'
     }
   ];
 
   ngOnInit(): void {
     this.meta.updateTags({
-      title: 'Importadora Eurollantas | Tienda de Llantas para Moto en México',
-      description: 'Compra llantas para motocicleta Praxis y Michelin con envío gratis a todo México en 1-3 días. Precios de fábrica y MSI con MercadoPago.',
-      keywords: 'llantas moto, comprar llantas moto mexico, llantas praxis, llantas michelin moto, llantas italika, llantas 120 70 17',
+      title: 'Importadora Euro | Tienda Oficial de Llantas Praxis para Moto en México',
+      description: 'Compra llantas para motocicleta Praxis con envío a todo México en 3 a 5 días hábiles. Precios de fábrica y MSI con MercadoPago.',
+      keywords: 'llantas moto, comprar llantas moto mexico, llantas praxis, llantas italika, llantas 120 70 17',
       type: 'website'
     });
+
+    // Inject Home SEO Structured Data (Store + BreadcrumbList)
+    this.meta.addStructuredData({
+      '@context': 'https://schema.org',
+      '@graph': [
+        {
+          '@type': 'WebSite',
+          '@id': 'https://importadoraeuro.com/#website',
+          'url': 'https://importadoraeuro.com',
+          'name': 'Importadora Eurollantas',
+          'potentialAction': {
+            '@type': 'SearchAction',
+            'target': 'https://importadoraeuro.com/tienda?q={search_term_string}',
+            'query-input': 'required name=search_term_string'
+          }
+        },
+        {
+          '@type': 'BreadcrumbList',
+          '@id': 'https://importadoraeuro.com/#breadcrumb',
+          'itemListElement': [
+            {
+              '@type': 'ListItem',
+              'position': 1,
+              'name': 'Inicio',
+              'item': 'https://importadoraeuro.com'
+            }
+          ]
+        }
+      ]
+    }, 'schema-home-v3');
 
     // Auto-advance hero carousel every 6 seconds
     this.slideTimer = setInterval(() => {
       this.nextSlide();
     }, 6000);
+
+    this.loadDynamicBanners();
+  }
+
+  private loadDynamicBanners(): void {
+    if (!this.bannerService) return;
+    this.bannerService.getBanners().subscribe(banners => {
+      if (!banners || banners.length === 0) return;
+      const activeBanners = banners.filter(b => b.active);
+      const heroB = activeBanners.filter(b => b.placement === 'home_hero' || b.placement === 'all');
+      if (heroB.length > 0) {
+        heroB.sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
+        this.heroSlides = heroB.map((b, i) => ({
+          id: i,
+          badge: b.badge || 'PRAXIS OFICIAL',
+          title: b.title,
+          highlight: b.highlight || '',
+          subtitle: b.subtitle,
+          ctaText: b.ctaText || 'EXPLORAR OPORTUNIDADES →',
+          ctaLink: b.link || '/tienda',
+          bgImage: b.imageUrl,
+          bgGradient: 'radial-gradient(circle at 70% 20%, rgba(0, 172, 216, 0.25) 0%, transparent 60%)'
+        }));
+      }
+      const b2b = activeBanners.find(b => b.placement === 'home_split_b2b');
+      if (b2b) this.b2bBanner.set(b2b);
+      const promo = activeBanners.find(b => b.placement === 'home_split_promo');
+      if (promo) this.promoBanner.set(promo);
+    });
   }
 
   ngOnDestroy(): void {
     if (this.slideTimer) {
       clearInterval(this.slideTimer);
     }
+    this.meta.removeStructuredData('schema-home-v3');
   }
 
   nextSlide(): void {
@@ -308,11 +409,9 @@ export class HomeV3Component implements OnInit, OnDestroy {
 
     const statePrefix = cp.substring(0, 2);
     if (['78', '79'].includes(statePrefix)) {
-      this.calculatedDelivery.set('🚚 Entrega Express local: ¡Llega mañana mismo a San Luis Potosí!');
-    } else if (['01', '02', '03', '04', '05', '06', '07', '08', '09', '10', '11', '12', '13', '14', '15', '16', '44', '45', '64', '66'].includes(statePrefix)) {
-      this.calculatedDelivery.set('🚚 Envío prioritario: Llega en 24 a 48 horas hábiles.');
+      this.calculatedDelivery.set('Entrega Express local: ¡Llega en 1 a 2 días hábiles a San Luis Potosí!');
     } else {
-      this.calculatedDelivery.set('🚚 Envío nacional seguro: Llega en 2 a 3 días hábiles.');
+      this.calculatedDelivery.set('Envío nacional seguro: Entrega garantizada en 3 a 5 días hábiles a tu domicilio.');
     }
   }
 
@@ -320,20 +419,18 @@ export class HomeV3Component implements OnInit, OnDestroy {
   onImgError(event: Event): void {
     const target = event.target as HTMLImageElement;
     if (target) {
-      target.src = 'assets/images/euro-logo-new.png';
+      target.src = 'assets/images/euro-logo-new.webp';
     }
   }
 
   // Execute Tire Search Filter redirecting to catalog
   searchTires(): void {
     const queryParams: any = {};
-    if (this.selectedRim()) queryParams.rim = this.selectedRim();
+    if (this.selectedRim()) queryParams.diameter = this.selectedRim();
     if (this.selectedWidth()) queryParams.width = this.selectedWidth();
-    if (this.selectedAspect()) queryParams.aspect = this.selectedAspect();
-    if (this.selectedPosition()) queryParams.position = this.selectedPosition();
-    if (this.selectedUsage()) queryParams.usage = this.selectedUsage();
+    if (this.selectedAspect()) queryParams.aspectRatio = this.selectedAspect();
 
-    this.router.navigate(['/catalogo'], { queryParams });
+    this.router.navigate(['/tienda'], { queryParams });
   }
 
   // Add Item Directly to Cart
@@ -343,7 +440,7 @@ export class HomeV3Component implements OnInit, OnDestroy {
 
     const product: Product = {
       id: deal.id,
-      name: deal.name,
+      name: { es: deal.name, en: deal.name } as any,
       slug: deal.slug,
       sku: deal.sku,
       brand: deal.brand,
@@ -369,7 +466,7 @@ export class HomeV3Component implements OnInit, OnDestroy {
 
     const product: Product = {
       id: deal.id,
-      name: deal.name,
+      name: { es: deal.name, en: deal.name } as any,
       slug: deal.slug,
       sku: deal.sku,
       brand: deal.brand,
@@ -389,10 +486,10 @@ export class HomeV3Component implements OnInit, OnDestroy {
   }
 
   quickFilterBrand(brand: string): void {
-    this.router.navigate(['/catalogo'], { queryParams: { brand } });
+    this.router.navigate(['/tienda'], { queryParams: { brand } });
   }
 
-  quickCategorySearch(param: string): void {
-    this.router.navigate(['/catalogo'], { queryParams: { category: param } });
+  quickRimSearch(rim: string): void {
+    this.router.navigate(['/tienda'], { queryParams: { diameter: rim } });
   }
 }

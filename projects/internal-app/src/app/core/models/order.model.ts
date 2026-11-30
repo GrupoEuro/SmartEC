@@ -4,6 +4,8 @@ import { Timestamp } from '@angular/fire/firestore';
 export type OrderStatus =
     // Shared / fulfillment statuses
     | 'pending' | 'processing' | 'shipped' | 'delivered' | 'cancelled' | 'refunded' | 'returned'
+    // MercadoLibre delivery failure — carrier attempted but could not complete delivery
+    | 'not_delivered'
     // Web storefront (MercadoPago checkout) statuses
     | 'pending_payment'   // Order created, customer has not submitted payment yet (abandoned checkout)
     | 'paid'              // Payment confirmed by MP webhook
@@ -26,7 +28,9 @@ export const NON_REVENUE_STATUSES: OrderStatus[] = [
     'cancelled',
     'refunded',
     'returned',
+    'not_delivered',  // Delivery failed — revenue typically reversed/on-hold
 ];
+
 
 /**
  * Returns true if the order's status represents real committed revenue.
@@ -36,7 +40,11 @@ export const isRevenueOrder = (status: OrderStatus): boolean =>
     !NON_REVENUE_STATUSES.includes(status);
 
 export type PaymentStatus = 'pending' | 'paid' | 'failed' | 'refunded' | 'partial'
-    | 'approved';  // MercadoPago confirmed payment status
+    | 'approved'       // MercadoPago confirmed payment status
+    | 'pending_link'   // Waiting for customer to pay via Link de Pago
+    | 'pending_3ds'    // Waiting for 3DS bank challenge
+    | 'rejected'       // MercadoPago rejected payment
+    | 'cancelled';     // MercadoPago cancelled payment
 
 
 export type SocialSource = 'WHATSAPP' | 'INSTAGRAM' | 'FACEBOOK' | 'TIKTOK' | 'PHONE' | 'EMAIL' | 'B2B' | 'WALK_IN' | 'OTHER';
@@ -152,7 +160,11 @@ export interface Order {
     externalOrderId?: string; // ID from Amazon/ML (e.g., '114-1234567-1234567')
     shippingLabelUrl?: string; // PDF URL — from SkyDropX (web orders) or Firebase Storage (MeLi Classic auto-fetch)
     labelStoragePath?: string;             // GCS path — meli-labels/{orderId}.pdf (set by sync auto-fetch)
+    meliLabelCached?: boolean;             // True once server prefetched PDF/ZPL2 into Firebase Storage
+    meliLabelStoragePathPdf?: string;      // meli_labels/{shipmentId}.pdf
+    meliLabelStoragePathZpl?: string;      // meli_labels/{shipmentId}.zpl
     labelAutoFetchedAt?: any;              // Timestamp when sync auto-stored the label
+    labelFetchedTrackingNumber?: string;   // Tracking number at time of prefetch
     nativeSla?: any;
 
     // [NEW] ON_BEHALF metadata
@@ -168,8 +180,10 @@ export interface Order {
     // State
     status: OrderStatus;
     paymentStatus: PaymentStatus;
-    paymentMethod?: 'stripe' | 'bank_transfer' | 'cash' | 'oxxo' | 'card_link' | 'partial';
+    paymentMethod?: 'stripe' | 'bank_transfer' | 'cash' | 'oxxo' | 'card_link' | 'partial' | 'mercadopago_link' | 'mercadopago' | 'card_terminal';
     paymentId?: string;
+    paymentUrl?: string;
+    mpPreferenceId?: string;
 
     // Shipping
     shippingAddress: ShippingAddress;
@@ -181,6 +195,17 @@ export interface Order {
     shippingId?: string;               // MeLi shipmentId — used for label download
     meliDelayed?: boolean;             // MeLi has flagged a dispatch delay
     meliPackId?: string;               // Pack-level order ID (webhooks reference this)
+    // ── MeLi Shipment Tracking ──────────────────────────────────────────────
+    /** Raw shipment status from /shipments/{id}:
+     *  'pending' | 'ready_to_ship' | 'shipped' | 'delivered' | 'not_delivered' | 'cancelled' */
+    meliShipStatus?: string;
+    /** Granular substatus: 'ready_to_ship' | 'in_hub' | 'out_for_delivery' | null */
+    meliSubstatus?: string | null;
+    /** Carrier tracking number (top-level for fast access — also in history[]) */
+    meliTrackingNumber?: string | null;
+    /** Carrier / tracking method name e.g. 'MercadoEnvíos' */
+    meliCarrier?: string | null;
+
 
     // MeLi Classic internal workflow stamps
     acknowledgedAt?: Timestamp | Date;      // When staff clicked "Tomar orden"
@@ -208,6 +233,10 @@ export interface Order {
     // Audit
     history?: OrderHistory[];
 
+    // MeLi real-time event log — append-only, written by meliWebhook Cloud Function
+    // and by stampLabelDownloaded when staff acts from the internal app.
+    statusHistory?: OrderStatusEvent[];
+
     // v2.4.0 - Enhanced order features
     tags?: string[]; // URGENT, VIP, WHOLESALE, GIFT, INTERNATIONAL
     returnReason?: string; // DEFECTIVE, WRONG_ITEM, NOT_AS_DESCRIBED, CHANGED_MIND
@@ -225,4 +254,41 @@ export interface OrderShipment {
     trackingNumber: string;
     shippedDate: Timestamp;
     deliveredDate?: Timestamp;
+}
+
+/**
+ * Append-only event log entry stored in orders/{id}.statusHistory[].
+ * Written by the meliWebhook Cloud Function on every MeLi event,
+ * and by the internal app when staff takes an action (label download, acknowledge, etc.).
+ */
+export interface OrderStatusEvent {
+    /** Server timestamp of the event */
+    ts: Timestamp | Date;
+    /** Origin of the event */
+    source: 'meli_webhook' | 'meli_api_poll' | 'internal_app' | 'manual';
+    /** MeLi webhook topic or internal action name */
+    topic: 'shipments' | 'orders_v2' | 'label_download' | 'label_print' | 'acknowledged' | 'poll';
+    /** New MeLi shipment status */
+    meliShipStatus?: string | null;
+    /** New MeLi shipment substatus */
+    meliSubstatus?: string | null;
+    /** Previous MeLi shipment status (before this event) */
+    prevMeliShipStatus?: string | null;
+    /** Previous MeLi shipment substatus (before this event) */
+    prevMeliSubstatus?: string | null;
+    /** New internal order status, if it changed */
+    internalStatus?: string | null;
+    /** Previous internal order status, if it changed */
+    prevInternalStatus?: string | null;
+    /** Human-readable description of what happened */
+    note: string;
+    /**
+     * Who/what triggered this event.
+     * 'meli_platform' = action taken directly on MeLi website (not via our app).
+     * 'our_app' = action from the internal admin app.
+     * Staff UID string = specific staff member.
+     */
+    actor: 'meli_platform' | 'our_app' | string;
+    /** MeLi tracking number if available at this point */
+    trackingNumber?: string | null;
 }

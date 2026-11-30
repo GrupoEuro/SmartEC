@@ -65,25 +65,25 @@
         <!-- BOTTOM ROW: Navigation Links -->
         <div class="navbar-bottom">
             <div class="nav-links">
-                <a [routerLink]="['/']" (click)="closeMobileMenu()">{{ 'NAVBAR.HOME' | translate }}</a>
-                <a [routerLink]="['/praxis']" (click)="closeMobileMenu()">{{ 'NAVBAR.PRAXIS' | translate }}</a>
-                <a [routerLink]="['/catalogo']" (click)="closeMobileMenu()">{{ 'NAVBAR.CATALOG' | translate }}</a>
-                <a [routerLink]="['/blog']" (click)="closeMobileMenu()">Blog</a>
+                <a [routerLink]="['/tienda']" class="nav-link--shop" (click)="closeMobileMenu()">{{ 'NAVBAR.CATALOG' | translate }}</a>
+                <a [routerLink]="['/tienda']" [queryParams]="{ category: 'cat_bicicleta' }" (click)="closeMobileMenu()">🚲 Bicicletas</a>
                 <a [routerLink]="['/nosotros']" (click)="closeMobileMenu()">{{ 'NAVBAR.ABOUT' | translate }}</a>
-                <a [routerLink]="['/nosotros']" fragment="contact" (click)="closeMobileMenu()">{{ 'NAVBAR.CONTACT' | translate }}</a>
-                <a [routerLink]="['/nosotros']" fragment="contact" class="navbar-cta">{{ 'NAVBAR.DISTRIBUTOR_CTA' | translate }}</a>
+                <a [routerLink]="['/praxis']" (click)="closeMobileMenu()">{{ 'NAVBAR.PRAXIS' | translate }}</a>
+                <a [routerLink]="['/blog']" (click)="closeMobileMenu()">Blog</a>
+                <a [href]="whatsappUrl" target="_blank" (click)="closeMobileMenu()">{{ 'NAVBAR.CONTACT' | translate }}</a>
+                <a [routerLink]="['/nosotros']" fragment="contact" class="navbar-cta" (click)="closeMobileMenu()">{{ 'NAVBAR.DISTRIBUTOR_CTA' | translate }}</a>
             </div>
         </div>
     </div>
 
     <!-- Mobile Menu Overlay -->
     <div class="mobile-menu" [class.active]="isMobileMenuOpen">
-        <a [routerLink]="['/']" (click)="closeMobileMenu()">{{ 'NAVBAR.HOME' | translate }}</a>
-        <a [routerLink]="['/praxis']" (click)="closeMobileMenu()">{{ 'NAVBAR.PRAXIS' | translate }}</a>
-        <a [routerLink]="['/catalogo']" (click)="closeMobileMenu()">{{ 'NAVBAR.CATALOG' | translate }}</a>
-        <a [routerLink]="['/blog']" (click)="closeMobileMenu()">Blog</a>
+        <a [routerLink]="['/tienda']" class="nav-link--shop" (click)="closeMobileMenu()">{{ 'NAVBAR.CATALOG' | translate }}</a>
+        <a [routerLink]="['/tienda']" [queryParams]="{ category: 'cat_bicicleta' }" (click)="closeMobileMenu()">🚲 Bicicletas</a>
         <a [routerLink]="['/nosotros']" (click)="closeMobileMenu()">{{ 'NAVBAR.ABOUT' | translate }}</a>
-        <a [routerLink]="['/nosotros']" fragment="contact" (click)="closeMobileMenu()">{{ 'NAVBAR.CONTACT' | translate }}</a>
+        <a [routerLink]="['/praxis']" (click)="closeMobileMenu()">{{ 'NAVBAR.PRAXIS' | translate }}</a>
+        <a [routerLink]="['/blog']" (click)="closeMobileMenu()">Blog</a>
+        <a [href]="whatsappUrl" target="_blank" (click)="closeMobileMenu()">{{ 'NAVBAR.CONTACT' | translate }}</a>
 
         <div class="mobile-divider"></div>
 

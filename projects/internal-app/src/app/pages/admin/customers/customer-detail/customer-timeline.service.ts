@@ -156,14 +156,17 @@ export class CustomerTimelineService {
                     cancelled: '#ef4444', payment_failed: '#ef4444',
                 };
 
+                const isFailed = status === 'payment_failed' || status === 'pending_payment';
+                const isCancelled = status === 'cancelled';
+
                 out.push({
                     id:          d.id,
                     category:    'order',
-                    icon:        '📦',
+                    icon:        isFailed ? '⚠️' : '📦',
                     color:       statusColor[status] ?? '#94a3b8',
-                    title:       `Orden #${data['orderNumber'] ?? d.id.slice(-6)}`,
-                    detail:      `${status?.toUpperCase()} · ${fmtMXN(total ?? 0)}`,
-                    value:       total,
+                    title:       `Orden #${data['orderNumber'] ?? d.id.slice(-6)}${isFailed ? ' (Pago Fallido)' : ''}`,
+                    detail:      `${isFailed ? '❌ PAGO FALLIDO' : status?.toUpperCase()} · ${fmtMXN(total ?? 0)}`,
+                    value:       (isFailed || isCancelled) ? undefined : total,
                     timestampMs: ts,
                     meta:        { orderId: d.id, orderNumber: data['orderNumber'], status },
                 });

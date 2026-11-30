@@ -10,6 +10,7 @@ import { CartService } from '../../core/services/cart.service';
 import { AuthService } from '../../core/services/auth.service';
 import { AttributionService, stripUndefined } from '../../core/services/attribution.service';
 import { WebChatService, WebChatMessage, WebChatConversationStatus } from '../../core/services/web-chat.service';
+import { SettingsService, toWaPhone } from '../../core/services/settings.service';
 import { Firestore, collection, addDoc, Timestamp } from '@angular/fire/firestore';
 
 type WidgetView = 'closed' | 'launcher' | 'preform' | 'chat';
@@ -43,7 +44,7 @@ export class ChatWidgetComponent implements OnInit, OnDestroy {
     // ── AI Agent state ────────────────────────────────────────────────────────
     aiHandled     = signal(false);      // conversation currently served by AI
     aiAgentName   = signal<string>(''); // e.g. 'EuroBot'
-    aiAgentEmoji  = signal<string>('🤖');
+    aiAgentEmoji  = signal<string>('');
     isHandingOff  = signal(false);      // transitioning AI → human
     isAiTyping    = signal(false);      // AI typing indicator
 
@@ -56,6 +57,7 @@ export class ChatWidgetComponent implements OnInit, OnDestroy {
     private authService    = inject(AuthService);
     private attributionSvc = inject(AttributionService);
     private chatSvc        = inject(WebChatService);
+    private settingsSvc    = inject(SettingsService);
     private firestore      = inject(Firestore);
 
     constructor(@Inject(PLATFORM_ID) private platformId: Object) {
@@ -139,7 +141,8 @@ export class ChatWidgetComponent implements OnInit, OnDestroy {
     openWhatsApp() {
         const message = this.buildWaMessage();
         const encoded = encodeURIComponent(message);
-        window.open(`https://wa.me/524441946502?text=${encoded}`, '_blank');
+        const phone   = this.settingsSvc.whatsappPhone;
+        window.open(`https://wa.me/${phone}?text=${encoded}`, '_blank');
         this.view.set('closed');
         this.logWhatsAppClick();
     }
@@ -240,15 +243,21 @@ export class ChatWidgetComponent implements OnInit, OnDestroy {
     private buildWaMessage(): string {
         const url       = this.router.url;
         const cartItems = this.cartService.cartItems();
+        const feat      = this.settingsSvc.settings().features;
+
         if (url.includes('/product/')) {
-            const slug = url.split('/product/')[1]?.split('?')[0] ?? '';
-            return `¡Hola! Estoy viendo el producto ${decodeURIComponent(slug)} y tengo una pregunta.`;
+            const slug = decodeURIComponent(url.split('/product/')[1]?.split('?')[0] ?? '');
+            const tpl  = feat.whatsappProductMessage || '¡Hola! Estoy viendo el producto {{product}} y tengo una pregunta.';
+            return tpl.replace(/\{\{\s*product\s*\}\}/gi, slug);
         }
         if (cartItems.length > 0) {
             const names = cartItems.slice(0, 2).map(i => i.product.name?.es || i.product.name?.en || 'producto').join(', ');
-            return `¡Hola! Tengo ${cartItems.length} producto(s) en mi carrito (${names}) y necesito ayuda.`;
+            const tpl   = feat.whatsappCartMessage || '¡Hola! Tengo {{count}} producto(s) en mi carrito ({{items}}) y necesito ayuda.';
+            return tpl
+                .replace(/\{\{\s*count\s*\}\}/gi, String(cartItems.length))
+                .replace(/\{\{\s*items\s*\}\}/gi, names);
         }
-        return '¡Hola! Me gustaría obtener más información.';
+        return feat.whatsappDefaultMessage || '¡Hola! Me gustaría obtener más información.';
     }
 
     private logWhatsAppClick() {

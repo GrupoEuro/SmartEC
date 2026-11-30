@@ -20,7 +20,6 @@ import { TourService } from '../../../core/services/tour.service';
         CommonModule,
         TranslateModule,
         AppIconComponent,
-        AppIconComponent,
         ChartCardComponent,
         MetricChartComponent,
         DashboardDiagnosticsComponent

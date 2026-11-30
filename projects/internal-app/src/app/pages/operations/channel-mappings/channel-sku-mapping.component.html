@@ -1,0 +1,556 @@
+<div class="channel-mapping-layout">
+
+    <!-- Sticky Header -->
+    <header class="command-header">
+        <div class="header-left">
+            <div class="header-title-section">
+                <span class="icon-wrap bg-gradient-to-br from-indigo-500 to-purple-600">
+                    <app-icon name="link" [size]="24" class="text-white"></app-icon>
+                </span>
+                <div>
+                    <h1 class="page-title">Mapeo de SKUs por Canal y Datos SAT</h1>
+                    <p class="header-subtitle">Gestión de SKUs base máster y vinculación multi-canal para Facturación CFDI 4.0 SAT</p>
+                </div>
+            </div>
+        </div>
+
+        <div class="header-actions">
+            <!-- View Tabs -->
+            <div class="main-tabs-wrap">
+                <button (click)="activeViewTab.set('channel_listings')" class="main-tab-btn" [class.active]="activeViewTab() === 'channel_listings'">
+                    🌐 Publicaciones por Canal
+                </button>
+                <button (click)="activeViewTab.set('master_skus')" class="main-tab-btn" [class.active]="activeViewTab() === 'master_skus'">
+                    📦 SKUs Base Máster & SAT CFDI
+                </button>
+            </div>
+
+            <button *ngIf="activeViewTab() === 'channel_listings'" class="btn-primary-action" (click)="runAutoMatch()" [disabled]="isProcessing()">
+                <app-icon name="zap" [size]="18"></app-icon>
+                <span>Auto-Vincular por SKU</span>
+            </button>
+        </div>
+    </header>
+
+    <!-- Main Content Area -->
+    <main class="main-content-view custom-scrollbar">
+
+        <!-- ================================================================= -->
+        <!-- TAB 1: PUBLICACIONES POR CANAL -->
+        <!-- ================================================================= -->
+        <ng-container *ngIf="activeViewTab() === 'channel_listings'">
+            <!-- Header KPI Summary Cards -->
+            <div class="kpi-grid mb-6">
+                <div class="kpi-card">
+                    <div class="kpi-header">
+                        <span class="kpi-label">Total Publicaciones</span>
+                        <span class="kpi-icon text-indigo-400">📦</span>
+                    </div>
+                    <div class="kpi-value">{{ totalListings() }}</div>
+                    <div class="kpi-subtext">Todas las plataformas de venta</div>
+                </div>
+
+                <div class="kpi-card">
+                    <div class="kpi-header">
+                        <span class="kpi-label">Vinculados (Synced)</span>
+                        <span class="kpi-icon text-emerald-400">✔</span>
+                    </div>
+                    <div class="kpi-value text-emerald-400">{{ syncedCount() }} ({{ syncedPercentage() }}%)</div>
+                    <div class="kpi-subtext">Pareados con SKU Máster de catálogo</div>
+                </div>
+
+                <div class="kpi-card">
+                    <div class="kpi-header">
+                        <span class="kpi-label">Sin Vincular (Huérfanos)</span>
+                        <span class="kpi-icon text-amber-400">⚠️</span>
+                    </div>
+                    <div class="kpi-value text-amber-400">{{ orphanCount() }}</div>
+                    <div class="kpi-subtext">Requieren vinculación para facturar</div>
+                </div>
+
+                <div class="kpi-card">
+                    <div class="kpi-header">
+                        <span class="kpi-label">Listos SAT CFDI 4.0</span>
+                        <span class="kpi-icon text-blue-400">🧾</span>
+                    </div>
+                    <div class="kpi-value text-blue-400">{{ satReadyCount() }}</div>
+                    <div class="kpi-subtext">Con ClaveProdServ y Unidad válidos</div>
+                </div>
+            </div>
+
+            <!-- Filter Toolbar -->
+            <div class="toolbar-panel mb-6">
+                <div class="search-box">
+                    <app-icon name="search" [size]="18" class="search-icon"></app-icon>
+                    <input type="text" [ngModel]="searchQuery()" (ngModelChange)="searchQuery.set($event)"
+                        placeholder="Buscar por título, ID de publicación o SKU..." class="search-input">
+                </div>
+
+                <!-- Channel Filter Pills -->
+                <div class="channel-pills flex flex-wrap gap-2">
+                    <button (click)="selectedChannel.set('ALL')" class="pill-btn" [class.active]="selectedChannel() === 'ALL'">
+                        🌐 Todos los Canales
+                    </button>
+                    <button (click)="selectedChannel.set('WEB')" class="pill-btn" [class.active]="selectedChannel() === 'WEB'">
+                        🛒 Web Storefront
+                    </button>
+                    <button (click)="selectedChannel.set('MELI_CLASSIC')" class="pill-btn" [class.active]="selectedChannel() === 'MELI_CLASSIC'">
+                        🛍️ MeLi Classic
+                    </button>
+                    <button (click)="selectedChannel.set('MELI_FULL')" class="pill-btn" [class.active]="selectedChannel() === 'MELI_FULL'">
+                        ⚡ MeLi Full
+                    </button>
+                    <button (click)="selectedChannel.set('AMAZON_MFN')" class="pill-btn" [class.active]="selectedChannel() === 'AMAZON_MFN'">
+                        📦 Amazon MFN
+                    </button>
+                    <button (click)="selectedChannel.set('AMAZON_FBA')" class="pill-btn" [class.active]="selectedChannel() === 'AMAZON_FBA'">
+                        📦 Amazon FBA
+                    </button>
+                    <button (click)="selectedChannel.set('POS')" class="pill-btn" [class.active]="selectedChannel() === 'POS'">
+                        💳 POS Directo
+                    </button>
+                </div>
+
+                <!-- Status Filter -->
+                <div class="status-tabs flex gap-2">
+                    <button (click)="selectedStatus.set('ALL')" class="status-tab-btn" [class.active]="selectedStatus() === 'ALL'">
+                        Todos ({{ totalListings() }})
+                    </button>
+                    <button (click)="selectedStatus.set('SYNCED')" class="status-tab-btn tab-synced" [class.active]="selectedStatus() === 'SYNCED'">
+                        ✔ Vinculados ({{ syncedCount() }})
+                    </button>
+                    <button (click)="selectedStatus.set('ORPHAN')" class="status-tab-btn tab-orphan" [class.active]="selectedStatus() === 'ORPHAN'">
+                        ⚠️ Huérfanos ({{ orphanCount() }})
+                    </button>
+                </div>
+            </div>
+
+            <!-- Table View -->
+            <div class="table-container">
+                <div *ngIf="isLoading()" class="loading-state">
+                    <div class="spinner"></div>
+                    <p>Cargando publicaciones multi-canal y claves de facturación SAT...</p>
+                </div>
+
+                <table *ngIf="!isLoading()" class="data-table">
+                    <thead>
+                        <tr>
+                            <th>Canal / Origen</th>
+                            <th>Publicación / Título</th>
+                            <th>Precio</th>
+                            <th>Estado Vinculación</th>
+                            <th>SKU Máster Mapeado</th>
+                            <th>Facturación SAT (CFDI 4.0)</th>
+                            <th class="text-right">Acciones</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr *ngFor="let item of filteredListings()" class="table-row">
+                            <!-- Canal / Origen -->
+                            <td>
+                                <div class="channel-cell">
+                                    <span class="channel-badge" [ngClass]="item.channelBadgeColor">
+                                        <app-icon [name]="item.channelIcon" [size]="14"></app-icon>
+                                        <span>{{ item.channelName }}</span>
+                                    </span>
+                                    <span class="external-id">ID: {{ item.externalListingId }}</span>
+                                </div>
+                            </td>
+
+                            <!-- Publicación / Título -->
+                            <td>
+                                <div class="product-cell">
+                                    <img *ngIf="item.thumbnail" [src]="item.thumbnail" class="product-thumb" alt="Product Thumbnail">
+                                    <div *ngIf="!item.thumbnail" class="thumb-placeholder">
+                                        <app-icon name="package" [size]="18"></app-icon>
+                                    </div>
+                                    <div class="product-info">
+                                        <span class="product-title">{{ item.title }}</span>
+                                        <span *ngIf="item.sellerSku" class="seller-sku-tag">SKU Vendedor: {{ item.sellerSku }}</span>
+                                    </div>
+                                </div>
+                            </td>
+
+                            <!-- Precio -->
+                            <td class="font-bold text-slate-200">${{ item.price | number:'1.2-2' }}</td>
+
+                            <!-- Estado Vinculación -->
+                            <td>
+                                <span *ngIf="item.syncStatus === 'SYNCED'" class="status-badge status-synced">
+                                    ✔ VINCULADO
+                                </span>
+                                <span *ngIf="item.syncStatus === 'ORPHAN'" class="status-badge status-orphan">
+                                    ⚠️ HUÉRFANO
+                                </span>
+                            </td>
+
+                            <!-- SKU Máster Mapeado -->
+                            <td>
+                                <div *ngIf="item.mappedType === 'SINGLE_SKU' && item.mappedSku" class="mapped-sku-wrap">
+                                    <span class="sku-code">{{ item.mappedSku }}</span>
+                                    <span class="type-pill">Directo</span>
+                                </div>
+
+                                <div *ngIf="item.mappedType === 'BUNDLE' && item.mappedBundle" class="mapped-bundle-wrap">
+                                    <span class="sku-code text-purple-400">Kit / Paquete ({{ item.mappedBundle.length }} componentes)</span>
+                                    <div class="bundle-mini-list">
+                                        <span *ngFor="let comp of item.mappedBundle" class="bundle-comp-tag">
+                                            {{ comp.qty }}x {{ comp.sku }} <span *ngIf="comp.weightPct" class="text-xs text-indigo-300 font-mono ml-1">({{ comp.weightPct }}%)</span>
+                                        </span>
+                                    </div>
+                                </div>
+
+                                <span *ngIf="item.mappedType === 'NONE'" class="text-slate-500 italic text-xs">
+                                    Sin vincular a Máster
+                                </span>
+                            </td>
+
+                            <!-- Facturación SAT CFDI 4.0 -->
+                            <td>
+                                <div *ngIf="item.satReadiness.isReady" class="sat-badge sat-ok">
+                                    <span class="sat-dot"></span>
+                                    <span>SAT READY ({{ item.satReadiness.claveProdServ }})</span>
+                                </div>
+                                <div *ngIf="!item.satReadiness.isReady" class="sat-badge sat-pending">
+                                    ⚠️ REQUIERE VINCULACIÓN
+                                </div>
+                            </td>
+
+                            <!-- Acciones -->
+                            <td class="text-right">
+                                <div class="action-buttons">
+                                    <button class="btn-action btn-link-sku" (click)="openLinkModal(item)" title="Vincular a 1 SKU Máster">
+                                        🔗 Vincular SKU
+                                    </button>
+                                    <button class="btn-action btn-kit-sku" (click)="openKitModal(item)" title="Armar Paquete / Kit de Múltiples SKUs">
+                                        📦 Armar Kit
+                                    </button>
+                                </div>
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </ng-container>
+
+        <!-- ================================================================= -->
+        <!-- TAB 2: SKUS BASE MÁSTER Y DATOS SAT CFDI 4.0 -->
+        <!-- ================================================================= -->
+        <ng-container *ngIf="activeViewTab() === 'master_skus'">
+            <!-- Header KPI Summary Cards for Master SKUs -->
+            <div class="kpi-grid mb-6">
+                <div class="kpi-card">
+                    <div class="kpi-header">
+                        <span class="kpi-label">Total SKUs Máster Base</span>
+                        <span class="kpi-icon text-indigo-400">🏷️</span>
+                    </div>
+                    <div class="kpi-value">{{ realSkus().length }}</div>
+                    <div class="kpi-subtext">Catálogo principal de productos</div>
+                </div>
+
+                <div class="kpi-card">
+                    <div class="kpi-header">
+                        <span class="kpi-label">Con Clave SAT Válida</span>
+                        <span class="kpi-icon text-emerald-400">🧾</span>
+                    </div>
+                    <div class="kpi-value text-emerald-400">{{ filteredMasterSkus().length }}</div>
+                    <div class="kpi-subtext">Listos para timbrado fiscal CFDI 4.0</div>
+                </div>
+
+                <div class="kpi-card">
+                    <div class="kpi-header">
+                        <span class="kpi-label">Tasa IVA Predeterminada</span>
+                        <span class="kpi-icon text-blue-400">💰</span>
+                    </div>
+                    <div class="kpi-value text-blue-400">16%</div>
+                    <div class="kpi-subtext">ObjetoImp 02 - Tasa General</div>
+                </div>
+            </div>
+
+            <!-- Filter Toolbar for Master SKUs -->
+            <div class="toolbar-panel mb-6">
+                <div class="search-box">
+                    <app-icon name="search" [size]="18" class="search-icon"></app-icon>
+                    <input type="text" [ngModel]="masterSearchQuery()" (ngModelChange)="masterSearchQuery.set($event)"
+                        placeholder="Buscar SKU Máster, Marca, Título o Clave SAT..." class="search-input">
+                </div>
+
+                <div class="status-tabs flex gap-2">
+                    <button (click)="masterSatFilter.set('ALL')" class="status-tab-btn" [class.active]="masterSatFilter() === 'ALL'">
+                        Todos los SKUs Base ({{ realSkus().length }})
+                    </button>
+                    <button (click)="masterSatFilter.set('READY')" class="status-tab-btn tab-synced" [class.active]="masterSatFilter() === 'READY'">
+                        ✔ Con Datos SAT CFDI
+                    </button>
+                    <button (click)="masterSatFilter.set('MISSING')" class="status-tab-btn tab-orphan" [class.active]="masterSatFilter() === 'MISSING'">
+                        ⚠️ Incompletos SAT
+                    </button>
+                </div>
+            </div>
+
+            <!-- Master SKUs Data Table -->
+            <div class="table-container">
+                <table class="data-table">
+                    <thead>
+                        <tr>
+                            <th>SKU Máster / Código</th>
+                            <th>Producto / Descripción Base</th>
+                            <th>Marca / Categoría</th>
+                            <th>Precio Lista</th>
+                            <th>ClaveProdServ SAT</th>
+                            <th>ClaveUnidad SAT</th>
+                            <th>ObjetoImp / IVA</th>
+                            <th class="text-right">Acciones SAT</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr *ngFor="let prod of filteredMasterSkus()" class="table-row">
+                            <!-- SKU Máster -->
+                            <td>
+                                <span class="sku-code font-bold text-sky-400 text-base">{{ prod.sku }}</span>
+                            </td>
+
+                            <!-- Producto / Descripción -->
+                            <td>
+                                <div class="product-cell">
+                                    <img *ngIf="prod.images?.main" [src]="prod.images.main" class="product-thumb" alt="Thumb">
+                                    <div *ngIf="!prod.images?.main" class="thumb-placeholder">📦</div>
+                                    <div class="product-info">
+                                        <span class="product-title font-bold text-white">{{ (prod.name.es || prod.name.en || prod.slug) }}</span>
+                                        <span *ngIf="prod.sat_descripcion" class="text-xs text-zinc-400 italic">SAT: {{ prod.sat_descripcion }}</span>
+                                    </div>
+                                </div>
+                            </td>
+
+                            <!-- Marca -->
+                            <td>
+                                <span class="badge-brand bg-slate-800 text-slate-300 px-2 py-1 rounded text-xs font-bold">
+                                    {{ prod.brand || 'EURO' }}
+                                </span>
+                            </td>
+
+                            <!-- Precio -->
+                            <td class="font-bold text-slate-200">${{ prod.price | number:'1.2-2' }}</td>
+
+                            <!-- ClaveProdServ SAT -->
+                            <td>
+                                <span class="sat-code-pill font-mono bg-indigo-950 text-indigo-300 border border-indigo-700/50 px-2 py-1 rounded text-xs font-bold">
+                                    {{ prod.sat_claveProdServ || '48101505' }}
+                                </span>
+                            </td>
+
+                            <!-- ClaveUnidad SAT -->
+                            <td>
+                                <span class="sat-code-pill font-mono bg-blue-950 text-blue-300 border border-blue-700/50 px-2 py-1 rounded text-xs font-bold">
+                                    {{ prod.sat_claveUnidad || 'H87 (Pieza)' }}
+                                </span>
+                            </td>
+
+                            <!-- ObjetoImp / IVA -->
+                            <td>
+                                <span class="sat-code-pill font-mono bg-emerald-950 text-emerald-300 border border-emerald-700/50 px-2 py-1 rounded text-xs font-bold">
+                                    02 (16% IVA)
+                                </span>
+                            </td>
+
+                            <!-- Acciones SAT -->
+                            <td class="text-right">
+                                <button class="btn-action btn-edit-sat" (click)="openSatModal(prod)" title="Editar Claves Fiscales SAT CFDI 4.0">
+                                    ✏️ Datos SAT
+                                </button>
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </ng-container>
+
+    </main>
+
+    <!-- Modal 1: Single SKU Linker -->
+    <div *ngIf="isLinkModalOpen()" class="modal-backdrop" (click)="closeLinkModal()">
+        <div class="modal-card" (click)="$event.stopPropagation()">
+            <div class="modal-header">
+                <h3>🔗 Vincular Publicación a SKU Máster</h3>
+                <button class="close-btn" (click)="closeLinkModal()">✕</button>
+            </div>
+
+            <div class="modal-body" *ngIf="selectedItem() as item">
+                <div class="item-summary-box">
+                    <span class="channel-badge" [ngClass]="item.channelBadgeColor">{{ item.channelName }}</span>
+                    <h4 class="summary-title">{{ item.title }}</h4>
+                    <p class="summary-meta">ID Canal: {{ item.externalListingId }} | Precio: ${{ item.price }}</p>
+                </div>
+
+                <div class="form-group">
+                    <label class="form-label">Seleccionar SKU Máster de Catálogo Base:</label>
+                    <select [ngModel]="selectedTargetSku()" (ngModelChange)="selectedTargetSku.set($event)" class="select-input">
+                        <option value="" disabled selected>-- Seleccionar SKU Máster --</option>
+                        <option *ngFor="let mSku of realSkus()" [value]="mSku.sku">
+                            {{ mSku.sku }} - {{ (mSku.name.es || mSku.name.en || mSku.slug) }} (${{ mSku.price }})
+                        </option>
+                    </select>
+                </div>
+
+                <div class="info-note">
+                    ℹ️ Al vincular, todas las órdenes entrantes de esta publicación resolverán automáticamente este SKU Máster, recuperando sus claves de facturación SAT (ClaveProdServ y ClaveUnidad).
+                </div>
+            </div>
+
+            <div class="modal-footer">
+                <button class="btn-cancel" (click)="closeLinkModal()">Cancelar</button>
+                <button class="btn-save" (click)="saveSingleSkuLink()" [disabled]="!selectedTargetSku() || isProcessing()">
+                    Guardar Vinculación
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal 2: Kit / Bundle Builder -->
+    <div *ngIf="isKitModalOpen()" class="modal-backdrop" (click)="closeKitModal()">
+        <div class="modal-card modal-large" (click)="$event.stopPropagation()">
+            <div class="modal-header">
+                <h3>📦 Armar Kit / Paquete de Múltiples SKUs</h3>
+                <button class="close-btn" (click)="closeKitModal()">✕</button>
+            </div>
+
+            <div class="modal-body" *ngIf="selectedItem() as item">
+                <div class="item-summary-box">
+                    <span class="channel-badge" [ngClass]="item.channelBadgeColor">{{ item.channelName }}</span>
+                    <h4 class="summary-title">{{ item.title }}</h4>
+                    <p class="summary-meta">Configura paquetes (ej. Juego de 2 o 4 llantas) para facturación desglosada.</p>
+                </div>
+
+                <div class="kit-components-section mb-4">
+                    <h5 class="section-subtitle">Componentes del Paquete:</h5>
+                    <div *ngIf="kitComponents().length === 0" class="empty-kit-note">
+                        No has agregado componentes aún. Selecciona un SKU abajo y haz clic en Agregar.
+                    </div>
+
+                    <table *ngIf="kitComponents().length > 0" class="kit-table">
+                        <thead>
+                            <tr>
+                                <th>SKU Componente</th>
+                                <th class="text-center">Cantidad</th>
+                                <th class="text-right">Acción</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr *ngFor="let comp of kitComponents(); let i = index">
+                                <td class="font-mono text-indigo-300 font-bold">{{ comp.sku }}</td>
+                                <td class="text-center font-bold">{{ comp.qty }}x</td>
+                                <td class="text-right">
+                                    <button class="btn-remove" (click)="removeKitComponent(i)">Quitar</button>
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <div class="add-comp-form flex gap-3">
+                    <select [ngModel]="newKitSku()" (ngModelChange)="newKitSku.set($event)" class="select-input flex-1">
+                        <option value="" disabled selected>-- Agregar SKU Componente --</option>
+                        <option *ngFor="let mSku of realSkus()" [value]="mSku.sku">
+                            {{ mSku.sku }} - {{ (mSku.name.es || mSku.name.en || mSku.slug) }}
+                        </option>
+                    </select>
+
+                    <input type="number" [ngModel]="newKitQty()" (ngModelChange)="newKitQty.set($event)" min="1" placeholder="Cant." class="qty-input w-24">
+
+                    <button class="btn-add-comp" (click)="addKitComponent()" [disabled]="!newKitSku() || newKitQty() <= 0">
+                        + Agregar
+                    </button>
+                </div>
+            </div>
+
+            <div class="modal-footer">
+                <button class="btn-cancel" (click)="closeKitModal()">Cancelar</button>
+                <button class="btn-save" (click)="saveKitMapping()" [disabled]="kitComponents().length === 0 || isProcessing()">
+                    Guardar Paquete / Kit
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal 3: Edit SAT Invoicing Data Modal -->
+    <div *ngIf="isSatModalOpen()" class="modal-backdrop" (click)="closeSatModal()">
+        <div class="modal-card modal-large" (click)="$event.stopPropagation()">
+            <div class="modal-header">
+                <h3>🧾 Configurar Claves Fiscales SAT CFDI 4.0</h3>
+                <button class="close-btn" (click)="closeSatModal()">✕</button>
+            </div>
+
+            <div class="modal-body" *ngIf="selectedMasterProd() as prod">
+                <div class="item-summary-box">
+                    <span class="sku-code font-bold text-sky-400 text-lg">{{ prod.sku }}</span>
+                    <h4 class="summary-title">{{ (prod.name.es || prod.name.en || prod.slug) }}</h4>
+                    <p class="summary-meta">Marca: {{ prod.brand || 'EURO' }} | Precio Base: ${{ prod.price }}</p>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <!-- ClaveProdServ SAT -->
+                    <div class="form-group">
+                        <label class="form-label font-bold text-slate-300">Clave de Producto/Servicio SAT (ClaveProdServ):</label>
+                        <select [ngModel]="satClaveProdServ()" (ngModelChange)="satClaveProdServ.set($event)" class="select-input w-full">
+                            <option value="48101505">48101505 - Llantas de vehículos neumáticos</option>
+                            <option value="25172500">25172500 - Componentes y partes de vehículos</option>
+                            <option value="25172506">25172506 - Rines para vehículos</option>
+                            <option value="25172400">25172400 - Accesorios para vehículos</option>
+                            <option value="78181500">78181500 - Servicios de mantenimiento de llantas</option>
+                        </select>
+                    </div>
+
+                    <!-- ClaveUnidad SAT -->
+                    <div class="form-group">
+                        <label class="form-label font-bold text-slate-300">Clave de Unidad SAT (ClaveUnidad):</label>
+                        <select [ngModel]="satClaveUnidad()" (ngModelChange)="satClaveUnidad.set($event)" class="select-input w-full">
+                            <option value="H87">H87 - Pieza (PZA)</option>
+                            <option value="SET">SET - Juego / Par</option>
+                            <option value="KGM">KGM - Kilogramo</option>
+                            <option value="E48">E48 - Unidad de Servicio</option>
+                        </select>
+                    </div>
+
+                    <!-- ObjetoImp SAT -->
+                    <div class="form-group">
+                        <label class="form-label font-bold text-slate-300">Objeto de Impuesto SAT (ObjetoImp):</label>
+                        <select [ngModel]="satObjetoImp()" (ngModelChange)="satObjetoImp.set($event)" class="select-input w-full">
+                            <option value="02">02 - Sí objeto de impuesto (Tasa General)</option>
+                            <option value="01">01 - No objeto de impuesto</option>
+                            <option value="03">03 - Sí objeto de impuesto y no obligado a desglose</option>
+                        </select>
+                    </div>
+
+                    <!-- Tasa IVA SAT -->
+                    <div class="form-group">
+                        <label class="form-label font-bold text-slate-300">Tasa IVA Fiscal:</label>
+                        <select [ngModel]="satTasaIva()" (ngModelChange)="satTasaIva.set($event)" class="select-input w-full">
+                            <option [value]="0.16">16.00% (0.160000) - Tasa General MXN</option>
+                            <option [value]="0.08">8.00% (0.080000) - Tasa Fronteriza</option>
+                            <option [value]="0.00">0.00% (0.000000) - Exento / Tasa Cero</option>
+                        </select>
+                    </div>
+                </div>
+
+                <!-- SAT Descripcion -->
+                <div class="form-group">
+                    <label class="form-label font-bold text-slate-300">Descripción Fiscal Oficial SAT (Opcional):</label>
+                    <input type="text" [ngModel]="satDescripcion()" (ngModelChange)="satDescripcion.set($event)"
+                        placeholder="Ej. LLANTA PARA MOTOCICLETA RADIAL TUBELESS..." class="search-input">
+                </div>
+
+                <div class="info-note">
+                    🧾 Esta configuración fiscal se estampará legalmente en el XML CFDI 4.0 de todas las facturas emitidas para este SKU Máster en Web, MeLi, Amazon y POS.
+                </div>
+            </div>
+
+            <div class="modal-footer">
+                <button class="btn-cancel" (click)="closeSatModal()">Cancelar</button>
+                <button class="btn-save" (click)="saveSatData()" [disabled]="!satClaveProdServ() || !satClaveUnidad() || isProcessing()">
+                    Guardar Datos Fiscales SAT
+                </button>
+            </div>
+        </div>
+    </div>
+
+</div>

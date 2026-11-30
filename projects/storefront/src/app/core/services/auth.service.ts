@@ -1,7 +1,8 @@
 import { Injectable, inject, PLATFORM_ID, signal, DestroyRef, Injector, isDevMode } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { isPlatformBrowser } from '@angular/common';
-import { Auth, GoogleAuthProvider, signInWithRedirect, getRedirectResult, signOut, user, User, signInWithEmailAndPassword, createUserWithEmailAndPassword, updateProfile } from '@angular/fire/auth';
+import { Auth, GoogleAuthProvider, signInWithRedirect, signInWithPopup, sendPasswordResetEmail, getRedirectResult, signOut, user, User, signInWithEmailAndPassword, createUserWithEmailAndPassword, updateProfile } from '@angular/fire/auth';
+import { Functions, httpsCallable } from '@angular/fire/functions';
 import { Firestore, doc, setDoc, updateDoc, deleteDoc, collection, query, where, getDocs, getDoc } from '@angular/fire/firestore';
 import { Router } from '@angular/router';
 import { Observable, of, switchMap, firstValueFrom, BehaviorSubject } from 'rxjs';
@@ -11,6 +12,9 @@ import { UserProfile } from '../models/user.model';
 import { DevConfigService } from './dev-config.service';
 import { StateRegistryService } from './state-registry.service';
 import { AttributionService } from './attribution.service';
+
+import { CustomerImpersonationService } from './customer-impersonation.service';
+import { effect } from '@angular/core';
 
 @Injectable({
   providedIn: 'root'
@@ -27,6 +31,7 @@ export class AuthService {
   private stateRegistry = inject(StateRegistryService);
   private destroyRef = inject(DestroyRef);
   private attributionSvc = inject(AttributionService);
+  public impersonation = inject(CustomerImpersonationService);
 
   private get auth(): Auth {
     if (!this._auth) this._auth = this.injector.get('AUTH' as any) as Auth;
@@ -46,11 +51,51 @@ export class AuthService {
   // Full User Profile from Firestore
   userProfile$: Observable<UserProfile | null>;
 
-  // Inspector Signals
+  // Inspector & Context Signals
   readonly currentUser = signal<User | null>(null);
+  readonly realAdminProfile = signal<UserProfile | null>(null);
   readonly currentProfile = signal<UserProfile | null>(null);
 
+  getEffectiveUid(): string | null {
+    return this.impersonation.isImpersonating()
+      ? this.impersonation.impersonatedUid()
+      : (this.currentUser()?.uid || null);
+  }
+
+  get isImpersonating(): boolean {
+    return this.impersonation.isImpersonating();
+  }
+
   constructor() {
+    effect(() => {
+      if (this.impersonation.isImpersonating()) {
+        const imp = this.impersonation.impersonatedProfile();
+        if (imp) {
+          this.currentProfile.set(imp);
+          const syntheticUser = {
+            uid: imp.uid,
+            email: imp.email,
+            displayName: imp.displayName,
+            photoURL: imp.photoURL || null,
+            emailVerified: true,
+            isAnonymous: false,
+            providerData: [],
+            getIdToken: async () => 'god-mode-token',
+            getIdTokenResult: async () => ({ claims: { role: 'CUSTOMER' } } as any),
+            reload: async () => {},
+            delete: async () => {},
+            toJSON: () => ({})
+          } as unknown as User;
+
+          this.currentUser.set(syntheticUser);
+          this.userSubj.next(syntheticUser);
+        }
+      } else {
+        const real = this.realAdminProfile();
+        this.currentProfile.set(real);
+      }
+    }, { allowSignalWrites: true });
+
     if (isPlatformBrowser(this.platformId)) {
       // Eagerly init Auth so redirect result can be captured on page load
       this.initAuth();
@@ -59,8 +104,12 @@ export class AuthService {
       // MUST be assigned before subscription below
       this.userProfile$ = this.user$.pipe(
         switchMap(firebaseUser => {
+          if (this.impersonation.isImpersonating()) {
+            return of(this.impersonation.impersonatedProfile());
+          }
           this.currentUser.set(firebaseUser); // Update Inspector
           if (!firebaseUser) {
+            this.realAdminProfile.set(null);
             this.currentProfile.set(null); // Update Inspector
             return of(null);
           }
@@ -72,10 +121,15 @@ export class AuthService {
               .then(snapshot => {
                 if (snapshot.exists()) {
                   const profile = snapshot.data() as UserProfile;
-                  this.currentProfile.set(profile); // Update Inspector
+                  this.realAdminProfile.set(profile);
+                  this.impersonation.initFromSession(profile);
+                  if (!this.impersonation.isImpersonating()) {
+                    this.currentProfile.set(profile); // Update Inspector
+                  }
                   observer.next(profile);
                 } else {
                   if (isDevMode()) console.log('[Auth] No profile document found for uid:', firebaseUser.uid);
+                  this.realAdminProfile.set(null);
                   this.currentProfile.set(null); // Update Inspector
                   observer.next(null);
                 }
@@ -83,6 +137,8 @@ export class AuthService {
               })
               .catch(err => {
                 if (isDevMode()) console.error('[Auth] Firestore profile fetch error:', err);
+                this.realAdminProfile.set(null);
+                this.currentProfile.set(null);
                 observer.next(null);
                 observer.complete();
               });
@@ -136,8 +192,26 @@ export class AuthService {
     }
   }
 
-  async loginWithEmail(email: string, pass: string) {
-    if (!isPlatformBrowser(this.platformId)) return;
+  async loginWithGooglePopup(): Promise<User | null> {
+    if (!isPlatformBrowser(this.platformId)) return null;
+    try {
+      const provider = new GoogleAuthProvider();
+      const credential = await signInWithPopup(this.auth, provider);
+      await this.handleLoginSuccess(credential.user);
+      return credential.user;
+    } catch (error: any) {
+      if (error?.code === 'auth/popup-blocked' || error?.code === 'auth/cancelled-popup-request') {
+        console.warn('[Auth] Popup blocked or cancelled, falling back to redirect...');
+        await this.loginWithGoogle();
+        return null;
+      }
+      this.handleAuthError(error, 'Google Login');
+      throw error;
+    }
+  }
+
+  async loginWithEmail(email: string, pass: string): Promise<User | null> {
+    if (!isPlatformBrowser(this.platformId)) return null;
     try {
       const credential = await signInWithEmailAndPassword(this.auth, email, pass);
       const user = credential.user;
@@ -147,7 +221,7 @@ export class AuthService {
       if (profile && profile.role !== 'CUSTOMER') {
         this.toast.error('El personal administrativo debe iniciar sesión con Google.');
         await signOut(this.auth);
-        return;
+        return null;
       }
 
       await this.handleLoginSuccess(user);
@@ -157,13 +231,16 @@ export class AuthService {
           .flushSessionIdentity(user.uid, user.email ?? email)
           .catch(e => console.warn('[Auth] flushSessionIdentity failed:', e));
 
+      return user;
+
     } catch (error: any) {
       this.handleAuthError(error, 'Login');
+      throw error;
     }
   }
 
-  async registerWithEmail(email: string, pass: string, displayName: string) {
-    if (!isPlatformBrowser(this.platformId)) return;
+  async registerWithEmail(email: string, pass: string, displayName: string, redirectAfter: boolean = true): Promise<User | null> {
+    if (!isPlatformBrowser(this.platformId)) return null;
     try {
       const credential = await createUserWithEmailAndPassword(this.auth, email, pass);
       const user = credential.user;
@@ -199,10 +276,45 @@ export class AuthService {
           .flushSessionIdentity(user.uid, user.email ?? email)
           .catch(e => console.warn('[Auth] flushSessionIdentity on register failed:', e));
 
-      this.router.navigate(['/account']);
+      if (redirectAfter) {
+        this.router.navigate(['/account']);
+      }
+      return user;
 
     } catch (error: any) {
       this.handleAuthError(error, 'Registration');
+      throw error;
+    }
+  }
+
+  async sendPasswordReset(email: string): Promise<void> {
+    if (!isPlatformBrowser(this.platformId)) return;
+    const cleanEmail = email.trim().toLowerCase();
+    try {
+      const functions = this.injector.get(Functions);
+      if (functions) {
+        const callable = httpsCallable<{ email: string; portalType?: string }, { success: boolean; message: string }>(functions, 'requestSelfPasswordReset');
+        const res = await callable({ email: cleanEmail, portalType: 'storefront' });
+        if (res.data?.success) {
+          this.toast.success(res.data.message || 'Se ha enviado un correo con instrucciones para restablecer tu contraseña.');
+          return;
+        }
+      }
+    } catch (fnErr) {
+      console.warn('[Auth] requestSelfPasswordReset failed, attempting direct Firebase fallback:', fnErr);
+    }
+
+    try {
+      await sendPasswordResetEmail(this.auth, cleanEmail);
+      this.toast.success('Se ha enviado un correo con instrucciones para restablecer tu contraseña.');
+    } catch (error: any) {
+      console.error('[Auth] Password reset error:', error);
+      let msg = error.message || 'Error desconocido';
+      if (error.code === 'auth/user-not-found') {
+        msg = 'No encontramos una cuenta registrada con este correo.';
+      }
+      this.toast.error('Error al enviar recuperación de contraseña: ' + msg);
+      throw error;
     }
   }
 

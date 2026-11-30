@@ -6,8 +6,18 @@ import { CartService } from './core/services/cart.service';
 export const routes: Routes = [
     {
         path: '',
+        loadComponent: () => import('./pages/catalog-v2/catalog-v2.component').then(m => m.CatalogV2Component),
+        title: 'Tienda Oficial de Llantas Praxis para Moto | Importadora Euro'
+    },
+    {
+        path: 'explorar',
         loadComponent: () => import('./pages/home-v3/home-v3.component').then(m => m.HomeV3Component),
-        title: 'Importadora Eurollantas | Llantas para Moto en México'
+        title: 'Descubre Llantas Praxis para Moto | Importadora Euro'
+    },
+    {
+        path: 'home-classic',
+        loadComponent: () => import('./pages/home/home.component').then(m => m.HomeComponent),
+        title: 'Importadora Eurollantas | Llantas Praxis para Moto en México'
     },
     {
         path: 'nosotros',
@@ -20,24 +30,52 @@ export const routes: Routes = [
         title: 'Sign In | Eurollantas'
     },
     {
+        path: 'forgot-password',
+        loadComponent: () => import('./pages/auth/forgot-password/forgot-password.component').then(m => m.ForgotPasswordComponent),
+        title: 'Recuperar Contraseña | Eurollantas'
+    },
+    {
+        path: 'activar',
+        loadComponent: () => import('./pages/auth/activate/activate.component').then(m => m.ActivateComponent),
+        title: 'Establecer Contraseña | Eurollantas'
+    },
+    {
+        path: 'activate',
+        redirectTo: 'activar',
+        pathMatch: 'full'
+    },
+    {
         path: 'checkout',
         loadComponent: () => import('./pages/checkout/checkout.component').then(m => m.CheckoutComponent),
         title: 'NAVBAR.CHECKOUT',
         canActivate: [() => {
             const cartService = inject(CartService);
             const router = inject(Router);
-            return cartService.cartCount() > 0 ? true : router.createUrlTree(['/catalogo']);
+            return cartService.cartCount() > 0 ? true : router.createUrlTree(['/comprar']);
         }]
+    },
+    {
+        path: 'checkout/success',
+        loadComponent: () => import('./pages/order-confirmation/order-confirmation.component').then(m => m.OrderConfirmationComponent),
+        title: 'Pago Confirmado | Importadora Euro',
+        data: { mpRedirectOutcome: 'success' }
+    },
+    {
+        path: 'checkout/pending',
+        loadComponent: () => import('./pages/order-confirmation/order-confirmation.component').then(m => m.OrderConfirmationComponent),
+        title: 'Pago en Proceso | Importadora Euro',
+        data: { mpRedirectOutcome: 'pending' }
+    },
+    {
+        path: 'checkout/failure',
+        loadComponent: () => import('./pages/order-confirmation/order-confirmation.component').then(m => m.OrderConfirmationComponent),
+        title: 'Estado del Pago | Importadora Euro',
+        data: { mpRedirectOutcome: 'failure' }
     },
     {
         path: 'order-confirmation',
         loadComponent: () => import('./pages/order-confirmation/order-confirmation.component').then(m => m.OrderConfirmationComponent),
-        title: 'Order Confirmation',
-        canActivate: [() => {
-            const router = inject(Router);
-            const nav = router.getCurrentNavigation();
-            return nav?.extras?.state?.['orderId'] ? true : router.createUrlTree(['/catalogo']);
-        }]
+        title: 'Confirmación de Pedido | Importadora Euro'
     },
     {
         path: 'blog',
@@ -51,26 +89,29 @@ export const routes: Routes = [
         path: 'praxis',
         loadComponent: () => import('./pages/praxis/praxis.component').then(m => m.PraxisComponent)
     },
-    // /michelin has no dedicated page — redirect to filtered catalog
-    { path: 'michelin', redirectTo: '/catalogo?brand=Michelin', pathMatch: 'full' },
+    // /michelin alias redirects to tienda
+    { path: 'michelin', redirectTo: '/tienda', pathMatch: 'full' },
     {
         path: 'biblioteca',
         loadComponent: () => import('./pages/pdf-library/pdf-library.component').then(m => m.PdfLibraryComponent)
     },
-    // ── URL aliases → /catalogo (canonical) ─────────────────────────────────
-    // Firebase hosting has CDN-level 301 redirects (primary). These route-level
-    // redirects are a second-layer fallback (local dev, SPA post-hydration).
-    { path: 'catalog',    redirectTo: '/catalogo', pathMatch: 'full' },
-    { path: 'shop',       redirectTo: '/catalogo', pathMatch: 'full' },
-    { path: 'store',      redirectTo: '/catalogo', pathMatch: 'full' },
-    { path: 'tienda',     redirectTo: '/catalogo', pathMatch: 'full' },
-    { path: 'products',   redirectTo: '/catalogo', pathMatch: 'full' },
-    { path: 'productos',  redirectTo: '/catalogo', pathMatch: 'full' },
-    // ── Primary catalog route ─────────────────────────────────────────────────
+    // ── URL aliases → /tienda & /comprar ──────────────────────────────────
+    { path: 'catalogo',   redirectTo: '/tienda', pathMatch: 'full' },
+    { path: 'catalog',    redirectTo: '/tienda', pathMatch: 'full' },
+    { path: 'shop',       redirectTo: '/tienda', pathMatch: 'full' },
+    { path: 'store',      redirectTo: '/tienda', pathMatch: 'full' },
+    { path: 'products',   redirectTo: '/tienda', pathMatch: 'full' },
+    { path: 'productos',  redirectTo: '/tienda', pathMatch: 'full' },
+    // ── Primary shop routes ───────────────────────────────────────────────────
     {
-        path: 'catalogo',
+        path: 'tienda',
         loadComponent: () => import('./pages/catalog-v2/catalog-v2.component').then(m => m.CatalogV2Component),
-        title: 'Llantas para Moto Michelin y Praxis | Eurollantas'
+        title: 'Tienda Oficial de Llantas Praxis para Moto | Importadora Euro'
+    },
+    {
+        path: 'comprar',
+        loadComponent: () => import('./pages/catalog-v2/catalog-v2.component').then(m => m.CatalogV2Component),
+        title: 'Tienda Oficial de Llantas Praxis para Moto | Importadora Euro'
     },
     {
         path: 'product/:slug',

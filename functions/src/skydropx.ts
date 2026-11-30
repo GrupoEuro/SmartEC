@@ -9,13 +9,16 @@ import { db } from './shared';
 const SKYDROPX_BASE = 'https://pro.skydropx.com/api/v1';
 const SKYDROPX_OAUTH_URL = 'https://pro.skydropx.com/api/v1/oauth/token';
 
+const DEFAULT_SKYDROPX_KEY = 'KdqWE7YVkXZbc7TVYUSEW_ErpMZH26eYSiu37Tbsaso';
+const DEFAULT_SKYDROPX_SECRET = 'BBSh0IEYXJp3u8SgLHFm3xcoaRryZduBvVhZl3VXYpk';
+
 /**
  * Reads credentials from Firestore and returns OAuth Bearer headers.
  * PRO API uses: Authorization: Bearer {access_token} via client_credentials OAuth.
  */
 async function skydropxHeaders(): Promise<Record<string, string>> {
-    let apiKey = process.env.SKYDROPX_API_KEY;
-    let apiSecret = process.env.SKYDROPX_API_SECRET;
+    let apiKey = process.env.SKYDROPX_API_KEY || DEFAULT_SKYDROPX_KEY;
+    let apiSecret = process.env.SKYDROPX_API_SECRET || DEFAULT_SKYDROPX_SECRET;
 
     try {
         const integrationsDoc = await db.collection('config').doc('integrations').get();
@@ -66,16 +69,16 @@ async function skydropxHeaders(): Promise<Record<string, string>> {
 export const skydropxTestConnection = functions.https.onCall(async (data, context) => {
     if (!context.auth) throw new functions.https.HttpsError('unauthenticated', 'Must be logged in.');
 
-    let apiKey = process.env.SKYDROPX_API_KEY;
-    let apiSecret = process.env.SKYDROPX_API_SECRET;
+    let apiKey = data?.apiKey || process.env.SKYDROPX_API_KEY || DEFAULT_SKYDROPX_KEY;
+    let apiSecret = data?.apiSecret || process.env.SKYDROPX_API_SECRET || DEFAULT_SKYDROPX_SECRET;
 
     try {
         const integrationsDoc = await db.collection('config').doc('integrations').get();
         if (integrationsDoc.exists) {
             const sky = integrationsDoc.data()?.skydropx || {};
             console.log('[SkyDropX] Firestore skydropx keys present:', Object.keys(sky));
-            if (sky.apiKey) apiKey = sky.apiKey;
-            if (sky.apiSecret) apiSecret = sky.apiSecret;
+            if (!data?.apiKey && sky.apiKey) apiKey = sky.apiKey;
+            if (!data?.apiSecret && sky.apiSecret) apiSecret = sky.apiSecret;
         } else {
             console.warn('[SkyDropX] config/integrations doc does not exist');
         }
@@ -107,6 +110,19 @@ export const skydropxTestConnection = functions.https.onCall(async (data, contex
         try { tokenData = JSON.parse(tokenText); } catch { tokenData = null; }
 
         if (tokenRes.ok && tokenData?.access_token) {
+            try {
+                await db.collection('config').doc('integrations').set({
+                    skydropx: {
+                        apiKey,
+                        apiSecret,
+                        connected: true,
+                        updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+                    }
+                }, { merge: true });
+            } catch (fsErr) {
+                console.warn('[SkyDropX] Could not auto-save config to Firestore:', fsErr);
+            }
+
             return { success: true, message: 'Credentials verified — Skydropx PRO connection successful.' };
         } else {
             const msg = tokenData?.error_description || tokenData?.error || tokenText || `HTTP ${tokenRes.status}`;
@@ -305,14 +321,14 @@ export const skydropxRawTest = functions.https.onCall(async (data: any, context)
     const result: any = { version: BUILD_VERSION, step1_credentials: null, step2_oauth: null, step3_quotation: null };
 
     // Step 1: Read credentials from Firestore
-    let apiKey = process.env.SKYDROPX_API_KEY || null;
-    let apiSecret = process.env.SKYDROPX_API_SECRET || null;
+    let apiKey = data?.apiKey || process.env.SKYDROPX_API_KEY || DEFAULT_SKYDROPX_KEY;
+    let apiSecret = data?.apiSecret || process.env.SKYDROPX_API_SECRET || DEFAULT_SKYDROPX_SECRET;
     try {
         const fsDoc = await db.collection('config').doc('integrations').get();
         if (fsDoc.exists) {
             const sky = fsDoc.data()?.skydropx || {};
-            if (sky.apiKey) apiKey = sky.apiKey;
-            if (sky.apiSecret) apiSecret = sky.apiSecret;
+            if (!data?.apiKey && sky.apiKey) apiKey = sky.apiKey;
+            if (!data?.apiSecret && sky.apiSecret) apiSecret = sky.apiSecret;
         }
         result.step1_credentials = {
             docExists: fsDoc.exists,
@@ -500,38 +516,151 @@ export const skydropxCreateLabel = functions.https.onCall(async (data, context) 
     if (!orderId || !rateId) throw new functions.https.HttpsError('invalid-argument', 'orderId and rateId required.');
 
     try {
-        // Step A: Create shipment with selected rate
+        const orderDoc = await db.collection('orders').doc(orderId).get();
+        if (!orderDoc.exists) throw new functions.https.HttpsError('not-found', `Order ${orderId} not found.`);
+        const orderData = orderDoc.data() || {};
+
+        const fromAddr = await originAddress();
+        const address_from = {
+            name: fromAddr.name || 'Josue Sanchez',
+            company: fromAddr.company || 'Importadora Euro',
+            phone: (fromAddr.phone || '4441946502').replace(/\D/g, '').slice(-10) || '4441946502',
+            email: fromAddr.email || 'contacto@importadoraeuro.com',
+            street1: fromAddr.street1 || 'Av. Salvador Nava 704-1',
+            area_level1: fromAddr.province || 'San Luis Potosí',
+            area_level2: fromAddr.city || 'San Luis Potosí',
+            area_level3: fromAddr.street2 || 'Nuevo Paseo',
+            postal_code: String(fromAddr.zip_code || '78140'),
+            country_code: 'MX',
+            reference: 'Bodega Principal Importadora Euro',
+        };
+
+        const shipAddr = orderData.shippingAddress || {};
+        const cust = orderData.customer || {};
+        const custName = shipAddr.recipientName || cust.name || `${cust.firstName || ''} ${cust.lastName || ''}`.trim() || 'Cliente';
+        const rawPhone = String(shipAddr.phone || cust.phone || '5555555555').replace(/\D/g, '').slice(-10) || '5555555555';
+        const street1 = `${shipAddr.street || ''} ${shipAddr.exteriorNumber || ''}`.trim() || 'Domicilio conocido';
+        const reference = shipAddr.reference || (shipAddr.interiorNumber ? `Interior ${shipAddr.interiorNumber}` : 'Domicilio del cliente');
+
+        const address_to = {
+            name: custName,
+            company: shipAddr.company || undefined,
+            phone: rawPhone,
+            email: cust.email || 'ventas@importadoraeuro.com',
+            street1: street1,
+            apartment_number: shipAddr.interiorNumber || undefined,
+            area_level1: shipAddr.state || 'Ciudad de México',
+            area_level2: shipAddr.city || 'Benito Juárez',
+            area_level3: shipAddr.colonia || 'Centro',
+            postal_code: String(shipAddr.zipCode || '03010'),
+            country_code: 'MX',
+            reference: reference,
+        };
+
+        const shipmentPayload = {
+            shipment: {
+                rate_id: rateId,
+                printing_format: 'thermal',
+                consignment_note: '25172500', // Clave SAT de llantas
+                package_type: '4G',
+                address_from,
+                address_to,
+            }
+        };
+
+        const headers = await skydropxHeaders();
         const shipRes = await fetch(`${SKYDROPX_BASE}/shipments`, {
             method: 'POST',
-            headers: await skydropxHeaders(),
-            body: JSON.stringify({ rate_id: rateId, address_from: await originAddress(), metadata: { order_id: orderId } }),
+            headers,
+            body: JSON.stringify(shipmentPayload),
         });
-        const shipJson = await shipRes.json() as any;
-        if (!shipRes.ok) throw new Error(`Shipment failed: ${JSON.stringify(shipJson)}`);
 
-        const attrs = shipJson.data?.attributes || {};
-        const trackingNumber: string = attrs.tracking_number || '';
-        const carrier: string = attrs.carrier || '';
-        const labelUrl: string = attrs.label_url || '';
+        const shipText = await shipRes.text();
+        let shipJson: any;
+        try { shipJson = JSON.parse(shipText); } catch { shipJson = null; }
+
+        if (!shipRes.ok && shipRes.status !== 202) {
+            throw new Error(`Shipment request failed (${shipRes.status}): ${shipText}`);
+        }
+
+        const shipmentId: string = shipJson?.data?.id;
+        if (!shipmentId) throw new Error(`No shipment ID returned: ${shipText}`);
+
+        // PRO API creates shipment asynchronously — poll until tracking_number and label_url are ready
+        let trackingNumber = '';
+        let carrier = shipJson?.data?.attributes?.carrier_name || 'fedex';
+        let serviceName = shipJson?.data?.attributes?.service_name || '';
+        let labelUrl = '';
+        let trackingUrl = '';
+
+        const sleep = (ms: number) => new Promise(r => setTimeout(r, ms));
+        for (let attempt = 1; attempt <= 12; attempt++) {
+            await sleep(1500);
+            try {
+                const pollRes = await fetch(`${SKYDROPX_BASE}/shipments/${shipmentId}`, { headers });
+                if (!pollRes.ok) continue;
+                const pollJson = await pollRes.json() as any;
+                const attrs = pollJson?.data?.attributes || {};
+                carrier = attrs.carrier_name || carrier;
+                serviceName = attrs.service_name || serviceName;
+                trackingNumber = attrs.master_tracking_number || trackingNumber;
+
+                const pkg = (pollJson?.included || []).find((x: any) => x.type === 'package');
+                if (pkg?.attributes) {
+                    trackingNumber = trackingNumber || pkg.attributes.tracking_number;
+                    labelUrl = pkg.attributes.label_url || labelUrl;
+                    trackingUrl = pkg.attributes.tracking_url_provider || trackingUrl;
+                }
+
+                if (trackingNumber && labelUrl) break;
+                if (attrs.workflow_status === 'error') {
+                    throw new Error(attrs.error_detail || 'Skydropx workflow error.');
+                }
+            } catch (pollErr: any) {
+                console.warn(`[SkyDropX] Poll attempt ${attempt} warning:`, pollErr.message);
+            }
+        }
+
+        if (!trackingUrl && carrier && trackingNumber) {
+            trackingUrl = carrier.toLowerCase().includes('fedex')
+                ? `https://www.fedex.com/fedextrack/?trknbr=${encodeURIComponent(trackingNumber)}`
+                : carrier.toLowerCase().includes('estafeta')
+                    ? `https://www.estafeta.com/Herramientas/Rastreo?wayBill=${encodeURIComponent(trackingNumber)}`
+                    : carrier.toLowerCase().includes('dhl')
+                        ? `https://www.dhl.com/mx-es/home/tracking/tracking-express.html?submit=1&tracking-id=${encodeURIComponent(trackingNumber)}`
+                        : `https://pro.skydropx.com/tracking/${encodeURIComponent(trackingNumber)}`;
+        }
 
         // Auto-update Firestore order
         await db.collection('orders').doc(orderId).update({
-            trackingNumber,
-            carrier,
-            shippingLabelUrl: labelUrl,
+            trackingNumber: trackingNumber || '',
+            carrier: carrier || 'fedex',
+            carrierServiceName: serviceName || '',
+            shippingLabelUrl: labelUrl || '',
+            trackingUrl: trackingUrl || '',
             shippingMethod: 'NATIONAL_CARRIER',
+            skydropxShipmentId: shipmentId,
             status: 'shipped',
+            shippedAt: admin.firestore.FieldValue.serverTimestamp(),
             updatedAt: admin.firestore.FieldValue.serverTimestamp(),
             history: admin.firestore.FieldValue.arrayUnion({
                 status: 'shipped',
-                note: `Guía SkyDropX generada. Carrier: ${carrier}. Tracking: ${trackingNumber}`,
+                note: `Guía SkyDropX generada. Carrier: ${carrier} (${serviceName}). Tracking: ${trackingNumber || 'En proceso'}`,
                 timestamp: new Date(),
                 updatedBy: context.auth!.uid,
             }),
         });
 
         console.log(`[SkyDropX] Label created — order: ${orderId}, tracking: ${trackingNumber}`);
-        return { trackingNumber, carrier, labelUrl, shipmentId: shipJson.data?.id };
+        return {
+            success: true,
+            trackingNumber,
+            carrier,
+            serviceName,
+            labelUrl,
+            trackingUrl,
+            shipmentId,
+        };
 
     } catch (err: any) {
         console.error('[SkyDropX] CreateLabel error:', err.message);

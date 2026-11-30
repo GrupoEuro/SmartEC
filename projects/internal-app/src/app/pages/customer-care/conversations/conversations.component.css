@@ -252,9 +252,85 @@
     font-size: 0.8rem;
 }
 
+.agent-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    padding: 0.25rem 0.65rem 0.25rem 0.3rem;
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: 20px;
+    cursor: pointer;
+    transition: all 0.18s;
+}
+
+.agent-chip:hover {
+    background: rgba(16, 185, 129, 0.12);
+    border-color: rgba(16, 185, 129, 0.35);
+}
+
+.agent-mini-avatar {
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    background: rgba(16, 185, 129, 0.2);
+    color: #6ee7b7;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.62rem;
+    font-weight: 700;
+    overflow: hidden;
+    flex-shrink: 0;
+}
+
+.agent-mini-avatar img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
 .agent-name {
     color: #e4e4e7;
+    font-weight: 600;
+    font-size: 0.78rem;
+    white-space: nowrap;
+}
+
+.btn-assign-inline {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    padding: 0.25rem 0.6rem;
+    border-radius: 16px;
+    background: transparent;
+    border: 1px dashed rgba(255, 255, 255, 0.15);
+    color: #71717a;
+    font-size: 0.75rem;
     font-weight: 500;
+    cursor: pointer;
+    transition: all 0.18s;
+}
+
+.btn-assign-inline:hover {
+    border-color: rgba(59, 130, 246, 0.45);
+    background: rgba(59, 130, 246, 0.1);
+    color: #60a5fa;
+}
+
+.filter-search-input {
+    background: transparent;
+    border: none;
+    color: #e4e4e7;
+    font-size: 0.82rem;
+    font-family: inherit;
+    padding: 0.5rem 0.85rem 0.5rem 2.15rem;
+    min-width: 220px;
+    outline: none;
+}
+
+.filter-search-input::placeholder {
+    color: #71717a;
 }
 
 .unassigned {
@@ -270,6 +346,7 @@
 .actions-cell {
     display: flex;
     justify-content: flex-end;
+    gap: 0.25rem;
 }
 
 .action-btn {
@@ -282,6 +359,8 @@
     color: #a1a1aa;
     transition: all 0.2s;
     background: transparent;
+    border: none;
+    cursor: pointer;
     text-decoration: none;
 }
 

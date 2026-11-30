@@ -251,6 +251,13 @@ export interface Product {
     visibility?: 'public' | 'private';
     scheduledPublishDate?: Date;
 
+    // SAT CFDI 4.0 Invoicing Fields
+    sat_claveProdServ?: string; // e.g., '48101505' for llantas, '25172500' for autopartes
+    sat_claveUnidad?: string;   // e.g., 'H87' for Pieza
+    sat_objetoImp?: string;     // e.g., '02' - Sí objeto de impuesto
+    sat_tasaIva?: number;       // e.g., 0.160000 (16%)
+    sat_descripcion?: string;   // SAT official description
+
     // Metadata
     active: boolean;
     createdAt: Date;

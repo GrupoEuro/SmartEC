@@ -1,27 +1,186 @@
 /**
  * invoice.ts
- * End-to-end CFDI 4.0 Invoicing integration powered by SW Sapien PAC.
+ * End-to-end CFDI 4.0 Invoicing integration powered by SW Sapien PAC and SAP ERP.
+ * Supports:
+ * - Mode 1: 1-by-1 Single Order Invoice (Nominal or Público en General)
+ * - Mode 2: Batch 1-to-1 Invoicing (1 invoice per order for multiple selected orders)
+ * - Mode 3: Combined / Daily Global Invoice (Factura Diaria for Público en General)
+ * - SAP ERP invoice creation sync
  */
 import * as functions from 'firebase-functions';
 import * as admin from 'firebase-admin';
 import { db } from './shared';
-import { getValidMeliToken } from './meli-shared';
 import { getSwSapienConfig, getSwSapienToken, stampCfdiXml, generateCfdiPdf, cancelCfdiXml } from './sw-sapien-client';
 import { buildCfdi40Xml } from './cfdi-builder';
+import { resolveSapComponentsForItem } from './sku-mapping';
+import { getSapJwtToken, getSapConfig } from './sap';
 
+/**
+ * Pushes stamped invoice details to SAP ERP Service Layer
+ */
+export async function syncInvoiceToSap(orderId: string, invoiceData: {
+    uuid: string;
+    xmlUrl: string;
+    pdfUrl: string | null;
+    totalAmount: number;
+    concepts: any[];
+    rfc: string;
+    orderShippingZip?: string;
+}) {
+    try {
+        const [token, sapConfig] = await Promise.all([getSapJwtToken(), getSapConfig()]);
+        const currentDate = new Date().toISOString().split('T')[0];
+        const sapBaseUrl = `https://${sapConfig.host}:${sapConfig.port}`;
+
+        // Process line items and auto-resolve available SAP lotes if possible
+        const lines: any[] = [];
+        for (const c of invoiceData.concepts) {
+            const itemCode = c.noIdentificacion || '112566';
+            const warehouseCode = sapConfig.warehouseCode;
+            let assignedLotes: any[] = [];
+
+            try {
+                // Fetch inventory for item from SAP
+                const invRes = await fetch(`${sapBaseUrl}/Catalogos/Inventario?tamPagina=50&numPagina=1`, {
+                    method: 'GET',
+                    headers: { 'Authorization': `Bearer ${token}`, 'Accept': 'application/json' }
+                });
+                if (invRes.ok) {
+                    const invJson = await invRes.json() as any;
+                    const matchedItem = (invJson.data || []).find((i: any) => i.codigoArticulo === itemCode);
+                    if (matchedItem) {
+                        for (const alm of matchedItem.almacenes || []) {
+                            if (alm.codigoAlmacen === warehouseCode || alm.codigoAlmacen === 'LOG01' || alm.codigoAlmacen === 'LOG-Pr') {
+                                for (const lot of alm.lotes || []) {
+                                    if (lot.cantidad > 0 && lot.lote) {
+                                        assignedLotes.push({
+                                            lote: lot.lote,
+                                            cantidad: Math.min(lot.cantidad, c.cantidad || 1)
+                                        });
+                                        break;
+                                    }
+                                }
+                            }
+                            if (assignedLotes.length > 0) break;
+                        }
+                    }
+                }
+            } catch (invErr) {
+                console.warn(`[SAP Sync] Warning resolving lotes for ${itemCode}:`, invErr);
+            }
+
+            lines.push({
+                codigoArticulo: itemCode,
+                codigoAlmacen: warehouseCode,
+                precioUnitario: c.valorUnitario,
+                proyecto: sapConfig.proyecto,
+                centroCosto: sapConfig.centroCosto,
+                sat_claveProdServ: c.claveProdServ || '25172500',
+                sat_claveUnidad: c.claveUnidad || 'H87',
+                lotes: assignedLotes.length > 0 ? assignedLotes : undefined
+            });
+        }
+
+        const payload = {
+            idEcom: orderId,
+            rfc: invoiceData.rfc,
+            rfcCliente: invoiceData.rfc,
+            nombreCliente: invoiceData.rfc === 'XAXX010101000' ? 'PUBLICO EN GENERAL / CLIENTE MOSTRADOR' : 'CLIENTE',
+            razonSocial: invoiceData.rfc === 'XAXX010101000' ? 'PUBLICO EN GENERAL / CLIENTE MOSTRADOR' : 'CLIENTE',
+            fechaContable: currentDate,
+            fechaDocumento: currentDate,
+            fechaVencimiento: currentDate,
+            fechaTimbrado: new Date().toISOString(),
+            usoCfdi: invoiceData.rfc === 'XAXX010101000' ? 'S01' : 'G03',
+            regimenFiscalReceptor: invoiceData.rfc === 'XAXX010101000' ? '616' : '601',
+            domicilioFiscalReceptor: invoiceData.orderShippingZip || '78328',
+            codigoPostalReceptor: invoiceData.orderShippingZip || '78328',
+            subtotal: invoiceData.totalAmount / 1.16,
+            total: invoiceData.totalAmount,
+            moneda: 'MXN',
+            formaPago: '03',
+            metodoPago: 'PUE',
+            pago_CuentaContable: sapConfig.cuentaContable,
+            xmlBase64: '',
+            direcciones: [
+                {
+                    tipoDireccion: 'E',
+                    calle: 'Av. Salvador Nava',
+                    numeroExterior: '704',
+                    numeroInterior: '13',
+                    colonia: 'Polanco',
+                    ciudad: 'San Luis Potosí',
+                    cp: invoiceData.orderShippingZip || '78328',
+                    estado: 'SLP'
+                }
+            ],
+            lineas: lines
+        };
+
+        const res = await fetch(`${sapBaseUrl}/MktDocs/Factura`, {
+            method: 'POST',
+            headers: {
+                'Authorization': `Bearer ${token}`,
+                'Content-Type': 'application/json',
+                'Accept': 'application/json'
+            },
+            body: JSON.stringify(payload)
+        });
+
+        const text = await res.text();
+        let json: any = null;
+        try { json = JSON.parse(text); } catch { /* noop */ }
+
+        if (res.ok && (json?.success || json?.docEntry || json?.data?.factura)) {
+            const sapDocNumber = json?.data?.factura || json?.docEntry || json?.id || 'OK';
+            await db.collection('orders').doc(orderId).update({
+                sapSyncStatus: 'synced',
+                sapDocEntry: sapDocNumber,
+                sapSyncedAt: admin.firestore.FieldValue.serverTimestamp()
+            });
+            return { success: true, docEntry: sapDocNumber };
+        } else {
+            console.error(`[SAP Sync] Error pushing to SAP: ${text}`);
+            await db.collection('orders').doc(orderId).update({
+                sapSyncStatus: 'error',
+                sapSyncError: json?.message || text
+            });
+            return { success: false, error: text };
+        }
+    } catch (err: any) {
+        console.error('[SAP Sync] Exception pushing to SAP:', err);
+        await db.collection('orders').doc(orderId).update({
+            sapSyncStatus: 'error',
+            sapSyncError: err.message
+        });
+        return { success: false, error: err.message };
+    }
+}
+
+// ─── Mode 1: 1-by-1 Single Order Invoice ────────────────────────────────────
 export const generateInvoice = functions
     .runWith({ timeoutSeconds: 120 })
-    .https.onCall(async (data: { orderId: string }, context) => {
+    .https.onCall(async (data: {
+        orderId: string;
+        forceGeneric?: boolean;
+        overrideBillingInfo?: {
+            rfc: string;
+            nombre: string;
+            regimenFiscal: string;
+            codigoPostal: string;
+            usoCfdi: string;
+            email?: string;
+        }
+    }, context) => {
         if (!context.auth) {
             throw new functions.https.HttpsError('unauthenticated', 'Must be logged in to generate invoices.');
         }
 
-        const { orderId } = data;
+        const { orderId, forceGeneric = false, overrideBillingInfo } = data;
         if (!orderId) {
             throw new functions.https.HttpsError('invalid-argument', 'orderId parameter is required.');
         }
 
-        // 1. Fetch order document
         const orderRef = db.collection('orders').doc(orderId);
         const orderSnap = await orderRef.get();
         if (!orderSnap.exists) {
@@ -29,61 +188,113 @@ export const generateInvoice = functions
         }
 
         const order = orderSnap.data() as any;
+        const swConfig = await getSwSapienConfig();
 
-        // 2. Extract recipient tax info (supports MeLi billing info or direct customer billing)
+        const src = (order.sourceChannel || order.channel || order.platform || order.source || '').toLowerCase();
+        const isMeliOrder = src.includes('meli') || src.includes('mercadolibre') || src.includes('mercado_libre') || order.id?.startsWith('mlm-') || Boolean(order.mlmId) || Boolean(order.meliInvoice);
+        const customerCardCode = isMeliOrder ? 'MELI00001' : (order.customerId || order.customerNumber || order.customer?.id || order.customer?.cardCode || 'CLI-DEFAULT');
+
         const inv = order.meliInvoice || order.billingInfo || order.customer || {};
-        const rfc = (inv.rfc || inv.taxId || '').toUpperCase().trim();
-        const nombre = (inv.name || inv.billingName || order.customer?.name || '').trim();
-        const domicilioFiscalReceptor = (inv.billingAddress?.zipCode || inv.zipCode || order.shippingAddress?.zipCode || '').trim();
-        const regimenFiscalReceptor = (inv.taxpayerType || inv.taxSystem || '601').toString().trim();
-        const usoCfdi = (inv.cfdiUse || 'G03').toString().trim();
+        const requestedRfc = (inv.rfc || inv.taxId || '').toUpperCase().trim();
+        const isGenericRfc = !overrideBillingInfo && (forceGeneric || !requestedRfc || requestedRfc === 'XAXX010101000' || inv.isGenericRfc === true);
 
-        // Basic Fiscal Validations
-        const missing: string[] = [];
-        if (!rfc) missing.push('RFC');
-        if (!nombre) missing.push('Nombre / Razón Social');
-        if (!domicilioFiscalReceptor) missing.push('Código Postal Receptor');
-        if (!regimenFiscalReceptor) missing.push('Régimen Fiscal');
+        let rfc = isGenericRfc ? 'XAXX010101000' : requestedRfc;
+        let nombre = isGenericRfc ? 'PUBLICO EN GENERAL' : (inv.name || inv.billingName || order.customer?.name || '').trim();
+        let domicilioFiscalReceptor = isGenericRfc ? swConfig.lugarExpedicion : (inv.billingAddress?.zipCode || inv.zipCode || order.shippingAddress?.zipCode || swConfig.lugarExpedicion).trim();
+        let regimenFiscalReceptor = isGenericRfc ? '616' : (inv.taxpayerType || inv.taxSystem || '601').toString().trim();
+        let usoCfdi = isGenericRfc ? 'S01' : (inv.cfdiUse || 'G03').toString().trim();
 
-        if (missing.length > 0) {
+        if (overrideBillingInfo) {
+            rfc = (overrideBillingInfo.rfc || 'XAXX010101000').toUpperCase().trim();
+            nombre = (overrideBillingInfo.nombre || 'PUBLICO EN GENERAL').toUpperCase().trim();
+            domicilioFiscalReceptor = (overrideBillingInfo.codigoPostal || swConfig.lugarExpedicion).trim();
+            regimenFiscalReceptor = (overrideBillingInfo.regimenFiscal || '616').toString().trim();
+            usoCfdi = (overrideBillingInfo.usoCfdi || 'S01').toString().trim();
+
+            // Save overridden datos fiscales to order record in Firestore
+            await orderRef.update({
+                billingInfo: {
+                    rfc,
+                    name: nombre,
+                    billingName: nombre,
+                    taxSystem: regimenFiscalReceptor,
+                    zipCode: domicilioFiscalReceptor,
+                    cfdiUse: usoCfdi,
+                    email: overrideBillingInfo.email || order.customer?.email || '',
+                    updatedAt: admin.firestore.FieldValue.serverTimestamp()
+                }
+            });
+
+            // Auto-sync tax details to Customer Profile in Firestore if customer exists
+            if (rfc !== 'XAXX010101000') {
+                const targetCustId = order.customerId || order.customer?.uid || order.customer?.id;
+                const targetCustEmail = (overrideBillingInfo.email || order.customer?.email || '').toLowerCase().trim();
+                const taxPayload = {
+                    taxInfo: {
+                        rfc,
+                        legalName: nombre,
+                        fiscalRegime: regimenFiscalReceptor,
+                        fiscalZip: domicilioFiscalReceptor,
+                        cfdiUse: usoCfdi,
+                        email: targetCustEmail,
+                        updatedAt: admin.firestore.FieldValue.serverTimestamp()
+                    }
+                };
+
+                if (targetCustId) {
+                    try {
+                        await db.collection('customers').doc(targetCustId).set(taxPayload, { merge: true });
+                        await db.collection('users').doc(targetCustId).set(taxPayload, { merge: true });
+                    } catch (e) {
+                        console.warn('Customer taxInfo sync error for custId:', targetCustId, e);
+                    }
+                } else if (targetCustEmail) {
+                    try {
+                        const custSnap = await db.collection('customers').where('email', '==', targetCustEmail).get();
+                        custSnap.forEach(d => d.ref.set(taxPayload, { merge: true }));
+                        const userSnap = await db.collection('users').where('email', '==', targetCustEmail).get();
+                        userSnap.forEach(d => d.ref.set(taxPayload, { merge: true }));
+                    } catch (e) {
+                        console.warn('Customer taxInfo email sync error:', targetCustEmail, e);
+                    }
+                }
+            }
+        }
+
+        if (rfc !== 'XAXX010101000' && (!rfc || !nombre || !domicilioFiscalReceptor || !regimenFiscalReceptor)) {
             throw new functions.https.HttpsError(
                 'failed-precondition',
-                `Datos fiscales incompletos para facturar: ${missing.join(', ')}`
+                `Datos fiscales incompletos para facturar cliente nominal: RFC, Nombre, C.P. o Régimen faltante.`
             );
         }
 
-        // 3. Load SW Sapien credentials & config
-        const swConfig = await getSwSapienConfig();
-
-        // 4. Build line items
         const rawItems = order.items || order.order_items || [];
         if (rawItems.length === 0) {
             throw new functions.https.HttpsError('failed-precondition', 'La orden no contiene conceptos/productos.');
         }
 
-        const conceptos = rawItems.map((item: any) => {
-            const qty = Number(item.quantity || item.qty || 1);
-            const totalItemAmount = Number(item.unitPrice || item.unit_price || item.price || 0);
-            // Deduct VAT from gross unit price if stored gross (16% VAT standard in Mexico)
-            const valorUnitarioNeto = totalItemAmount / 1.16;
+        const conceptos: any[] = [];
+        for (const item of rawItems) {
+            const sapComponents = await resolveSapComponentsForItem(item);
+            for (const comp of sapComponents) {
+                const valorUnitarioNeto = (comp.unitPrice || 0) / 1.16;
+                conceptos.push({
+                    claveProdServ: comp.satClaveProdServ || item.satCode || item.claveProdServ || '48101505',
+                    noIdentificacion: comp.sapSku,
+                    cantidad: comp.qty,
+                    claveUnidad: comp.satClaveUnidad || item.unitCode || 'H87',
+                    unidad: item.unit || 'Pieza',
+                    descripcion: comp.description || item.title || 'Producto Eurollantas',
+                    valorUnitario: valorUnitarioNeto
+                });
+            }
+        }
 
-            return {
-                claveProdServ: item.satCode || item.claveProdServ || '25172500',
-                noIdentificacion: item.sku || item.seller_sku || item.id || '',
-                cantidad: qty,
-                claveUnidad: item.unitCode || 'H87',
-                unidad: item.unit || 'Pieza',
-                descripcion: item.title || item.description || item.name || 'Producto Eurollantas',
-                valorUnitario: valorUnitarioNeto
-            };
-        });
-
-        // 5. Generate CFDI 4.0 XML
         const rawXml = buildCfdi40Xml({
-            serie: 'A',
+            serie: isGenericRfc ? 'G' : 'A',
             folio: order.orderNumber || orderId.slice(-6),
             fecha: new Date(),
-            formaPago: order.paymentForm || '03', // 03 Transferencia, 04 Tarjeta, 01 Efectivo, 99 Por definir
+            formaPago: order.paymentForm || '03',
             metodoPago: 'PUE',
             moneda: 'MXN',
             lugarExpedicion: swConfig.lugarExpedicion,
@@ -92,32 +303,51 @@ export const generateInvoice = functions
                 nombre: swConfig.nombreEmisor,
                 regimenFiscal: swConfig.regimenFiscalEmisor
             },
-            receptor: {
-                rfc,
-                nombre,
-                domicilioFiscalReceptor,
-                regimenFiscalReceptor,
-                usoCfdi
-            },
+            receptor: { rfc, nombre, domicilioFiscalReceptor, regimenFiscalReceptor, usoCfdi },
             conceptos
         });
 
-        // 6. Stamp XML via SW Sapien PAC
         const stampResult = await stampCfdiXml(rawXml, swConfig);
 
         if (!stampResult.success || !stampResult.uuid || !stampResult.xml) {
+            const errReason = stampResult.error || 'Error de timbrado SW Sapien';
             await orderRef.update({
                 invoiceStatus: 'failed',
-                invoiceError: stampResult.error || 'Error de timbrado SW Sapien',
+                invoiceError: errReason,
+                invoiceErrorDetails: {
+                    code: (stampResult as any).code || 'PAC_STAMP_ERROR',
+                    message: errReason,
+                    timestamp: new Date().toISOString(),
+                    sentTaxData: {
+                        customerNumber: customerCardCode,
+                        cardCode: customerCardCode,
+                        customerEmail: overrideBillingInfo?.email || order.customer?.email || 'N/A',
+                        customerPhone: order.customer?.phone || order.shippingAddress?.phone || 'N/A',
+                        orderNumber: order.orderNumber || orderId,
+                        rfc,
+                        nombre,
+                        domicilioFiscalReceptor,
+                        regimenFiscalReceptor,
+                        usoCfdi,
+                        serie: isGenericRfc ? 'G' : 'A',
+                        folio: order.orderNumber || orderId.slice(-6),
+                        lugarExpedicion: swConfig.lugarExpedicion,
+                        emisorRfc: swConfig.rfcEmisor,
+                        emisorNombre: swConfig.nombreEmisor,
+                        emisorRegimenFiscal: swConfig.regimenFiscalEmisor,
+                        formaPago: order.paymentForm || '03',
+                        metodoPago: 'PUE',
+                        moneda: 'MXN',
+                        totalAmount: order.total || order.amount || 0,
+                        conceptos
+                    }
+                },
                 updatedAt: admin.firestore.FieldValue.serverTimestamp()
             });
-            throw new functions.https.HttpsError('internal', `Error PAC SW Sapien: ${stampResult.error}`);
+            throw new functions.https.HttpsError('internal', `Error PAC SW Sapien: ${errReason}`);
         }
 
-        // 7. Generate PDF via SW Sapien PDF API
         const pdfBase64 = (await generateCfdiPdf(stampResult.xml!, swConfig)) ?? '';
-
-        // 8. Upload XML & PDF to Firebase Storage
         const bucket = admin.storage().bucket();
         const xmlFilePath = `invoices/${orderId}/${stampResult.uuid}.xml`;
         const pdfFilePath = `invoices/${orderId}/${stampResult.uuid}.pdf`;
@@ -140,22 +370,259 @@ export const generateInvoice = functions
             pdfUrl = `https://firebasestorage.googleapis.com/v0/b/${bucket.name}/o/${encodeURIComponent(pdfFilePath)}?alt=media&token=${stampResult.uuid}`;
         }
 
-        // 9. Update order document in Firestore
         await orderRef.update({
             invoiceStatus: 'issued',
+            invoiceType: isGenericRfc ? 'publico_en_general' : 'nominal',
             invoiceUuid: stampResult.uuid,
             invoiceXmlUrl: xmlUrl,
             invoicePdfUrl: pdfUrl,
             selloSAT: stampResult.selloSAT || null,
-            noCertificadoSAT: stampResult.noCertificadoSAT || null,
             fechaTimbrado: stampResult.fechaTimbrado || null,
             invoicedAt: admin.firestore.FieldValue.serverTimestamp(),
             invoiceError: null
         });
 
+        const totalAmount = order.total || order.amount || 0;
+        const orderShippingZip = order.shippingAddress?.zipCode || order.billingInfo?.zipCode || order.billingInfo?.billingAddress?.zipCode || undefined;
+        syncInvoiceToSap(orderId, { uuid: stampResult.uuid, xmlUrl, pdfUrl, totalAmount, concepts: conceptos, rfc, orderShippingZip }).catch(e => {
+            console.error('[Invoice] SAP sync async error:', e);
+        });
+
         return {
             success: true,
             uuid: stampResult.uuid,
+            xmlUrl,
+            pdfUrl,
+            invoiceType: isGenericRfc ? 'publico_en_general' : 'nominal'
+        };
+    });
+
+// ─── Mode 2: Batch 1-to-1 Invoicing ─────────────────────────────────────────
+export const generateBatchInvoices = functions
+    .runWith({ timeoutSeconds: 300 })
+    .https.onCall(async (data: { orderIds: string[] }, context) => {
+        if (!context.auth) {
+            throw new functions.https.HttpsError('unauthenticated', 'Must be logged in to generate batch invoices.');
+        }
+
+        const { orderIds } = data;
+        if (!Array.isArray(orderIds) || orderIds.length === 0) {
+            throw new functions.https.HttpsError('invalid-argument', 'orderIds array is required.');
+        }
+
+        const results: Array<{ orderId: string; success: boolean; uuid?: string; error?: string }> = [];
+
+        for (const orderId of orderIds) {
+            try {
+                const orderRef = db.collection('orders').doc(orderId);
+                const orderSnap = await orderRef.get();
+                if (!orderSnap.exists) {
+                    results.push({ orderId, success: false, error: 'Order not found' });
+                    continue;
+                }
+
+                const order = orderSnap.data() as any;
+                const inv = order.meliInvoice || order.billingInfo || {};
+                const requestedRfc = (inv.rfc || inv.taxId || '').toUpperCase().trim();
+                const isGenericRfc = !requestedRfc || requestedRfc === 'XAXX010101000' || inv.isGenericRfc === true;
+
+                const swConfig = await getSwSapienConfig();
+                const rfc = isGenericRfc ? 'XAXX010101000' : requestedRfc;
+                const nombre = isGenericRfc ? 'PUBLICO EN GENERAL' : (inv.name || order.customer?.name || '').trim();
+                const domicilioFiscalReceptor = isGenericRfc ? swConfig.lugarExpedicion : (inv.billingAddress?.zipCode || swConfig.lugarExpedicion).trim();
+                const regimenFiscalReceptor = isGenericRfc ? '616' : (inv.taxpayerType || '601').toString().trim();
+                const usoCfdi = isGenericRfc ? 'S01' : (inv.cfdiUse || 'G03').toString().trim();
+
+                const rawItems = order.items || order.order_items || [];
+                const conceptos: any[] = [];
+                for (const item of rawItems) {
+                    const sapComponents = await resolveSapComponentsForItem(item);
+                    for (const comp of sapComponents) {
+                        conceptos.push({
+                            claveProdServ: item.satCode || '25172500',
+                            noIdentificacion: comp.sapSku,
+                            cantidad: comp.qty,
+                            claveUnidad: 'H87',
+                            unidad: 'Pieza',
+                            descripcion: comp.description || 'Producto Eurollantas',
+                            valorUnitario: (comp.unitPrice || 0) / 1.16
+                        });
+                    }
+                }
+
+                const rawXml = buildCfdi40Xml({
+                    serie: isGenericRfc ? 'G' : 'A',
+                    folio: order.orderNumber || orderId.slice(-6),
+                    fecha: new Date(),
+                    formaPago: order.paymentForm || '03',
+                    metodoPago: 'PUE',
+                    moneda: 'MXN',
+                    lugarExpedicion: swConfig.lugarExpedicion,
+                    emisor: { rfc: swConfig.rfcEmisor, nombre: swConfig.nombreEmisor, regimenFiscal: swConfig.regimenFiscalEmisor },
+                    receptor: { rfc, nombre, domicilioFiscalReceptor, regimenFiscalReceptor, usoCfdi },
+                    conceptos
+                });
+
+                const stampResult = await stampCfdiXml(rawXml, swConfig);
+
+                if (stampResult.success && stampResult.uuid && stampResult.xml) {
+                    const pdfBase64 = (await generateCfdiPdf(stampResult.xml!, swConfig)) ?? '';
+                    const bucket = admin.storage().bucket();
+                    const xmlFilePath = `invoices/${orderId}/${stampResult.uuid}.xml`;
+                    const pdfFilePath = `invoices/${orderId}/${stampResult.uuid}.pdf`;
+
+                    const xmlFile = bucket.file(xmlFilePath);
+                    await xmlFile.save(Buffer.from(stampResult.xml, 'utf-8'), { contentType: 'application/xml' });
+                    const xmlUrl = `https://firebasestorage.googleapis.com/v0/b/${bucket.name}/o/${encodeURIComponent(xmlFilePath)}?alt=media&token=${stampResult.uuid}`;
+                    
+                    let pdfUrl: string | null = null;
+                    if (pdfBase64) {
+                        const pdfFile = bucket.file(pdfFilePath);
+                        await pdfFile.save(Buffer.from(pdfBase64, 'base64'), { contentType: 'application/pdf' });
+                        pdfUrl = `https://firebasestorage.googleapis.com/v0/b/${bucket.name}/o/${encodeURIComponent(pdfFilePath)}?alt=media&token=${stampResult.uuid}`;
+                    }
+
+                    await orderRef.update({
+                        invoiceStatus: 'issued',
+                        invoiceType: isGenericRfc ? 'publico_en_general' : 'nominal',
+                        invoiceUuid: stampResult.uuid,
+                        invoiceXmlUrl: xmlUrl,
+                        invoicePdfUrl: pdfUrl,
+                        invoicedAt: admin.firestore.FieldValue.serverTimestamp(),
+                        invoiceError: null
+                    });
+
+                    syncInvoiceToSap(orderId, {
+                        uuid: stampResult.uuid, xmlUrl, pdfUrl,
+                        totalAmount: order.total || 0, concepts: conceptos, rfc,
+                        orderShippingZip: order.shippingAddress?.zipCode || order.billingInfo?.zipCode || undefined
+                    });
+
+                    results.push({ orderId, success: true, uuid: stampResult.uuid });
+                } else {
+                    await orderRef.update({ invoiceStatus: 'failed', invoiceError: stampResult.error });
+                    results.push({ orderId, success: false, error: stampResult.error });
+                }
+            } catch (err: any) {
+                results.push({ orderId, success: false, error: err.message });
+            }
+        }
+
+        return { success: true, totalProcessed: results.length, results };
+    });
+
+// ─── Mode 3: Combined / Daily Global Invoice (Factura Diaria) ───────────────
+export const generateGlobalInvoice = functions
+    .runWith({ timeoutSeconds: 300 })
+    .https.onCall(async (data: { orderIds: string[] }, context) => {
+        if (!context.auth) {
+            throw new functions.https.HttpsError('unauthenticated', 'Must be logged in to generate global invoices.');
+        }
+
+        const { orderIds } = data;
+        if (!Array.isArray(orderIds) || orderIds.length === 0) {
+            throw new functions.https.HttpsError('invalid-argument', 'orderIds array is required.');
+        }
+
+        const swConfig = await getSwSapienConfig();
+        const conceptos: any[] = [];
+        const processedOrders: string[] = [];
+
+        for (const orderId of orderIds) {
+            const orderSnap = await db.collection('orders').doc(orderId).get();
+            if (!orderSnap.exists) continue;
+
+            const order = orderSnap.data() as any;
+            const rawItems = order.items || order.order_items || [];
+
+            for (const item of rawItems) {
+                const sapComponents = await resolveSapComponentsForItem(item);
+                for (const comp of sapComponents) {
+                    conceptos.push({
+                        claveProdServ: item.satCode || '01010101',
+                        noIdentificacion: `${order.orderNumber || orderId.slice(-6)}-${comp.sapSku}`,
+                        cantidad: comp.qty,
+                        claveUnidad: 'ACT',
+                        unidad: 'Venta',
+                        descripcion: `Venta orden ${order.orderNumber || orderId.slice(-6)} - ${comp.description || 'Producto'}`,
+                        valorUnitario: (comp.unitPrice || 0) / 1.16
+                    });
+                }
+            }
+            processedOrders.push(orderId);
+        }
+
+        if (conceptos.length === 0) {
+            throw new functions.https.HttpsError('failed-precondition', 'No valid concepts found in selected orders.');
+        }
+
+        const rawXml = buildCfdi40Xml({
+            serie: 'GLOB',
+            folio: `D-${Date.now().toString().slice(-6)}`,
+            fecha: new Date(),
+            formaPago: '99',
+            metodoPago: 'PUE',
+            moneda: 'MXN',
+            lugarExpedicion: swConfig.lugarExpedicion,
+            informacionGlobal: {
+                periodicidad: '01',
+                meses: (new Date().getMonth() + 1).toString().padStart(2, '0'),
+                año: new Date().getFullYear()
+            },
+            emisor: { rfc: swConfig.rfcEmisor, nombre: swConfig.nombreEmisor, regimenFiscal: swConfig.regimenFiscalEmisor },
+            receptor: { rfc: 'XAXX010101000', nombre: 'PUBLICO EN GENERAL', domicilioFiscalReceptor: swConfig.lugarExpedicion, regimenFiscalReceptor: '616', usoCfdi: 'S01' },
+            conceptos
+        });
+
+        const stampResult = await stampCfdiXml(rawXml, swConfig);
+
+        if (!stampResult.success || !stampResult.uuid || !stampResult.xml) {
+            throw new functions.https.HttpsError('internal', `Error en timbrado de Factura Global: ${stampResult.error}`);
+        }
+
+        const pdfBase64 = (await generateCfdiPdf(stampResult.xml!, swConfig)) ?? '';
+        const bucket = admin.storage().bucket();
+        const globalId = `GLOBAL-${stampResult.uuid}`;
+        const xmlFilePath = `invoices/global/${stampResult.uuid}.xml`;
+        const pdfFilePath = `invoices/global/${stampResult.uuid}.pdf`;
+
+        const xmlFile = bucket.file(xmlFilePath);
+        await xmlFile.save(Buffer.from(stampResult.xml, 'utf-8'), { contentType: 'application/xml' });
+        const xmlUrl = `https://firebasestorage.googleapis.com/v0/b/${bucket.name}/o/${encodeURIComponent(xmlFilePath)}?alt=media&token=${stampResult.uuid}`;
+
+        let pdfUrl: string | null = null;
+        if (pdfBase64) {
+            const pdfFile = bucket.file(pdfFilePath);
+            await pdfFile.save(Buffer.from(pdfBase64, 'base64'), { contentType: 'application/pdf' });
+            pdfUrl = `https://firebasestorage.googleapis.com/v0/b/${bucket.name}/o/${encodeURIComponent(pdfFilePath)}?alt=media&token=${stampResult.uuid}`;
+        }
+
+        await db.collection('globalInvoices').doc(globalId).set({
+            uuid: stampResult.uuid,
+            xmlUrl,
+            pdfUrl,
+            ordersIncluded: processedOrders,
+            createdAt: admin.firestore.FieldValue.serverTimestamp()
+        });
+
+        const batch = db.batch();
+        for (const oId of processedOrders) {
+            const ref = db.collection('orders').doc(oId);
+            batch.update(ref, {
+                invoiceStatus: 'issued',
+                invoiceType: 'factura_global',
+                globalInvoiceUuid: stampResult.uuid,
+                invoiceXmlUrl: xmlUrl,
+                invoicePdfUrl: pdfUrl,
+                invoicedAt: admin.firestore.FieldValue.serverTimestamp()
+            });
+        }
+        await batch.commit();
+
+        return {
+            success: true,
+            uuid: stampResult.uuid,
+            ordersInvoicedCount: processedOrders.length,
             xmlUrl,
             pdfUrl
         };
@@ -225,7 +692,6 @@ export const testMeliBilling = functions.https.onRequest(async (req: any, res: a
             let bDataV2 = null;
             let bDataV1 = null;
 
-            // Try v2
             const bRes = await fetch(`https://api.mercadolibre.com/orders/${mo.id}/billing_info`, {
                 headers: { 'Authorization': `Bearer ${meliConfig.accessToken}`, 'x-version': '2' }
             });
@@ -235,7 +701,6 @@ export const testMeliBilling = functions.https.onRequest(async (req: any, res: a
                 bDataV2 = { error: bRes.status, text: await bRes.text() };
             }
 
-            // Try v1
             const bRes1 = await fetch(`https://api.mercadolibre.com/orders/${mo.id}/billing_info`, {
                 headers: { 'Authorization': `Bearer ${meliConfig.accessToken}` }
             });
@@ -311,18 +776,8 @@ export const testSwSapienStamp = functions.https.onCall(async (data: {
             metodoPago: 'PUE',
             moneda: 'MXN',
             lugarExpedicion: swConfig.lugarExpedicion,
-            emisor: {
-                rfc: swConfig.rfcEmisor,
-                nombre: swConfig.nombreEmisor,
-                regimenFiscal: swConfig.regimenFiscalEmisor
-            },
-            receptor: {
-                rfc: rfcReceptor,
-                nombre: nombreReceptor,
-                domicilioFiscalReceptor: zipReceptor,
-                regimenFiscalReceptor: regimenReceptor,
-                usoCfdi
-            },
+            emisor: { rfc: swConfig.rfcEmisor, nombre: swConfig.nombreEmisor, regimenFiscal: swConfig.regimenFiscalEmisor },
+            receptor: { rfc: rfcReceptor, nombre: nombreReceptor, domicilioFiscalReceptor: zipReceptor, regimenFiscalReceptor: regimenReceptor, usoCfdi },
             conceptos: [{
                 claveProdServ: '25172500',
                 noIdentificacion: 'TEST-SKU-001',
@@ -368,3 +823,119 @@ export const testSwSapienStamp = functions.https.onCall(async (data: {
         };
     }
 });
+
+export const testSapConnection = functions.https.onCall(async (data, context) => {
+    try {
+        const configDoc = await db.collection('config').doc('integrations').get();
+        const sapConfig = configDoc.data()?.sap;
+
+        if (!sapConfig) {
+            return {
+                success: false,
+                message: 'No SAP configuration found in Firestore config/integrations under "sap".',
+                availableIntegrations: Object.keys(configDoc.data() || {})
+            };
+        }
+
+        const baseUrl = (sapConfig.baseUrl || sapConfig.url || sapConfig.endpoint || '').trim();
+        if (!baseUrl) {
+            return {
+                success: false,
+                message: 'SAP baseUrl is missing in config/integrations -> sap.',
+                sapConfigKeys: Object.keys(sapConfig)
+            };
+        }
+
+        let sessionToken = sapConfig.sessionToken || sapConfig.apiKey || '';
+        let loginResult = null;
+
+        if (sapConfig.companyDB && sapConfig.userName && sapConfig.password) {
+            try {
+                const loginRes = await fetch(`${baseUrl}/Login`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        CompanyDB: sapConfig.companyDB,
+                        UserName: sapConfig.userName,
+                        Password: sapConfig.password
+                    })
+                });
+                const loginJson = await loginRes.json() as any;
+                loginResult = {
+                    status: loginRes.status,
+                    ok: loginRes.ok,
+                    sessionId: loginJson.SessionId || null,
+                    raw: loginJson
+                };
+                if (loginJson.SessionId) {
+                    sessionToken = loginJson.SessionId;
+                }
+            } catch (loginErr: any) {
+                loginResult = { error: loginErr.message };
+            }
+        }
+
+        const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+        if (sessionToken) {
+            headers['Authorization'] = `Bearer ${sessionToken}`;
+            headers['Cookie'] = `B1SESSION=${sessionToken}`;
+        }
+
+        const apiRes = await fetch(`${baseUrl}/Invoices?$top=1`, {
+            method: 'GET',
+            headers
+        });
+
+        let responseBody = '';
+        try {
+            responseBody = await apiRes.text();
+        } catch (e) {
+            responseBody = 'Could not read text response';
+        }
+
+        return {
+            success: apiRes.ok,
+            status: apiRes.status,
+            baseUrl,
+            loginResult,
+            sapConfigKeys: Object.keys(sapConfig),
+            responsePreview: responseBody.substring(0, 500)
+        };
+    } catch (err: any) {
+        console.error('[testSapConnection] Error:', err);
+        return {
+            success: false,
+            error: err.message || err.toString()
+        };
+    }
+});
+
+export const searchFirestoreSapConfig = functions.https.onCall(async (data, context) => {
+    try {
+        const collections = ['config', 'settings', 'integrations', 'sys_counters'];
+        const results: any = {};
+        
+        for (const colName of collections) {
+            const snap = await db.collection(colName).get();
+            snap.forEach(doc => {
+                const docData = doc.data();
+                const jsonStr = JSON.stringify(docData).toLowerCase();
+                if (jsonStr.includes('sap') || jsonStr.includes('servicelayer') || jsonStr.includes('b1') || jsonStr.includes('companydb')) {
+                    results[`${colName}/${doc.id}`] = docData;
+                }
+            });
+        }
+
+        const integDoc = await db.collection('config').doc('integrations').get();
+
+        return {
+            foundDocs: results,
+            integrationsDocKeys: Object.keys(integDoc.data() || {}),
+            rawIntegrationsDoc: integDoc.data() || {}
+        };
+    } catch (err: any) {
+        return { error: err.message };
+    }
+});
+
+

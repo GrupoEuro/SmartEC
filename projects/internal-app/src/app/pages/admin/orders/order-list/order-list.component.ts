@@ -204,6 +204,7 @@ export class OrderListComponent implements OnInit {
             'cancelled':       'danger',
             'refunded':        'default',
             'returned':        'danger',
+            'not_delivered':   'danger',
             // Web checkout statuses
             'pending_payment': 'warning',
             'paid':            'success',

@@ -4,7 +4,7 @@ import { adminGuard } from './core/guards/admin.guard';
 import { roleGuard } from './core/guards/role.guard';
 
 export const routes: Routes = [
-    { path: '', redirectTo: 'admin/login', pathMatch: 'full' },
+    { path: '', redirectTo: 'portal', pathMatch: 'full' },
 
     // ── Public: Auth ─────────────────────────────────────────────────────────
     {

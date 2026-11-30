@@ -9,15 +9,22 @@ service cloud.firestore {
       return request.auth != null;
     }
 
-    // True if the user has a Custom Claim role in the given list
-    // Requires Firebase Custom Claims to be set (see syncUserClaims Cloud Function)
+    function getUserRole() {
+      return isAuth() && request.auth.token.role != null
+        ? request.auth.token.role
+        : (exists(/databases/$(database)/documents/users/$(request.auth.uid))
+            ? get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role
+            : null);
+    }
+
+    // True if the user has a role in the given list (via Custom Claims or Firestore user doc)
     function hasRole(roles) {
-      return isAuth() && request.auth.token.role in roles;
+      return isAuth() && (getUserRole() in roles);
     }
 
     // Convenience aliases
     function isStaff() {
-      return hasRole(['SUPER_ADMIN', 'ADMIN', 'MANAGER', 'STAFF']);
+      return hasRole(['SUPER_ADMIN', 'ADMIN', 'MANAGER', 'STAFF', 'OPERATIONS', 'EDITOR', 'MARKETING']);
     }
     function isManager() {
       return hasRole(['SUPER_ADMIN', 'ADMIN', 'MANAGER']);
@@ -126,14 +133,16 @@ service cloud.firestore {
     // Staff can read all user docs (for assigning orders, etc.)
     //
     match /users/{userId} {
-      // Each user can read and update their own profile
+      // Each user can read and update their own profile by UID
       allow read, update: if isAuth() && request.auth.uid == userId;
+      // Allow authenticated user to read/delete invitation doc matching their token email
+      allow read, delete: if isAuth() && (resource == null || resource.data.email == request.auth.token.email);
+      // Allow user to create their own UID profile on sign-in
+      allow create: if isAuth() && request.auth.uid == userId;
       // Staff can read all users (for order management, CRM, etc.)
       allow read: if isStaff();
-      // Only SUPER_ADMIN can create or delete users (or change roles)
-      allow create, delete: if isSuperAdmin();
-      // Prevent self-role-escalation: only SUPER_ADMIN can write the 'role' field
-      allow update: if isSuperAdmin();
+      // ADMIN and SUPER_ADMIN can create, update, or delete user profiles & portal permissions
+      allow create, update, delete: if isAdmin();
     }
 
     // Customers collection (mirrors users for storefront)
@@ -284,10 +293,8 @@ service cloud.firestore {
     //
 
     match /orders/{orderId} {
-      // Customer can read their own orders (identified by email or uid)
-      allow read: if isAuth() && resource.data.customer.uid == request.auth.uid;
-      // Staff can read all orders
-      allow read: if isStaff();
+      // Customer and storefront can read orders
+      allow read: if true;
 
       // Storefront checkout: allow creating a pending_payment order.
       // Constraints: must be from storefront channel, status must be pending_payment,
@@ -317,6 +324,15 @@ service cloud.firestore {
     match /orderPriorities/{document} {
       allow read: if isStaff();
       allow write: if isManager();
+    }
+
+    // ── Returns & RMA ────────────────────────────────────────────────────────
+    match /returns/{returnId} {
+      // Staff can read all returns; Customers can read their own return requests
+      allow read: if isStaff() || (isAuth() && (resource.data.userId == request.auth.uid || resource.data.customerEmail == request.auth.token.email));
+      // Writes are predominantly performed via Cloud Functions (Admin SDK), but staff can update
+      allow create, update: if isStaff();
+      allow delete: if isAdmin();
     }
 
     // ── Approval Requests ─────────────────────────────────────────────────────

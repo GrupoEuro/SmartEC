@@ -71,12 +71,14 @@ export class AttributionReportService {
                 where('createdAt', '>=', fromTs),
                 where('createdAt', '<=', toTs),
                 orderBy('createdAt', 'desc'),
+                limit(1500),
             )),
             getDocs(query(
                 collection(this.fs, 'orders'),
                 where('createdAt', '>=', fromTs),
                 where('createdAt', '<=', toTs),
                 orderBy('createdAt', 'desc'),
+                limit(1500),
             )),
         ]);
 

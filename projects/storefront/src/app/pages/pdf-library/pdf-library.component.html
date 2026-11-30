@@ -12,7 +12,9 @@
         <!-- Toolbar -->
         <div class="library-toolbar">
             <div class="search-box">
-                <span class="search-icon">🔍</span>
+                <span class="search-icon">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+                </span>
                 <input type="text" [value]="searchQuery" (input)="onSearch($event)"
                     placeholder="Buscar manuales, fichas técnicas..." class="search-input">
             </div>
@@ -34,14 +36,22 @@
                     <img [src]="pdf.thumbnailUrl" [alt]="getTitle(pdf)">
                     } @else {
                     <div class="thumbnail-placeholder">
-                        <span class="file-icon">📄</span>
+                        <span class="file-icon">
+                            <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline></svg>
+                        </span>
                     </div>
                     }
                     <!-- Access Badge -->
                     @if (pdf.requiresAuth) {
-                    <div class="access-badge">🔒 Login Required</div>
+                    <div class="access-badge">
+                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="display:inline-block; vertical-align:middle; margin-right:4px;"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg>
+                        Login Required
+                    </div>
                     } @else if (pdf.isPublic) {
-                    <div class="access-badge free">🌐 Free</div>
+                    <div class="access-badge free">
+                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="display:inline-block; vertical-align:middle; margin-right:4px;"><circle cx="12" cy="12" r="10"></circle><polyline points="20 6 9 17 4 12"></polyline></svg>
+                        Free
+                    </div>
                     }
                 </div>
 
@@ -53,11 +63,15 @@
                     <!-- Meta Info -->
                     <div class="pdf-meta">
                         <span class="meta-item">
-                            <span class="icon">📦</span>
+                            <span class="icon">
+                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline></svg>
+                            </span>
                             {{ formatFileSize(pdf.fileSize) }}
                         </span>
                         <span class="meta-item">
-                            <span class="icon">⬇️</span>
+                            <span class="icon">
+                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
+                            </span>
                             {{ pdf.downloadCount }} downloads
                         </span>
                     </div>
@@ -78,7 +92,9 @@
                     } @else if (pdf.requiresAuth) {
                     <button (click)="requestAccess(pdf)" class="download-btn restricted">
                         <span>Iniciar Sesión</span>
-                        <span class="btn-icon">🔒</span>
+                        <span class="btn-icon">
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg>
+                        </span>
                     </button>
                     }
                 </div>
@@ -88,7 +104,9 @@
         <!-- Empty State -->
         @if ((pdfs$ | async)?.length === 0) {
         <div class="empty-state">
-            <div class="empty-icon">📚</div>
+            <div class="empty-icon">
+                <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path></svg>
+            </div>
             <h3>No hay PDFs disponibles</h3>
             <p>Vuelve pronto para ver nuevos recursos</p>
         </div>

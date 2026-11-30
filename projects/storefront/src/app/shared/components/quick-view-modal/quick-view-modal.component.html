@@ -1,11 +1,14 @@
 <div class="modal-overlay" (click)="onBackdropClick($event)">
     <div class="modal-content">
-        <button class="close-btn" (click)="close.emit()">✕</button>
+        <button class="close-btn" (click)="close.emit()" aria-label="Cerrar">
+            <app-icon name="x" [size]="20"></app-icon>
+        </button>
 
         <div class="modal-body">
             <!-- Image Side -->
             <div class="product-image-container">
                 <img [src]="getProductImage(product)" [alt]="product.name[activeLang]" width="500" height="500" loading="eager"
+                    (error)="onImageError($event)"
                     class="product-image">
             </div>
 
@@ -21,18 +24,32 @@
                 </div>
 
                 <div class="info-grid">
-                    <div class="info-item">
+                    <div class="info-item" *ngIf="product.specifications['width'] || product.specifications['diameter']">
                         <label>{{ 'PRODUCT_DETAIL.TIRE_SIZE' | translate }}</label>
-                        <span>{{ product.specifications['width'] }}/{{ product.specifications['aspectRatio'] }}R{{
-                            product.specifications['diameter'] }}</span>
+                        <span>
+                            <ng-container *ngIf="product.specifications['aspectRatio']; else bikeQuickSize">
+                                {{ product.specifications['width'] }}/{{ product.specifications['aspectRatio'] }}R{{ product.specifications['diameter'] }}
+                            </ng-container>
+                            <ng-template #bikeQuickSize>
+                                {{ product.specifications['diameter'] ? product.specifications['diameter'] + ' × ' : '' }}{{ product.specifications['width'] }}
+                            </ng-template>
+                        </span>
                     </div>
-                    <div class="info-item">
+                    <div class="info-item" *ngIf="product.specifications['loadIndex']">
                         <label>{{ 'PRODUCT_DETAIL.LOAD_INDEX' | translate }}</label>
                         <span>{{ product.specifications['loadIndex'] }}</span>
                     </div>
-                    <div class="info-item">
+                    <div class="info-item" *ngIf="product.specifications['speedRating']">
                         <label>{{ 'PRODUCT_DETAIL.SPEED_RATING' | translate }}</label>
                         <span>{{ product.specifications['speedRating'] }}</span>
+                    </div>
+                    <div class="info-item" *ngIf="product.specifications['classification']">
+                        <label>Tipo</label>
+                        <span>{{ product.specifications['classification'] }}</span>
+                    </div>
+                    <div class="info-item" *ngIf="product.specifications['tubeless'] !== undefined">
+                        <label>Tubeless</label>
+                        <span>{{ product.specifications['tubeless'] ? 'Sí (TLR)' : 'No' }}</span>
                     </div>
                 </div>
 

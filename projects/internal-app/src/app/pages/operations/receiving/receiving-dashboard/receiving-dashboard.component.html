@@ -10,10 +10,20 @@
                 <p class="text-zinc-400 text-sm mt-1">Manage incoming shipments and putaway tasks</p>
             </div>
             <div class="flex gap-3">
+                <button (click)="exportReceivingToExcel()" [disabled]="isExporting()"
+                    class="px-4 py-2 bg-zinc-800 hover:bg-zinc-700 text-white rounded-lg border border-zinc-700 transition-all flex items-center gap-2 text-sm font-semibold">
+                    <app-icon name="download" [size]="18"></app-icon>
+                    <span>{{ isExporting() ? 'Exportando...' : 'Exportar Excel' }}</span>
+                </button>
                 <button (click)="viewPutawayTasks()"
                     class="px-4 py-2 bg-purple-600 hover:bg-purple-500 text-white rounded-lg transition-all flex items-center gap-2">
                     <app-icon name="check-square" [size]="18"></app-icon>
                     Putaway Tasks
+                </button>
+                <button (click)="viewReturnsQueue()"
+                    class="px-4 py-2 bg-blue-600 hover:bg-blue-500 text-white rounded-lg transition-all flex items-center gap-2">
+                    <app-icon name="rotate-ccw" [size]="18"></app-icon>
+                    Devoluciones / RMA
                 </button>
                 <button (click)="createManualReceipt()"
                     class="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg transition-all flex items-center gap-2">

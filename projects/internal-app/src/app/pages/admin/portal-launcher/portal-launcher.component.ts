@@ -1,6 +1,6 @@
-import { Component, inject, OnInit, OnDestroy, signal } from '@angular/core';
+import { Component, inject, OnInit, OnDestroy, signal, isDevMode } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { Router } from '@angular/router';
+import { Router, RouterModule } from '@angular/router';
 import { firstValueFrom, Subscription } from 'rxjs';
 import { Firestore, collection, query, where, onSnapshot } from '@angular/fire/firestore';
 import { AuthService } from '../../../core/services/auth.service';
@@ -22,7 +22,7 @@ import { TranslateModule, TranslateService } from '@ngx-translate/core';
 @Component({
     selector: 'app-portal-launcher',
     standalone: true,
-    imports: [CommonModule, AppIconComponent, TranslateModule],
+    imports: [CommonModule, RouterModule, AppIconComponent, TranslateModule],
     templateUrl: './portal-launcher.component.html',
     styleUrl: './portal-launcher.component.css'
 })
@@ -46,16 +46,16 @@ export class PortalLauncherComponent implements OnInit, OnDestroy {
         {
             id: 'command-center',
             title: 'PORTAL.COMMAND_CENTER.TITLE',
-            route: '/command-center',
-            roles: ['SUPER_ADMIN', 'MANAGER'],
+            route: '/command-center/dashboard',
+            roles: ['SUPER_ADMIN', 'MANAGER', 'ADMIN', 'OPERATIONS'],
             icon: 'hub',
             description: 'PORTAL.COMMAND_CENTER.DESC'
         },
         {
             id: 'operations',
             title: 'PORTAL.OPERATIONS.TITLE',
-            route: '/operations',
-            roles: ['SUPER_ADMIN', 'OPERATIONS', 'MANAGER'],
+            route: '/operations/dashboard',
+            roles: ['SUPER_ADMIN', 'OPERATIONS', 'MANAGER', 'ADMIN', 'STAFF'],
             icon: 'inventory_2',
             description: 'PORTAL.OPERATIONS.DESC'
         },
@@ -88,11 +88,11 @@ export class PortalLauncherComponent implements OnInit, OnDestroy {
 
         {
             id: 'help',
-            title: 'PORTAL.HELP.TITLE',
+            title: 'Centro de Ayuda y Operaciones',
             route: '/help',
-            roles: ['SUPER_ADMIN', 'MANAGER', 'OPERATIONS', 'ADMIN', 'EDITOR'],
+            roles: ['SUPER_ADMIN', 'MANAGER', 'OPERATIONS', 'ADMIN', 'EDITOR', 'STAFF', 'SALES', 'CARE'],
             icon: 'school',
-            description: 'PORTAL.HELP.DESC'
+            description: 'Manual Maestro de Operación, guías de procesos y glosario técnico de Grupo Euro.'
         },
         {
             id: 'dev-tools',
@@ -107,12 +107,12 @@ export class PortalLauncherComponent implements OnInit, OnDestroy {
 
     async ngOnInit() {
         // 1. Get User Profile — use signal (set by handleLoginSuccess before navigation)
-        let profile = this.auth.currentProfile();
+        let profile = this.auth.realAdminProfile?.() || this.auth.currentProfile();
 
         // Fallback: direct URL entry — wait for auth to settle then check signal
         if (!profile) {
             await firstValueFrom(this.auth.authReady$);
-            profile = this.auth.currentProfile();
+            profile = this.auth.realAdminProfile?.() || this.auth.currentProfile() || await firstValueFrom(this.auth.userProfile$);
         }
 
         if (!profile) {
@@ -122,10 +122,9 @@ export class PortalLauncherComponent implements OnInit, OnDestroy {
 
         this.currentUser.set(profile);
 
-        // 2. Filter Portals based on Role
-        const userRole = profile.role;
+        // 2. Filter Portals based on Role + Granular Permissions
         const allowedPortals = this.PORTALS.filter(portal =>
-            portal.roles.includes(userRole)
+            this.auth.hasPortalAccess(profile, portal.id)
         );
 
         this.availablePortals.set(allowedPortals);
@@ -161,7 +160,8 @@ export class PortalLauncherComponent implements OnInit, OnDestroy {
     }
 
     navigateTo(route: string) {
-        this.router.navigate([route]);
+        console.log('[PortalLauncher] Navigating to:', route);
+        this.router.navigateByUrl(route);
     }
 
     switchLanguage(lang: string) {

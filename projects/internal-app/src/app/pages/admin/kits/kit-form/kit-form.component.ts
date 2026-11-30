@@ -106,7 +106,7 @@ export class KitFormComponent implements OnInit {
             image: [''],
             featured: [false],
             active: [true],
-            publishStatus: ['draft'],
+            publishStatus: ['published'],
             tags: [[]],
             seo: this.fb.group({
                 metaTitle: [''],

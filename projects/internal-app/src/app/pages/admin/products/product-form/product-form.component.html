@@ -505,12 +505,12 @@
                 </div>
             </div>
 
-            <!-- Active/Visible Toggle -->
+            <!-- Visible en Tienda (único control de visibilidad) -->
             <div class="form-row">
                 <div class="form-group">
-                    <app-toggle-switch [control]="$any(productForm.get('active'))" label="Active (Visible)" icon="✅">
+                    <app-toggle-switch [control]="$any(productForm.get('active'))" label="Visible en Tienda" icon="✅">
                     </app-toggle-switch>
-                    <small class="form-hint toggle-hint">Control product visibility on the storefront</small>
+                    <small class="form-hint toggle-hint">Único control de visibilidad — activo muestra el producto en /comprar, inactivo lo oculta de inmediato</small>
                 </div>
             </div>
         </section>

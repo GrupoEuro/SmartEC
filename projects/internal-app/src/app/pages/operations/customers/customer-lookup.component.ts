@@ -2,10 +2,14 @@ import { Component, OnInit, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ReactiveFormsModule, FormControl, FormsModule } from '@angular/forms';
 import { TranslateModule } from '@ngx-translate/core';
-import { debounceTime, distinctUntilChanged } from 'rxjs';
+import { debounceTime, distinctUntilChanged, forkJoin } from 'rxjs';
+
+import { Router } from '@angular/router';
 
 import { UserManagementService } from '../../../core/services/user-management.service';
+import { OrderService } from '../../../core/services/order.service';
 import { UserProfile } from '../../../core/models/user.model';
+import { Order } from '../../../core/models/order.model';
 import { TableDataSource } from '../../../core/utils/table-data-source';
 import { PaginationComponent } from '../../admin/shared/pagination/pagination.component';
 import { AdminPageHeaderComponent } from '../../admin/shared/admin-page-header/admin-page-header.component';
@@ -13,15 +17,19 @@ import { CustomerDetailPanelComponent } from '../../../shared/components/custome
 import { ToastService } from '../../../core/services/toast.service';
 import { AppIconComponent } from '../../../shared/components/app-icon/app-icon.component';
 
+import { CreateCustomerModalComponent } from '../../../shared/components/create-customer-modal/create-customer-modal.component';
+
 @Component({
     selector: 'app-customer-lookup',
     standalone: true,
-    imports: [CommonModule, ReactiveFormsModule, FormsModule, TranslateModule, PaginationComponent, AdminPageHeaderComponent, CustomerDetailPanelComponent, AppIconComponent],
+    imports: [CommonModule, ReactiveFormsModule, FormsModule, TranslateModule, PaginationComponent, AdminPageHeaderComponent, CustomerDetailPanelComponent, AppIconComponent, CreateCustomerModalComponent],
     templateUrl: './customer-lookup.component.html',
     styleUrls: ['./customer-lookup.component.css']
 })
 export class CustomerLookupComponent implements OnInit {
     private userService = inject(UserManagementService);
+    private orderService = inject(OrderService);
+    private router = inject(Router);
     private toast = inject(ToastService);
 
     dataSource = new TableDataSource<UserProfile>([], 15);
@@ -31,12 +39,15 @@ export class CustomerLookupComponent implements OnInit {
     customerTypeFilter = signal<'all' | 'new' | 'returning'>('all');
     spendingTierFilter = signal<'all' | 'high' | 'standard'>('all');
 
-    // Panel state
+    // Panel & Modal state
     isPanelOpen = false;
     selectedCustomerId = '';
+    isCreateCustomerModalOpen = false;
 
-    // Status filters (optional future expansion)
-    // selectedRole = '';
+    onCustomerCreated(customer: UserProfile) {
+        this.loadCustomers();
+        this.viewCustomerDetails(customer);
+    }
 
     ngOnInit() {
         this.loadCustomers();
@@ -44,12 +55,75 @@ export class CustomerLookupComponent implements OnInit {
     }
 
     loadCustomers() {
-        // Implement loading state if desired
         this.userService.getCustomers().subscribe({
-            next: (customers) => {
+            next: (customers: UserProfile[]) => {
+                // Render customer records immediately
                 this.dataSource.setData(customers);
+
+                // Fetch live orders asynchronously and enrich customer stats
+                this.orderService.getOrders().subscribe({
+                    next: (orders: Order[]) => {
+                        const enrichedCustomers = customers.map((c: UserProfile) => {
+                            const userEmail = (c.email || '').toLowerCase().trim();
+                            const userUid = c.uid;
+
+                            const userOrders = orders.filter((o: Order) => {
+                                const oEmail = (o.customer?.email || '').toLowerCase().trim();
+                                const matchesEmail = userEmail && oEmail === userEmail;
+                                const matchesUid = userUid && (
+                                    o.customer?.id === userUid ||
+                                    (o as any).customerId === userUid ||
+                                    (o as any).userId === userUid ||
+                                    (o as any).customerUid === userUid
+                                );
+                                return matchesEmail || matchesUid;
+                            });
+
+                            const validOrders = userOrders.filter((o: Order) =>
+                                !['payment_failed', 'pending_payment', 'cancelled'].includes(o.status as string)
+                            );
+
+                            const totalOrders = validOrders.length;
+                            const totalSpend = validOrders.reduce((sum: number, o: Order) => sum + (o.total || 0), 0);
+                            const averageOrderValue = totalOrders > 0 ? totalSpend / totalOrders : 0;
+
+                            let lastOrderDate: any = null;
+                            if (validOrders.length > 0) {
+                                const parseMs = (v: any) => v?.toMillis ? v.toMillis() : (v?.seconds ? v.seconds * 1000 : new Date(v).getTime());
+                                const sorted = [...validOrders].sort((a: Order, b: Order) => parseMs(b.createdAt) - parseMs(a.createdAt));
+                                lastOrderDate = sorted[0].createdAt;
+                            }
+
+                            let phone = c.phone;
+                            if (!phone) {
+                                for (const o of userOrders) {
+                                    const orderPhone = o.customer?.phone || (o.shippingAddress as any)?.phone;
+                                    if (orderPhone) {
+                                        phone = orderPhone;
+                                        break;
+                                    }
+                                }
+                            }
+
+                            return {
+                                ...c,
+                                phone,
+                                stats: {
+                                    totalOrders,
+                                    totalSpend,
+                                    averageOrderValue,
+                                    lastOrderDate,
+                                    pendingBalance: c.stats?.pendingBalance || 0
+                                }
+                            };
+                        });
+
+                        this.dataSource.setData(enrichedCustomers);
+                    },
+                    error: (err) => console.error('[CustomerLookup] Error loading live orders:', err)
+                });
             },
-            error: (err) => this.toast.error('Error loading customers')
+            error: () => this.toast.error('Error cargando clientes')
         });
     }
 
@@ -145,6 +219,17 @@ export class CustomerLookupComponent implements OnInit {
     viewCustomerDetails(customer: UserProfile) {
         this.selectedCustomerId = customer.uid;
         this.isPanelOpen = true;
+    }
+
+    openGodMode(customer: UserProfile, event?: Event) {
+        if (event) event.stopPropagation();
+        if (customer.uid) {
+            window.open(`http://localhost:4300/?godModeUid=${customer.uid}`, '_blank');
+        }
+    }
+
+    openFullCustomerProfile(customer: UserProfile) {
+        this.router.navigate(['/operations/customers', customer.uid]);
     }
 
     closePanel() {

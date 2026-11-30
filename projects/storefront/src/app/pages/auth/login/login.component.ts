@@ -38,8 +38,8 @@ export class LoginComponent {
     registerForm: FormGroup;
 
     constructor() {
-        // If already logged in, redirect
-        if (this.auth.currentUser()) {
+        // If already logged in or impersonating, redirect
+        if (this.auth.currentUser() || this.auth.isImpersonating) {
             this.router.navigate(['/account']);
         }
 

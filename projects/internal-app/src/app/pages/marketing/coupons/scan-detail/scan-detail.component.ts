@@ -1,6 +1,7 @@
 import { Component, inject, OnInit, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ActivatedRoute, Router, RouterModule } from '@angular/router';
+import { TranslateModule } from '@ngx-translate/core';
 import { QrAnalyticsService, QrScan } from '../../../admin/coupons/coupon-analytics/qr-analytics.service';
 
 interface JourneyStep {
@@ -18,7 +19,7 @@ interface JourneyStep {
 @Component({
     selector: 'app-scan-detail',
     standalone: true,
-    imports: [CommonModule, RouterModule],
+    imports: [CommonModule, RouterModule, TranslateModule],
     templateUrl: './scan-detail.component.html',
     styleUrls: ['./scan-detail.component.css'],
 })

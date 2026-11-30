@@ -25,6 +25,25 @@
     </div>
 
     <div class="header-right">
+        <!-- Quick Hub Switcher -->
+        <nav class="cc-hub-switcher" aria-label="Cambiar de Hub">
+            <a routerLink="/operations/dashboard" class="cc-hub-pill" title="Ir a Operaciones">
+                <app-icon name="package" [size]="13"></app-icon>
+                <span>Operaciones</span>
+            </a>
+            <a routerLink="/marketing/dashboard" class="cc-hub-pill" title="Ir a Marketing Hub">
+                <app-icon name="megaphone" [size]="13"></app-icon>
+                <span>Marketing</span>
+            </a>
+            <a routerLink="/customer-care/inbox" class="cc-hub-pill" title="Ir a Atención al Cliente">
+                <app-icon name="message-circle" [size]="13"></app-icon>
+                <span>Atención</span>
+            </a>
+            <a routerLink="/portal" class="cc-hub-pill cc-hub-pill-portal" title="Portal Principal">
+                <app-icon name="grid" [size]="13"></app-icon>
+            </a>
+        </nav>
+
         <!-- Global Period Selector (Custom Dropdown) -->
         <div class="period-selector-wrapper" id="cc-date-range">
             <button class="period-btn glass-btn" (click)="togglePeriodSelector()"
@@ -149,7 +168,7 @@
                         <span class="u-email">{{ user.email }}</span>
                     </div>
                     <div class="dropdown-divider"></div>
-                    <a href="https://www.importadoraeuro.com" target="_blank" rel="noopener" class="dropdown-option">
+                    <a href="https://importadoraeuro.com" target="_blank" rel="noopener" class="dropdown-option">
                         <app-icon name="globe" [size]="16" class="opt-icon"></app-icon>
                         {{ 'ADMIN.GO_TO_WEBSITE' | translate }}
                         <span style="margin-left:auto;font-size:0.75rem;opacity:0.45">↗</span>

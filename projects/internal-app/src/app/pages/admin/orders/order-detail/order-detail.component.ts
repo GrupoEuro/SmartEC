@@ -127,12 +127,14 @@ export class OrderDetailComponent implements OnInit {
             'cancelled':       'status-cancelled',
             'refunded':        'status-refunded',
             'returned':        'status-returned',
+            'not_delivered':   'status-cancelled',
             // Web checkout statuses
             'pending_payment': 'status-pending',
             'paid':            'status-delivered',
             'payment_failed':  'status-cancelled',
             'refund_pending':  'status-returned',
         };
+
         return classes[status] || 'status-default';
     }
 

@@ -139,11 +139,24 @@ exports.onOrderCompleted = functions.firestore
         productName: i.name || i.productName,
         slug: i.slug,
     }));
+    // 1. Create immediate notification for Internal App bell
+    const orderNum = order.orderNumber || context.params.orderId.substring(0, 8);
+    const formattedTotal = Number(order.total || 0).toLocaleString('es-MX', { style: 'currency', currency: 'MXN' });
+    await shared_1.db.collection('notifications').add({
+        type: 'info',
+        title: 'Nuevo Pedido Web',
+        message: `Pedido #${orderNum} de ${name} (${formattedTotal})`,
+        link: `/operations/orders`,
+        read: false,
+        timestamp: admin.firestore.FieldValue.serverTimestamp(),
+        createdBy: 'system',
+        metadata: { type: 'new_order', relatedId: context.params.orderId }
+    }).catch(err => console.error('[OrderCompleted] Error creating notification:', err));
     if (!email && !phone)
         return null; // no contact info
     if (!items.length)
         return null;
-    // Schedule review request 7 days from now
+    // Schedule review request 7 days from now (or when delivered)
     const sendAt = admin.firestore.Timestamp.fromMillis(Date.now() + 7 * 24 * 60 * 60 * 1000);
     await shared_1.db.collection('review_requests').doc(context.params.orderId).set({
         orderId: context.params.orderId,

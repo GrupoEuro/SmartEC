@@ -1,5 +1,4 @@
-import { ApplicationConfig, importProvidersFrom, APP_INITIALIZER } from '@angular/core';
-import { ShippingConfigService } from './core/services/shipping-config.service';
+import { ApplicationConfig, importProvidersFrom } from '@angular/core';
 import { provideImageLoader } from './core/services/config/image-loader.config';
 import { provideRouter, withInMemoryScrolling } from '@angular/router';
 import { routes } from './app.routes';
@@ -9,7 +8,7 @@ import { HttpClient, provideHttpClient, withFetch } from '@angular/common/http';
 import { TranslateModule, TranslateLoader } from '@ngx-translate/core';
 import { TranslateHttpLoader } from '@ngx-translate/http-loader';
 import { provideFirebaseApp, initializeApp, getApp } from '@angular/fire/app';
-import { provideFirestore, initializeFirestore, memoryLocalCache, Firestore } from '@angular/fire/firestore';
+import { provideFirestore, initializeFirestore, persistentLocalCache, persistentMultipleTabManager, Firestore } from '@angular/fire/firestore';
 import { provideAuth, getAuth, Auth } from '@angular/fire/auth';
 import { provideStorage, getStorage, Storage } from '@angular/fire/storage';
 import { provideFunctions, getFunctions, Functions } from '@angular/fire/functions';
@@ -36,8 +35,10 @@ export const appConfig: ApplicationConfig = {
       })
     ),
     provideFirebaseApp(() => initializeApp(environment.firebase)),
+    // persistentLocalCache: stores catalog data in IndexedDB — works offline,
+    // eliminates redundant Firestore reads on repeat visits (instant catalog load)
     provideFirestore(() => initializeFirestore(getApp(), {
-      localCache: memoryLocalCache()
+      localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() })
     })),
     provideAuth(() => getAuth()),
     provideStorage(() => getStorage()),
@@ -48,12 +49,8 @@ export const appConfig: ApplicationConfig = {
     { provide: 'FUNCTIONS', useExisting: Functions },
     provideImageLoader(),
     provideAnimationsAsync(),
-    {
-      provide: APP_INITIALIZER,
-      useFactory: (svc: ShippingConfigService) => () => svc.load(),
-      deps: [ShippingConfigService],
-      multi: true
-    }
+    // NOTE: ShippingConfigService APP_INITIALIZER removed — it was blocking Angular bootstrap
+    // with a Firestore network call. The service has hardcoded defaults and loads lazily
+    // when checkout initializes, so the app starts instantly.
   ]
 };
-

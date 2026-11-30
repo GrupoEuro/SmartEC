@@ -1,20 +1,24 @@
-import { Component, inject, signal, computed } from '@angular/core';
+import { Component, OnInit, inject, signal, computed } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { RouterModule, Router } from '@angular/router';
 import { TranslateModule } from '@ngx-translate/core';
 import {
     Firestore, collection, query,
-    where, orderBy, Timestamp, getDocs
+    where, orderBy, limit, Timestamp, getDocs
 } from '@angular/fire/firestore';
+import { isRevenueOrder } from '../../../core/models/order.model';
 
 // ── Types ──────────────────────────────────────────────────────────────────────
 
 export interface RfmCustomer {
     userId:        string;
     email:         string;
+    phone?:        string;
     name:          string;
+    channel:       string;
     orders:        number;
     revenue:       number;
+    aov:           number;
     lastOrderDate: Date;
     R: number; F: number; M: number;
     rfmScore: number;
@@ -26,51 +30,79 @@ export type RfmSegment =
 
 export type RfmTimeframe = 'mtd' | 'past_month' | 'ytd' | '6m' | '12m' | 'all';
 
-const SEGMENT_META: Record<RfmSegment, { label: string; color: string; bg: string; desc: string; criteria: string }> = {
+export interface CohortRow {
+    cohortMonth:  string;
+    newCustomers: number;
+    m1Pct:        number;
+    m2Pct:        number;
+    m3Pct:        number;
+    repeatPct:    number;
+    cohortLtv:    number;
+}
+
+function resolveChannelLabel(d: any): string {
+    const sc = (d.sourceChannel || d.salesChannel || d.channel || '').toString().toLowerCase();
+    const logistic = (d.meliLogisticType || d.shipping?.logisticType || '').toString().toLowerCase();
+    if (sc === 'meli_full' || (sc.includes('mercadolibre') && logistic === 'fulfillment')) return 'MercadoLibre Full';
+    if (sc === 'meli_classic' || sc.includes('mercadolibre') || sc.includes('meli')) return 'MercadoLibre Clásica';
+    if (sc.includes('amazon')) return 'Amazon';
+    if (sc === 'pos') return 'POS';
+    if (sc === 'on_behalf') return d.metadata?.source || 'WhatsApp';
+    return 'Web';
+}
+
+const SEGMENT_META: Record<RfmSegment, { labelKey: string; descKey: string; color: string; bg: string; criteria: string }> = {
     champions: {
-        label: 'Champions',       color: '#4ade80', bg: 'rgba(74,222,128,.12)',
-        desc:     'Bought recently, buy often, and spend the most.',
+        labelKey: 'MARKETING.SEGMENTS.META.champions.LABEL',
+        descKey:  'MARKETING.SEGMENTS.META.champions.DESC',
+        color: '#4ade80', bg: 'rgba(74,222,128,.12)',
         criteria: 'R ≥ 4 · F ≥ 4 · M ≥ 4',
     },
     loyal: {
-        label: 'Loyal Customers', color: '#a5b4fb', bg: 'rgba(165,180,251,.1)',
-        desc:     'Regular buyers with a strong purchase history.',
+        labelKey: 'MARKETING.SEGMENTS.META.loyal.LABEL',
+        descKey:  'MARKETING.SEGMENTS.META.loyal.DESC',
+        color: '#a5b4fb', bg: 'rgba(165,180,251,.1)',
         criteria: 'R ≥ 3 · F ≥ 3',
     },
     at_risk: {
-        label: 'At Risk',         color: '#fb923c', bg: 'rgba(251,146,60,.1)',
-        desc:     'Past big spenders who haven\'t purchased recently.',
+        labelKey: 'MARKETING.SEGMENTS.META.at_risk.LABEL',
+        descKey:  'MARKETING.SEGMENTS.META.at_risk.DESC',
+        color: '#fb923c', bg: 'rgba(251,146,60,.1)',
         criteria: 'R ≤ 2 · F ≥ 3',
     },
     lost: {
-        label: 'Lost',            color: '#f87171', bg: 'rgba(248,113,113,.1)',
-        desc:     'Haven\'t bought in a long time — need a win-back promo.',
+        labelKey: 'MARKETING.SEGMENTS.META.lost.LABEL',
+        descKey:  'MARKETING.SEGMENTS.META.lost.DESC',
+        color: '#f87171', bg: 'rgba(248,113,113,.1)',
         criteria: 'R ≤ 2 · F ≤ 2',
     },
     new: {
-        label: 'New Customers',   color: '#34d399', bg: 'rgba(52,211,153,.1)',
-        desc:     'Bought very recently but only once or twice.',
+        labelKey: 'MARKETING.SEGMENTS.META.new.LABEL',
+        descKey:  'MARKETING.SEGMENTS.META.new.DESC',
+        color: '#34d399', bg: 'rgba(52,211,153,.1)',
         criteria: 'R ≥ 4 · F ≤ 2',
     },
     potential: {
-        label: 'Potential Loyal', color: '#c4b5fd', bg: 'rgba(196,181,253,.1)',
-        desc:     'Recent buyers with decent spend — loyalty program candidates.',
+        labelKey: 'MARKETING.SEGMENTS.META.potential.LABEL',
+        descKey:  'MARKETING.SEGMENTS.META.potential.DESC',
+        color: '#c4b5fd', bg: 'rgba(196,181,253,.1)',
         criteria: 'R ≥ 3 · F ≥ 2 · M ≥ 3',
     },
     promising: {
-        label: 'Promising',       color: '#fbbf24', bg: 'rgba(251,191,36,.1)',
-        desc:     'Recent shoppers, not yet frequent — nurture with follow-up.',
+        labelKey: 'MARKETING.SEGMENTS.META.promising.LABEL',
+        descKey:  'MARKETING.SEGMENTS.META.promising.DESC',
+        color: '#fbbf24', bg: 'rgba(251,191,36,.1)',
         criteria: 'R ≥ 3 · F ≤ 2',
     },
 };
 
-const TF_OPTIONS: { value: RfmTimeframe; label: string }[] = [
-    { value: 'mtd',        label: 'MTD'        },
-    { value: 'past_month', label: 'Past Month' },
-    { value: 'ytd',        label: 'YTD'        },
-    { value: '6m',         label: 'Last 6 Mo'  },
-    { value: '12m',        label: 'Last 12 Mo' },
-    { value: 'all',        label: 'All Time'   },
+const TF_OPTIONS: { value: RfmTimeframe; labelKey: string }[] = [
+    { value: 'mtd',        labelKey: 'MARKETING.SEGMENTS.TF.MTD'        },
+    { value: 'past_month', labelKey: 'MARKETING.SEGMENTS.TF.PAST_MONTH' },
+    { value: 'ytd',        labelKey: 'MARKETING.SEGMENTS.TF.YTD'        },
+    { value: '6m',         labelKey: 'MARKETING.SEGMENTS.TF.6M'         },
+    { value: '12m',        labelKey: 'MARKETING.SEGMENTS.TF.12M'        },
+    { value: 'all',        labelKey: 'MARKETING.SEGMENTS.TF.ALL'        },
 ];
 
 function getDateRange(tf: RfmTimeframe): Date {
@@ -131,18 +163,23 @@ function classifyRFM(R: number, F: number, M: number): RfmSegment {
     templateUrl: './mkt-segments.component.html',
     styleUrls: ['./mkt-segments.component.css'],
 })
-export class MktSegmentsComponent {
+export class MktSegmentsComponent implements OnInit {
     private firestore = inject(Firestore);
     private router    = inject(Router);
 
     // ── State ──────────────────────────────────────────────────────────────────
 
-    isLoading     = signal(true);
-    customers     = signal<RfmCustomer[]>([]);
-    activeSegment = signal<RfmSegment | 'all'>('all');
-    error         = signal<string | null>(null);
-    timeframe     = signal<RfmTimeframe>('ytd'); // sensible default: current year
-    docsRead      = signal(0);                    // transparency: show how many docs were read
+    isLoading            = signal(true);
+    customers            = signal<RfmCustomer[]>([]);
+    cohortRows           = signal<CohortRow[]>([]);
+    avgReplenishmentDays = signal(0);
+    activeSegment        = signal<RfmSegment | 'all'>('all');
+    searchQuery          = signal('');
+    error                = signal<string | null>(null);
+    timeframe            = signal<RfmTimeframe>('mtd'); // fast default: current month
+    docsRead             = signal(0);                    // transparency: show how many docs were read
+    page                 = signal(0);
+    readonly pageSize    = 50;
 
     readonly segmentMeta = SEGMENT_META;
     readonly segmentKeys = Object.keys(SEGMENT_META) as RfmSegment[];
@@ -160,8 +197,23 @@ export class MktSegmentsComponent {
 
     readonly filtered = computed(() => {
         const seg = this.activeSegment();
-        if (seg === 'all') return this.customers();
-        return this.customers().filter(c => c.segment === seg);
+        const q   = this.searchQuery().toLowerCase().trim();
+        let list  = seg === 'all' ? this.customers() : this.customers().filter(c => c.segment === seg);
+        if (q) {
+            list = list.filter(c =>
+                c.name.toLowerCase().includes(q) ||
+                c.email.toLowerCase().includes(q) ||
+                (c.phone ?? '').toLowerCase().includes(q)
+            );
+        }
+        return list;
+    });
+
+    readonly totalPages = computed(() => Math.max(1, Math.ceil(this.filtered().length / this.pageSize)));
+    readonly pagedCustomers = computed(() => {
+        const p = Math.min(this.page(), this.totalPages() - 1);
+        const start = Math.max(0, p) * this.pageSize;
+        return this.filtered().slice(start, start + this.pageSize);
     });
 
     readonly totalCustomers = computed(() => this.customers().length);
@@ -170,13 +222,19 @@ export class MktSegmentsComponent {
         const t = this.customers().reduce((s, c) => s + c.orders, 0);
         return t > 0 ? this.totalRevenue() / t : 0;
     });
+    readonly repeatRate = computed(() => {
+        const total = this.customers().length;
+        if (total === 0) return 0;
+        const repeaters = this.customers().filter(c => c.orders > 1).length;
+        return Math.round((repeaters / total) * 1000) / 10;
+    });
 
     readonly segmentChart = computed(() => {
         const counts = this.segmentCounts();
         const total  = this.customers().length || 1;
         return this.segmentKeys.map(seg => ({
             seg,
-            label: SEGMENT_META[seg].label,
+            labelKey: SEGMENT_META[seg].labelKey,
             color: SEGMENT_META[seg].color,
             bg:    SEGMENT_META[seg].bg,
             count: counts[seg] ?? 0,
@@ -191,7 +249,7 @@ export class MktSegmentsComponent {
 
     // ── Lifecycle ──────────────────────────────────────────────────────────────
 
-    constructor() {
+    ngOnInit() {
         // Initial load with default timeframe
         this.load(this.timeframe());
     }
@@ -202,7 +260,18 @@ export class MktSegmentsComponent {
         if (tf === this.timeframe()) return;
         this.timeframe.set(tf);
         this.activeSegment.set('all');
+        this.page.set(0);
         this.load(tf);
+    }
+
+    setSegment(seg: RfmSegment | 'all') {
+        this.activeSegment.set(seg);
+        this.page.set(0);
+    }
+
+    onSearch(q: string) {
+        this.searchQuery.set(q);
+        this.page.set(0);
     }
 
     // ── RFM engine ─────────────────────────────────────────────────────────────
@@ -228,83 +297,192 @@ export class MktSegmentsComponent {
 
         // Build query — only read orders within the selected timeframe
         const constraints: any[] = [
-            where('status', '!=', 'cancelled'),
-            orderBy('status'),
-            orderBy('createdAt', 'desc'),
             where('createdAt', '>=', startTs),
+            orderBy('createdAt', 'desc'),
         ];
 
         if (endDate) {
             constraints.push(where('createdAt', '<=', Timestamp.fromDate(endDate)));
         }
+        // Cap query size so large historical windows (8,500+ docs) never stall Firestore WebChannel
+        const maxDocs = (tf === 'mtd' || tf === 'past_month') ? 800 : 1500;
+        constraints.push(limit(maxDocs));
 
         const snap = await getDocs(
             query(collection(this.firestore, 'orders'), ...constraints)
         );
 
-        this.docsRead.set(snap.size);
+        let validDocs = 0;
 
-        // Aggregate per customer
-        const map = new Map<string, { email: string; name: string; orders: any[] }>();
+        // Aggregate per customer (unifying across userId, email, buyer.id, phone)
+        const map = new Map<string, { email: string; phone?: string; name: string; channel: string; orders: any[] }>();
         snap.forEach(doc => {
             const d = doc.data() as any;
-            const uid   = d.userId || d.uid || d.guestId || doc.id;
-            const email = d.customerEmail || d.email || '';
-            const name  = d.customerName  || d.name  || email || uid.slice(0, 8);
-            if (!map.has(uid)) map.set(uid, { email, name, orders: [] });
+            if (!isRevenueOrder(d.status)) return;
+            validDocs++;
+
+            const email = String(d.customer?.email || d.customerEmail || d.email || d.buyer?.email || '').trim().toLowerCase();
+            const phone = String(d.customer?.phone || d.customerPhone || d.shippingAddress?.phone || d.phone || '').trim();
+            const uid   = String(d.userId || d.uid || email || (d.buyer?.id ? `meli_${d.buyer.id}` : '') || phone || d.guestId || doc.id);
+            const name  = String(
+                d.customer?.name ||
+                d.customerName ||
+                d.shippingAddress?.name ||
+                d.buyer?.nickname ||
+                (d.buyer?.first_name ? `${d.buyer.first_name} ${d.buyer.last_name || ''}`.trim() : '') ||
+                d.name ||
+                email ||
+                `#${uid.slice(-6)}`
+            );
+            const channel = resolveChannelLabel(d);
+
+            if (!map.has(uid)) {
+                map.set(uid, { email, phone: phone || undefined, name, channel, orders: [] });
+            } else {
+                const entry = map.get(uid)!;
+                if (!entry.email && email) entry.email = email;
+                if (!entry.phone && phone) entry.phone = phone;
+                if ((entry.name.startsWith('#') || entry.name === entry.email) && name && !name.startsWith('#')) {
+                    entry.name = name;
+                }
+            }
             map.get(uid)!.orders.push(d);
         });
 
-        if (map.size === 0) { this.customers.set([]); return; }
+        this.docsRead.set(validDocs);
 
-        // Compute RFM vectors
+        if (map.size === 0) {
+            this.customers.set([]);
+            this.cohortRows.set([]);
+            this.avgReplenishmentDays.set(0);
+            return;
+        }
+
+        // Compute RFM vectors + replenishment intervals + cohort retention
         const now = Date.now();
         const allRecencies: number[] = [];
         const allFreqs:     number[] = [];
         const allRevenues:  number[] = [];
+        const replenishmentGaps: number[] = [];
+
+        const cohortMap = new Map<string, {
+            customers: number;
+            m1: number;
+            m2: number;
+            m3: number;
+            repeaters: number;
+            totalRev: number;
+        }>();
+
+        const toOrderDate = (ts: any): Date =>
+            ts instanceof Timestamp
+                ? ts.toDate()
+                : new Date((ts?.seconds ?? 0) * 1000 || now);
+
+        const ymKey = (dt: Date): string =>
+            `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}`;
+
+        const addMonths = (ym: string, delta: number): string => {
+            const [y, m] = ym.split('-').map(Number);
+            const d = new Date(y, m - 1 + delta, 1);
+            return ymKey(d);
+        };
 
         const raw: {
-            uid: string; email: string; name: string;
+            uid: string; email: string; phone?: string; name: string; channel: string;
             recency: number; freq: number; rev: number; lastDate: Date;
         }[] = [];
 
         map.forEach((val, uid) => {
             const freq = val.orders.length;
             const rev  = val.orders.reduce((s: number, o: any) => s + (o.total || o.totalAmount || 0), 0);
-            const lastTs   = val.orders[0]?.createdAt;
-            const lastDate = lastTs instanceof Timestamp
-                ? lastTs.toDate()
-                : new Date((lastTs?.seconds ?? 0) * 1000 || now);
-            const recency  = Math.floor((now - lastDate.getTime()) / 86400000);
+            const datesAsc = val.orders.map((o: any) => toOrderDate(o.createdAt)).sort((a, b) => a.getTime() - b.getTime());
+            const firstDate = datesAsc[0] ?? new Date(now);
+            const lastDate  = datesAsc[datesAsc.length - 1] ?? new Date(now);
+            const recency   = Math.floor((now - lastDate.getTime()) / 86400000);
+
+            // Compute time between purchases for repeat buyers
+            if (datesAsc.length > 1) {
+                for (let i = 1; i < datesAsc.length; i++) {
+                    const gapDays = (datesAsc[i].getTime() - datesAsc[i - 1].getTime()) / 86400000;
+                    if (gapDays >= 1) replenishmentGaps.push(gapDays);
+                }
+            }
+
+            // Cohort retention tracking by first order month
+            const cohortYm = ymKey(firstDate);
+            const activeMonths = new Set(datesAsc.map(d => ymKey(d)));
+            const cEntry = cohortMap.get(cohortYm) ?? { customers: 0, m1: 0, m2: 0, m3: 0, repeaters: 0, totalRev: 0 };
+            cEntry.customers++;
+            cEntry.totalRev += rev;
+            if (freq > 1) cEntry.repeaters++;
+            if (activeMonths.has(addMonths(cohortYm, 1))) cEntry.m1++;
+            if (activeMonths.has(addMonths(cohortYm, 2))) cEntry.m2++;
+            if (activeMonths.has(addMonths(cohortYm, 3))) cEntry.m3++;
+            cohortMap.set(cohortYm, cEntry);
 
             allRecencies.push(recency);
             allFreqs.push(freq);
             allRevenues.push(rev);
-            raw.push({ uid, email: val.email, name: val.name, recency, freq, rev, lastDate });
+            raw.push({ uid, email: val.email, phone: val.phone, name: val.name, channel: val.channel, recency, freq, rev, lastDate });
         });
 
-        // Quintile scoring (1–5)
-        const scoreQ = (val: number, arr: number[], invert = false): number => {
-            const sorted = [...arr].sort((a, b) => a - b);
-            const idx = sorted.findIndex(v => v >= val);
+        this.avgReplenishmentDays.set(
+            replenishmentGaps.length > 0
+                ? Math.round(replenishmentGaps.reduce((a, b) => a + b, 0) / replenishmentGaps.length)
+                : 0
+        );
+
+        const builtCohorts: CohortRow[] = Array.from(cohortMap.entries())
+            .sort((a, b) => b[0].localeCompare(a[0]))
+            .slice(0, 6)
+            .map(([cohortMonth, c]) => ({
+                cohortMonth,
+                newCustomers: c.customers,
+                m1Pct:        c.customers > 0 ? Math.round((c.m1 / c.customers) * 100) : 0,
+                m2Pct:        c.customers > 0 ? Math.round((c.m2 / c.customers) * 100) : 0,
+                m3Pct:        c.customers > 0 ? Math.round((c.m3 / c.customers) * 100) : 0,
+                repeatPct:    c.customers > 0 ? Math.round((c.repeaters / c.customers) * 100) : 0,
+                cohortLtv:    c.customers > 0 ? c.totalRev / c.customers : 0,
+            }));
+        this.cohortRows.set(builtCohorts);
+
+        // Pre-sort arrays ONCE (O(N log N)) instead of inside raw.map() (which was O(N^2 log N)!)
+        const sortedRecencies = [...allRecencies].sort((a, b) => a - b);
+        const sortedFreqs     = [...allFreqs].sort((a, b) => a - b);
+        const sortedRevenues  = [...allRevenues].sort((a, b) => a - b);
+
+        // Fast binary search for first index where sorted[idx] >= val
+        const scoreSorted = (val: number, sorted: number[], invert = false): number => {
+            let lo = 0, hi = sorted.length - 1, idx = sorted.length - 1;
+            while (lo <= hi) {
+                const mid = (lo + hi) >>> 1;
+                if (sorted[mid] >= val) {
+                    idx = mid;
+                    hi = mid - 1;
+                } else {
+                    lo = mid + 1;
+                }
+            }
             const pct = (sorted.length > 1 ? idx / (sorted.length - 1) : 0);
             const q = Math.ceil(pct * 4) + 1;
             return invert ? (6 - q) : q;
         };
 
         const result: RfmCustomer[] = raw.map(r => {
-            const R = scoreQ(r.recency, allRecencies, true);
-            const F = scoreQ(r.freq,    allFreqs);
-            const M = scoreQ(r.rev,     allRevenues);
+            const R = scoreSorted(r.recency, sortedRecencies, true);
+            const F = scoreSorted(r.freq,    sortedFreqs);
+            const M = scoreSorted(r.rev,     sortedRevenues);
             const segment = classifyRFM(R, F, M);
             return {
-                userId: r.uid, email: r.email, name: r.name,
-                orders: r.freq, revenue: r.rev, lastOrderDate: r.lastDate,
+                userId: r.uid, email: r.email, phone: r.phone, name: r.name, channel: r.channel,
+                orders: r.freq, revenue: r.rev, aov: r.freq > 0 ? r.rev / r.freq : 0,
+                lastOrderDate: r.lastDate,
                 R, F, M, rfmScore: R + F + M, segment,
             };
         });
 
-        result.sort((a, b) => b.rfmScore - a.rfmScore);
+        result.sort((a, b) => b.rfmScore - a.rfmScore || b.revenue - a.revenue);
         this.customers.set(result);
     }
 
@@ -316,19 +494,15 @@ export class MktSegmentsComponent {
         }).format(v);
     }
 
-    daysAgo(d: Date): string {
-        const days = Math.floor((Date.now() - d.getTime()) / 86400000);
-        if (days === 0) return 'Hoy';
-        if (days === 1) return 'Ayer';
-        return `Hace ${days}d`;
+    daysAgoCount(d: Date): number {
+        return Math.max(0, Math.floor((Date.now() - d.getTime()) / 86400000));
     }
 
     /** Navigate to campaign builder pre-filled with the active segment */
     createCampaignForSegment() {
         const seg  = this.activeSegment();
-        const meta = this.getMeta(seg);
         this.router.navigate(['/marketing/campaigns/new'], {
-            queryParams: { segment: seg, audience: meta?.label ?? seg }
+            queryParams: { segment: seg, audience: seg }
         });
     }
 
@@ -337,16 +511,18 @@ export class MktSegmentsComponent {
         const rows = this.filtered();
         if (!rows.length) return;
         const seg   = this.activeSegment();
-        const label = seg === 'all' ? 'All Customers' : (this.getMeta(seg)?.label ?? seg);
         const date  = new Date().toISOString().slice(0, 10);
 
-        const headers = ['Name', 'Email', 'Segment', 'Orders', 'Revenue (MXN)', 'Last Order', 'R', 'F', 'M', 'RFM Score'];
+        const headers = ['Name', 'Email', 'Phone', 'Channel', 'Segment', 'Orders', 'Revenue (MXN)', 'AOV (MXN)', 'Last Order', 'R', 'F', 'M', 'RFM Score'];
         const csvRows = rows.map(c => [
             `"${c.name.replace(/"/g, '""')}"`,
             `"${c.email.replace(/"/g, '""')}"`,
-            `"${this.getMeta(c.segment)?.label ?? c.segment}"`,
+            `"${(c.phone ?? '').replace(/"/g, '""')}"`,
+            `"${c.channel}"`,
+            `"${c.segment}"`,
             c.orders,
             c.revenue.toFixed(2),
+            c.aov.toFixed(2),
             c.lastOrderDate.toISOString().slice(0, 10),
             c.R, c.F, c.M, c.rfmScore,
         ]);

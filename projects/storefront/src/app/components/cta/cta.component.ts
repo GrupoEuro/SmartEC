@@ -12,7 +12,13 @@ import { TranslateModule } from '@ngx-translate/core';
 export class CtaComponent {
 
   downloadCatalog() {
-    console.log('Downloading catalog...');
+    const a = document.createElement('a');
+    a.href = 'assets/downloads/catalogo-praxis-2026.pdf';
+    a.download = 'Ebook_Praxis_Catalogo_2026.pdf';
+    a.target = '_blank';
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
   }
 
   callNow() {

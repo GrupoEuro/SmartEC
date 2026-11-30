@@ -24,6 +24,11 @@
         </div>
 
         <div class="flex items-center gap-3">
+            <button (click)="openGodMode()"
+                class="px-4 py-2 bg-amber-600/90 hover:bg-amber-500 text-white rounded-lg text-sm font-semibold transition-all shadow-lg shadow-amber-900/30 flex items-center gap-2 border border-amber-400/50">
+                <app-icon name="eye" [size]="18"></app-icon>
+                <span>⚡ Ver en Storefront (Modo Dios)</span>
+            </button>
             <button (click)="createOnBehalfOrder()"
                 class="px-4 py-2 bg-blue-600 hover:bg-blue-500 text-white rounded-lg text-sm font-medium transition-all shadow-lg shadow-blue-900/20 flex items-center gap-2 group border border-blue-500/50">
                 <app-icon name="shopping-bag" [size]="18" class="group-hover:scale-110 transition-transform"></app-icon>
@@ -64,12 +69,10 @@
                         class="absolute inset-0 bg-gradient-to-br from-blue-600/5 to-transparent opacity-0 group-hover:opacity-100 transition-opacity">
                     </div>
                     <div class="flex justify-between items-start mb-2 relative z-10">
-                        <span class="text-xs font-bold text-zinc-500 uppercase tracking-wider">{{
-                            'OPERATIONS.CUSTOMERS.TOTAL_ORDERS' | translate }}</span>
+                        <span class="text-xs font-bold text-zinc-500 uppercase tracking-wider">TOTAL DE PEDIDOS</span>
                         <app-icon name="package" [size]="16" class="text-blue-500"></app-icon>
                     </div>
-                    <div class="text-2xl font-bold text-white relative z-10">{{ customer()?.stats?.totalOrders || 0 }}
-                    </div>
+                    <div class="text-2xl font-bold text-white relative z-10">{{ totalOrdersCount() }}</div>
                 </div>
 
                 <!-- Spend -->
@@ -79,12 +82,10 @@
                         class="absolute inset-0 bg-gradient-to-br from-emerald-600/5 to-transparent opacity-0 group-hover:opacity-100 transition-opacity">
                     </div>
                     <div class="flex justify-between items-start mb-2 relative z-10">
-                        <span class="text-xs font-bold text-zinc-500 uppercase tracking-wider">{{
-                            'OPERATIONS.CUSTOMERS.TOTAL_SPEND' | translate }}</span>
+                        <span class="text-xs font-bold text-zinc-500 uppercase tracking-wider">GASTO TOTAL</span>
                         <app-icon name="dollar-sign" [size]="16" class="text-emerald-500"></app-icon>
                     </div>
-                    <div class="text-2xl font-bold text-emerald-400 font-mono relative z-10">{{
-                        formatCurrency(customer()?.stats?.totalSpend || 0) }}</div>
+                    <div class="text-2xl font-bold text-emerald-400 font-mono relative z-10">{{ formatCurrency(totalSpendAmount()) }}</div>
                 </div>
 
                 <!-- AOV -->
@@ -94,12 +95,10 @@
                         class="absolute inset-0 bg-gradient-to-br from-indigo-600/5 to-transparent opacity-0 group-hover:opacity-100 transition-opacity">
                     </div>
                     <div class="flex justify-between items-start mb-2 relative z-10">
-                        <span class="text-xs font-bold text-zinc-500 uppercase tracking-wider">{{
-                            'OPERATIONS.CUSTOMERS.AVG_ORDER_VALUE' | translate }}</span>
+                        <span class="text-xs font-bold text-zinc-500 uppercase tracking-wider">VALOR PROMEDIO DE PEDIDO</span>
                         <app-icon name="bar-chart-2" [size]="16" class="text-indigo-500"></app-icon>
                     </div>
-                    <div class="text-2xl font-bold text-indigo-400 font-mono relative z-10">{{
-                        formatCurrency(getAverageOrderValue()) }}</div>
+                    <div class="text-2xl font-bold text-indigo-400 font-mono relative z-10">{{ formatCurrency(averageOrderVal()) }}</div>
                 </div>
 
                 <!-- Last Order -->
@@ -109,33 +108,61 @@
                         class="absolute inset-0 bg-gradient-to-br from-amber-600/5 to-transparent opacity-0 group-hover:opacity-100 transition-opacity">
                     </div>
                     <div class="flex justify-between items-start mb-2 relative z-10">
-                        <span class="text-xs font-bold text-zinc-500 uppercase tracking-wider">{{
-                            'OPERATIONS.CUSTOMERS.LAST_ORDER' | translate }}</span>
+                        <span class="text-xs font-bold text-zinc-500 uppercase tracking-wider">ÚLTIMO PEDIDO</span>
                         <app-icon name="clock" [size]="16" class="text-amber-500"></app-icon>
                     </div>
-                    <div class="text-base font-bold text-white relative z-10 mt-1">{{ customer()?.stats?.lastOrderDate ?
-                        formatDate(customer()?.stats?.lastOrderDate) : 'Never' }}</div>
+                    <div class="text-base font-bold text-white relative z-10 mt-1">{{ lastOrderDate() ? formatDate(lastOrderDate()) : 'Sin pedidos' }}</div>
                 </div>
             </div>
 
             <!-- Tabs Navigation -->
             <div class="border-b border-zinc-800 flex gap-6 px-2 overflow-x-auto">
-                <button *ngFor="let tab of ['overview', 'orders', 'balance', 'notes', 'addresses']" (click)="setTab(tab)"
-                    class="pb-3 text-sm font-medium transition-all border-b-2 capitalize flex items-center gap-2"
-                    [ngClass]="activeTab() === tab ? 'border-blue-500 text-blue-400' : 'border-transparent text-zinc-400 hover:text-zinc-200 hover:border-zinc-700'">
+                <button (click)="setTab('overview')"
+                    class="pb-3 text-sm font-medium transition-all border-b-2 flex items-center gap-2"
+                    [ngClass]="activeTab() === 'overview' ? 'border-blue-500 text-blue-400' : 'border-transparent text-zinc-400 hover:text-zinc-200 hover:border-zinc-700'">
+                    <app-icon name="grid" [size]="16"></app-icon>
+                    <span>General</span>
+                </button>
 
-                    <app-icon *ngIf="tab === 'overview'" name="grid" [size]="16"></app-icon>
-                    <app-icon *ngIf="tab === 'orders'" name="shopping-bag" [size]="16"></app-icon>
-                    <app-icon *ngIf="tab === 'balance'" name="dollar-sign" [size]="16"></app-icon>
-                    <app-icon *ngIf="tab === 'notes'" name="message-square" [size]="16"></app-icon>
-                    <app-icon *ngIf="tab === 'addresses'" name="map-pin" [size]="16"></app-icon>
+                <button (click)="setTab('orders')"
+                    class="pb-3 text-sm font-medium transition-all border-b-2 flex items-center gap-2"
+                    [ngClass]="activeTab() === 'orders' ? 'border-blue-500 text-blue-400' : 'border-transparent text-zinc-400 hover:text-zinc-200 hover:border-zinc-700'">
+                    <app-icon name="shopping-bag" [size]="16"></app-icon>
+                    <span>Órdenes</span>
+                    <span class="text-[10px] bg-zinc-800 px-1.5 py-0.5 rounded-full text-zinc-400 ml-1 font-mono">{{ customerOrders().length }}</span>
+                </button>
 
-                    {{ tab }}
-                    <span *ngIf="tab === 'orders'"
-                        class="text-[10px] bg-zinc-800 px-1.5 py-0.5 rounded-full text-zinc-400 ml-1 font-mono">{{
-                        customer()?.stats?.totalOrders || 0 }}</span>
-                    <span *ngIf="tab === 'notes'"
-                        class="text-[10px] bg-zinc-800 px-1.5 py-0.5 rounded-full text-zinc-400 ml-1 font-mono">{{ notes().length }}</span>
+                <button (click)="setTab('fiscal')"
+                    class="pb-3 text-sm font-medium transition-all border-b-2 flex items-center gap-2"
+                    [ngClass]="activeTab() === 'fiscal' ? 'border-blue-500 text-blue-400' : 'border-transparent text-zinc-400 hover:text-zinc-200 hover:border-zinc-700'">
+                    <app-icon name="file-text" [size]="16"></app-icon>
+                    <span>Datos Fiscales & CSF</span>
+                    <span *ngIf="customer()?.taxInfo?.csfUrl"
+                        class="text-[10px] bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 px-1.5 py-0.5 rounded-full font-bold ml-1">
+                        CSF ✓
+                    </span>
+                </button>
+
+                <button (click)="setTab('balance')"
+                    class="pb-3 text-sm font-medium transition-all border-b-2 flex items-center gap-2"
+                    [ngClass]="activeTab() === 'balance' ? 'border-blue-500 text-blue-400' : 'border-transparent text-zinc-400 hover:text-zinc-200 hover:border-zinc-700'">
+                    <app-icon name="dollar-sign" [size]="16"></app-icon>
+                    <span>Saldo & Balance</span>
+                </button>
+
+                <button (click)="setTab('notes')"
+                    class="pb-3 text-sm font-medium transition-all border-b-2 flex items-center gap-2"
+                    [ngClass]="activeTab() === 'notes' ? 'border-blue-500 text-blue-400' : 'border-transparent text-zinc-400 hover:text-zinc-200 hover:border-zinc-700'">
+                    <app-icon name="message-square" [size]="16"></app-icon>
+                    <span>Notas & CRM</span>
+                    <span class="text-[10px] bg-zinc-800 px-1.5 py-0.5 rounded-full text-zinc-400 ml-1 font-mono">{{ notes().length }}</span>
+                </button>
+
+                <button (click)="setTab('addresses')"
+                    class="pb-3 text-sm font-medium transition-all border-b-2 flex items-center gap-2"
+                    [ngClass]="activeTab() === 'addresses' ? 'border-blue-500 text-blue-400' : 'border-transparent text-zinc-400 hover:text-zinc-200 hover:border-zinc-700'">
+                    <app-icon name="map-pin" [size]="16"></app-icon>
+                    <span>Direcciones de Envío</span>
                 </button>
             </div>
 
@@ -148,23 +175,23 @@
                 <div class="bg-zinc-900/40 rounded-xl border border-zinc-800 p-6">
                     <h3 class="font-bold text-white mb-4 flex items-center gap-2">
                         <app-icon name="user" [size]="18" class="text-zinc-400"></app-icon>
-                        Contact Information
+                        Información de Contacto
                     </h3>
                     <div class="space-y-4">
                         <div class="flex justify-between py-2 border-b border-zinc-800/50">
-                            <span class="text-sm text-zinc-500">Full Name</span>
-                            <span class="text-sm text-white font-medium">{{ customer()?.displayName || 'N/A' }}</span>
+                            <span class="text-sm text-zinc-500">Nombre Completo</span>
+                            <span class="text-sm text-white font-medium">{{ customer()?.displayName || 'Sin registrar' }}</span>
                         </div>
                         <div class="flex justify-between py-2 border-b border-zinc-800/50">
-                            <span class="text-sm text-zinc-500">Email</span>
-                            <span class="text-sm text-white font-medium">{{ customer()?.email }}</span>
+                            <span class="text-sm text-zinc-500">Correo Electrónico</span>
+                            <span class="text-sm text-white font-medium font-mono">{{ customer()?.email }}</span>
                         </div>
                         <div class="flex justify-between py-2 border-b border-zinc-800/50">
-                            <span class="text-sm text-zinc-500">Phone</span>
-                            <span class="text-sm text-white font-medium">{{ customer()?.phone || 'N/A' }}</span>
+                            <span class="text-sm text-zinc-500">Teléfono</span>
+                            <span class="text-sm text-white font-medium">{{ customer()?.phone || 'Sin registrar' }}</span>
                         </div>
                         <div class="flex justify-between py-2 border-b border-zinc-800/50">
-                            <span class="text-sm text-zinc-500">Joined</span>
+                            <span class="text-sm text-zinc-500">Fecha de Registro</span>
                             <span class="text-sm text-white font-medium">{{ formatDate(customer()!.createdAt) }}</span>
                         </div>
                     </div>
@@ -174,28 +201,27 @@
                 <div class="bg-zinc-900/40 rounded-xl border border-zinc-800 p-6">
                     <h3 class="font-bold text-white mb-4 flex items-center gap-2">
                         <app-icon name="map-pin" [size]="18" class="text-zinc-400"></app-icon>
-                        Shipping Defaults
+                        Dirección de Envío Predeterminada
                     </h3>
-                    <div *ngIf="customer()?.shippingAddress; else noAddress"
+                    <div *ngIf="resolvedShippingAddress(); else noAddress"
                         class="p-4 bg-zinc-950/50 rounded-lg border border-zinc-800/50">
                         <div class="flex flex-col gap-1 text-sm text-zinc-300">
-                            <span class="font-bold text-white">{{ customer()?.displayName }}</span>
-                            <span>{{ customer()!.shippingAddress!.street }} {{ customer()!.shippingAddress!.interior ?
-                                'Int ' + customer()!.shippingAddress!.interior : '' }}</span>
-                            <span>{{ customer()!.shippingAddress!.city }}, {{ customer()!.shippingAddress!.state
-                                }}</span>
-                            <span class="font-mono text-zinc-500">CP {{ customer()!.shippingAddress!.zipCode }}</span>
+                            <span class="font-bold text-white">{{ customer()?.displayName || customer()?.email }}</span>
+                            <span>{{ resolvedShippingAddress()!.street }} {{ resolvedShippingAddress()!.exteriorNumber ? 'No. ' + resolvedShippingAddress()!.exteriorNumber : '' }} {{ resolvedShippingAddress()!.interiorNumber ? 'Int ' + resolvedShippingAddress()!.interiorNumber : '' }}</span>
+                            <span *ngIf="resolvedShippingAddress()!.colonia">Col. {{ resolvedShippingAddress()!.colonia }}</span>
+                            <span>{{ resolvedShippingAddress()!.city }}, {{ resolvedShippingAddress()!.state }}</span>
+                            <span class="font-mono text-zinc-500">CP {{ resolvedShippingAddress()!.zipCode }}</span>
 
-                            <div *ngIf="customer()!.shippingAddress!.references"
+                            <div *ngIf="resolvedShippingAddress()!.references"
                                 class="mt-3 text-xs text-zinc-500 italic border-t border-zinc-800 pt-2">
-                                " {{ customer()!.shippingAddress!.references }} "
+                                " {{ resolvedShippingAddress()!.references }} "
                             </div>
                         </div>
                     </div>
                     <ng-template #noAddress>
                         <div class="flex flex-col items-center justify-center py-8 text-zinc-600">
                             <app-icon name="map" [size]="32" class="mb-2 opacity-50"></app-icon>
-                            <span class="text-sm">No shipping address on file</span>
+                            <span class="text-sm">Sin dirección registrada aún</span>
                         </div>
                     </ng-template>
                 </div>
@@ -253,6 +279,152 @@
                         </app-pagination>
                     </div>
                 </div>
+            </div>
+
+            <!-- DATOS FISCALES & CSF -->
+            <div *ngIf="activeTab() === 'fiscal'" class="grid grid-cols-1 md:grid-cols-2 gap-6 animate-fadeIn">
+                
+                <!-- Card 1: Formularies Datos Fiscales (CFDI 4.0 SAT) -->
+                <div class="bg-zinc-900/60 rounded-xl border border-zinc-800/80 p-6 space-y-5">
+                    <div class="flex items-center justify-between border-b border-zinc-800 pb-3">
+                        <div class="flex items-center gap-3">
+                            <div class="p-2 rounded-xl bg-sky-500/10 text-sky-400 border border-sky-500/20">
+                                <app-icon name="file-text" [size]="18"></app-icon>
+                            </div>
+                            <div>
+                                <h3 class="font-bold text-white text-base">Datos Fiscales (SAT CFDI 4.0)</h3>
+                                <p class="text-xs text-zinc-400">Información para timbrado oficial de facturas</p>
+                            </div>
+                        </div>
+                        <span *ngIf="customer()?.taxInfo?.updatedAt" class="text-[10px] text-zinc-500 font-mono">
+                            Sync: {{ formatDate(customer()?.taxInfo?.updatedAt) }}
+                        </span>
+                    </div>
+
+                    <div class="space-y-4">
+                        <!-- RFC -->
+                        <div class="space-y-1">
+                            <label class="text-xs font-bold text-zinc-300">RFC Receptor <span class="text-red-400">*</span></label>
+                            <input type="text" [value]="fiscalForm().rfc" (input)="updateFiscalField('rfc', $any($event.target).value)"
+                                placeholder="XAXX010101000" maxlength="13"
+                                class="w-full bg-zinc-800 border border-zinc-700 rounded-xl px-3 py-2 text-sm text-white font-mono uppercase focus:outline-none focus:border-sky-500">
+                        </div>
+
+                        <!-- Razón Social / Nombre -->
+                        <div class="space-y-1">
+                            <label class="text-xs font-bold text-zinc-300">Nombre / Razón Social Fiscal <span class="text-red-400">*</span></label>
+                            <input type="text" [value]="fiscalForm().legalName" (input)="updateFiscalField('legalName', $any($event.target).value)"
+                                placeholder="RAZÓN SOCIAL DE LA EMPRESA O NOMBRE"
+                                class="w-full bg-zinc-800 border border-zinc-700 rounded-xl px-3 py-2 text-sm text-white uppercase focus:outline-none focus:border-sky-500">
+                        </div>
+
+                        <!-- Régimen Fiscal -->
+                        <div class="space-y-1">
+                            <label class="text-xs font-bold text-zinc-300">Régimen Fiscal <span class="text-red-400">*</span></label>
+                            <select [value]="fiscalForm().fiscalRegime" (change)="updateFiscalField('fiscalRegime', $any($event.target).value)"
+                                class="w-full bg-zinc-800 border border-zinc-700 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-sky-500">
+                                <option *ngFor="let item of taxRegimesList" [value]="item.code">{{ item.label }}</option>
+                            </select>
+                        </div>
+
+                        <!-- Código Postal Domicilio Fiscal -->
+                        <div class="space-y-1">
+                            <label class="text-xs font-bold text-zinc-300">Código Postal Domicilio Fiscal (C.P.) <span class="text-red-400">*</span></label>
+                            <input type="text" [value]="fiscalForm().fiscalZip" (input)="updateFiscalField('fiscalZip', $any($event.target).value)"
+                                placeholder="78328" maxlength="5"
+                                class="w-full bg-zinc-800 border border-zinc-700 rounded-xl px-3 py-2 text-sm text-white font-mono focus:outline-none focus:border-sky-500">
+                        </div>
+
+                        <!-- Uso de CFDI -->
+                        <div class="space-y-1">
+                            <label class="text-xs font-bold text-zinc-300">Uso de CFDI Predeterminado <span class="text-red-400">*</span></label>
+                            <select [value]="fiscalForm().cfdiUse" (change)="updateFiscalField('cfdiUse', $any($event.target).value)"
+                                class="w-full bg-zinc-800 border border-zinc-700 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-sky-500">
+                                <option *ngFor="let item of cfdiUseList" [value]="item.code">{{ item.label }}</option>
+                            </select>
+                        </div>
+
+                        <!-- Email de Facturación -->
+                        <div class="space-y-1">
+                            <label class="text-xs font-bold text-zinc-300">Correo Electrónico de Envíos (PDF / XML)</label>
+                            <input type="email" [value]="fiscalForm().email" (input)="updateFiscalField('email', $any($event.target).value)"
+                                placeholder="facturas@empresa.com"
+                                class="w-full bg-zinc-800 border border-zinc-700 rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:border-sky-500">
+                        </div>
+
+                        <div class="pt-2">
+                            <button (click)="saveCustomerFiscalData()" [disabled]="isSavingFiscal()"
+                                class="w-full py-2.5 bg-gradient-to-r from-sky-600 to-emerald-600 hover:from-sky-500 hover:to-emerald-500 text-white font-bold rounded-xl text-xs transition shadow-lg shadow-sky-600/20 flex items-center justify-center gap-2">
+                                <app-icon name="check-circle" [size]="15" *ngIf="!isSavingFiscal()"></app-icon>
+                                <span>{{ isSavingFiscal() ? 'Guardando Datos...' : 'Guardar Datos Fiscales' }}</span>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Card 2: Constancia de Situación Fiscal (CSF) SAT PDF -->
+                <div class="bg-zinc-900/60 rounded-xl border border-zinc-800/80 p-6 space-y-5 flex flex-col justify-between">
+                    <div>
+                        <div class="flex items-center justify-between border-b border-zinc-800 pb-3 mb-4">
+                            <div class="flex items-center gap-3">
+                                <div class="p-2 rounded-xl bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
+                                    <app-icon name="shield" [size]="18"></app-icon>
+                                </div>
+                                <div>
+                                    <h3 class="font-bold text-white text-base">Constancia SAT (CSF PDF)</h3>
+                                    <p class="text-xs text-zinc-400">Documento oficial de situación fiscal del SAT</p>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- CSF Status View -->
+                        <div *ngIf="customer()?.taxInfo?.csfUrl" class="bg-emerald-950/30 border border-emerald-500/30 rounded-xl p-4 space-y-3">
+                            <div class="flex items-center gap-3 text-emerald-400">
+                                <app-icon name="check-circle" [size]="20"></app-icon>
+                                <div>
+                                    <span class="font-bold text-sm text-white block">Constancia de Situación Fiscal Vigente</span>
+                                    <span class="text-xs text-zinc-400 font-mono" *ngIf="customer()?.taxInfo?.csfFileName">
+                                        {{ customer()?.taxInfo?.csfFileName }}
+                                    </span>
+                                </div>
+                            </div>
+                            <div class="text-xs text-zinc-400" *ngIf="customer()?.taxInfo?.csfUploadedAt">
+                                Fecha de carga: <span class="text-white font-medium">{{ formatDate(customer()?.taxInfo?.csfUploadedAt) }}</span>
+                            </div>
+                            <div class="pt-2 flex gap-2">
+                                <a [href]="customer()?.taxInfo?.csfUrl" target="_blank"
+                                    class="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white font-bold rounded-xl text-xs transition inline-flex items-center gap-2">
+                                    <app-icon name="download" [size]="14"></app-icon>
+                                    Ver / Descargar PDF Constancia
+                                </a>
+                            </div>
+                        </div>
+
+                        <div *ngIf="!customer()?.taxInfo?.csfUrl" class="bg-zinc-800/40 border border-zinc-700/50 rounded-xl p-6 text-center space-y-2">
+                            <div class="mx-auto w-10 h-10 rounded-full bg-zinc-800 flex items-center justify-center text-zinc-500">
+                                <app-icon name="file-text" [size]="20"></app-icon>
+                            </div>
+                            <h4 class="text-sm font-semibold text-zinc-300">Sin Constancia de Situación Fiscal</h4>
+                            <p class="text-xs text-zinc-500 max-w-xs mx-auto">
+                                Suba el documento oficial PDF del SAT del cliente para verificar RFC, Razón Social y Código Postal.
+                            </p>
+                        </div>
+                    </div>
+
+                    <!-- Upload Form Box -->
+                    <div class="bg-zinc-950/60 border border-zinc-800 rounded-xl p-4 space-y-3">
+                        <label class="text-xs font-bold text-zinc-300 block">Subir o Actualizar Constancia SAT (PDF)</label>
+                        <div class="relative">
+                            <input type="file" accept="application/pdf" (change)="onCsfFileSelected($event)" [disabled]="isUploadingCsf()"
+                                class="block w-full text-xs text-zinc-400 file:mr-4 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-bold file:bg-zinc-800 file:text-sky-400 hover:file:bg-zinc-700 cursor-pointer">
+                        </div>
+                        <p class="text-[11px] text-zinc-500 italic">
+                            El archivo PDF se guardará en Google Cloud Storage y se asociará permanentemente al perfil del cliente.
+                        </p>
+                    </div>
+
+                </div>
+
             </div>
 
             <!-- BALANCE -->

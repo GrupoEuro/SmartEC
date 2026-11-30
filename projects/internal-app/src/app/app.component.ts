@@ -8,6 +8,7 @@ import { ToastComponent } from './components/toast/toast.component';
 import { ConfirmDialogComponent } from '@lib/ui-kit';
 import { AnalyticsService } from '@lib/core';
 import { ThemeService } from './core/services/theme.service';
+import { LanguageService } from './core/services/language.service';
 import { DebugRoleWidgetComponent } from './shared/components/debug-role-widget/debug-role-widget.component';
 
 @Component({
@@ -20,6 +21,7 @@ import { DebugRoleWidgetComponent } from './shared/components/debug-role-widget/
 export class AppComponent implements OnInit {
   title = 'importadora-euro';
   translate: TranslateService = inject(TranslateService);
+  private languageService = inject(LanguageService);
   private router = inject(Router);
   private activatedRoute = inject(ActivatedRoute);
   private titleService = inject(Title);
@@ -30,10 +32,6 @@ export class AppComponent implements OnInit {
 
   constructor() {
     console.log('%c App Version V9.0.1 (Product Locator v2.1 Debugging) ', 'background: #222; color: #bada55; padding: 10px; font-size: 16px;');
-
-    // Set default language
-    this.translate.setDefaultLang('es');
-    this.translate.use('es');
   }
 
   ngOnInit() {

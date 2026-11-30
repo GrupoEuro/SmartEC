@@ -17,10 +17,16 @@ import { AttributionService } from './core/services/attribution.service';
 import { MetaService } from './core/services/meta.service';
 import { Firestore, doc, getDoc } from '@angular/fire/firestore';
 
+import { GodModeBannerComponent } from './shared/components/god-mode-banner/god-mode-banner.component';
+import { CustomerImpersonationService } from './core/services/customer-impersonation.service';
+import { AuthService } from './core/services/auth.service';
+
 @Component({
   selector: 'app-root',
   standalone: true,
-  imports: [RouterOutlet, NavbarComponent, FooterComponent, ToastComponent, ChatWidgetComponent, ConfirmDialogComponent, ExitIntentComponent, CartDrawerComponent],
+  // All components used in @defer blocks must still be listed here for the
+  // Angular compiler. Esbuild handles the actual code-splitting at bundle time.
+  imports: [RouterOutlet, NavbarComponent, FooterComponent, ToastComponent, ChatWidgetComponent, ConfirmDialogComponent, ExitIntentComponent, CartDrawerComponent, GodModeBannerComponent],
   templateUrl: './app.component.html',
   styleUrl: './app.component.css'
 })
@@ -39,6 +45,8 @@ export class AppComponent implements OnInit {
   private attributionService = inject(AttributionService);
   private metaService = inject(MetaService);
   private firestore  = inject(Firestore);
+  private impersonationService = inject(CustomerImpersonationService);
+  private authService = inject(AuthService);
 
   constructor() {
     console.log('%c Storefront App V1.0 ', 'background: #222; color: #bada55; padding: 10px; font-size: 16px;');
@@ -47,6 +55,14 @@ export class AppComponent implements OnInit {
 
   ngOnInit() {
     this.dateLangAttribute();
+
+    // Check URL query parameters for God Mode activation (?godModeUid=XYZ)
+    this.activatedRoute.queryParams.subscribe(async params => {
+      const targetUid = (params['godModeUid'] || params['impersonateUid']) as string | undefined;
+      if (targetUid) {
+        await this.impersonationService.startImpersonation(targetUid, this.authService.realAdminProfile());
+      }
+    });
 
     // Attribution MUST be captured immediately on page load (UTM params are in the URL NOW)
     this.attributionService.init();

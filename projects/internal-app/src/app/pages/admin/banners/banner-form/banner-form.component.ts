@@ -2,7 +2,7 @@ import { Component, OnInit, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router, RouterModule } from '@angular/router';
-import { BannerService, Banner } from '../../services/banner.service';
+import { BannerService, Banner, BannerPlacement, BANNER_PLACEMENT_GUIDES, BannerPlacementGuide } from '../../services/banner.service';
 import { take } from 'rxjs/operators';
 
 import { TranslateModule } from '@ngx-translate/core';
@@ -32,14 +32,32 @@ export class BannerFormComponent implements OnInit {
   currentBannerId: string | null = null;
   currentBanner: Banner | null = null;
 
+  placementGuides = BANNER_PLACEMENT_GUIDES;
+  placementOptions: { value: BannerPlacement; label: string; badge: string }[] = [
+    { value: 'catalog_hero', label: 'Tienda / Catálogo Principal (Hero Panorámico)', badge: '1920×600 px' },
+    { value: 'home_hero', label: 'Inicio / Explorar (Hero Card)', badge: '1200×700 px' },
+    { value: 'home_split_b2b', label: 'Inicio - Mayoreo y Flotillas (Mitad Izquierda)', badge: '800×500 px' },
+    { value: 'home_split_promo', label: 'Inicio - Calidad y Garantía (Mitad Derecha)', badge: '800×500 px' },
+    { value: 'all', label: 'Global / Multiuso (Tienda y Explorar)', badge: '1920×600 px' }
+  ];
+
   constructor() {
     this.bannerForm = this.fb.group({
+      placement: ['catalog_hero', Validators.required],
       title: ['', Validators.required],
+      highlight: [''],
       subtitle: [''],
-      link: [''],
+      badge: [''],
+      ctaText: ['COMPRAR AHORA'],
+      link: ['/tienda'],
       order: [0, Validators.required],
       active: [true]
     });
+  }
+
+  get currentGuide(): BannerPlacementGuide {
+    const p = (this.bannerForm.get('placement')?.value || 'catalog_hero') as BannerPlacement;
+    return this.placementGuides[p] || this.placementGuides.catalog_hero;
   }
 
   ngOnInit() {
@@ -57,9 +75,13 @@ export class BannerFormComponent implements OnInit {
       if (banner) {
         this.currentBanner = banner;
         this.bannerForm.patchValue({
+          placement: banner.placement || 'catalog_hero',
           title: banner.title,
+          highlight: banner.highlight || '',
           subtitle: banner.subtitle,
-          link: banner.link,
+          badge: banner.badge || '',
+          ctaText: banner.ctaText || 'COMPRAR AHORA',
+          link: banner.link || '/tienda',
           order: banner.order,
           active: banner.active
         });

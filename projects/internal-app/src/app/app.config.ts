@@ -1,4 +1,4 @@
-import { ApplicationConfig, importProvidersFrom } from '@angular/core';
+import { ApplicationConfig, importProvidersFrom, APP_INITIALIZER } from '@angular/core';
 import { provideImageLoader } from './core/services/config/image-loader.config';
 import { provideRouter, withInMemoryScrolling } from '@angular/router';
 import { routes } from './app.routes';
@@ -13,10 +13,15 @@ import { provideAuth, getAuth } from '@angular/fire/auth';
 import { getStorage, provideStorage } from '@angular/fire/storage';
 import { getFunctions, provideFunctions } from '@angular/fire/functions';
 import { environment } from '../environments/environment';
+import { NavigationTelemetryService } from './core/services/navigation-telemetry.service';
 
 export function HttpLoaderFactory(http: HttpClient) {
-  // Use a cache-buster query parameter so json files reload during dev
-  return new TranslateHttpLoader(http, './assets/i18n/', '.json?v=' + Date.now());
+  // Use a root-relative path and cache-buster query parameter so json files always resolve from root
+  return new TranslateHttpLoader(http, '/assets/i18n/', '.json?v=' + Date.now());
+}
+
+export function initTelemetry(telemetry: NavigationTelemetryService) {
+  return () => telemetry.init();
 }
 
 export const appConfig: ApplicationConfig = {
@@ -54,6 +59,12 @@ export const appConfig: ApplicationConfig = {
       return getFunctions(app);
     }),
     provideImageLoader(),
-    provideAnimations()
+    provideAnimations(),
+    {
+      provide: APP_INITIALIZER,
+      useFactory: initTelemetry,
+      deps: [NavigationTelemetryService],
+      multi: true
+    }
   ]
 };

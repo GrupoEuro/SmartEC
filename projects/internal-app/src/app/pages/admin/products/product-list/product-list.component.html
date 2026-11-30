@@ -116,6 +116,9 @@
                         </th>
                         <th class="text-center">Catálogo</th>
                         <th class="text-center">Estado</th>
+                        <th class="sortable" (click)="onSortChange('date')">
+                            Fecha <span *ngIf="sortField === 'date'">{{ sortDirection === 'asc' ? '▲' : '▼' }}</span>
+                        </th>
                         <th class="text-right">Acciones</th>
                     </tr>
                 </thead>
@@ -155,8 +158,8 @@
 
                         <!-- Category -->
                         <td>
-                            <span class="category-badge" [attr.data-category]="product.category || 'Tires'">
-                                {{ product.category || 'Neumáticos' }}
+                            <span class="category-badge" [attr.data-category]="getCategoryBadgeAttr(product)">
+                                {{ getCategoryName(product, (categories$ | async)) }}
                             </span>
                         </td>
 
@@ -216,6 +219,18 @@
                             </button>
                         </td>
 
+                        <!-- Date Created / Modified -->
+                        <td class="text-xs font-mono text-zinc-400">
+                            <div class="flex flex-col">
+                                <span title="Fecha de creación" class="text-zinc-300">
+                                    {{ formatDate(product.createdAt) }}
+                                </span>
+                                <span *ngIf="product.updatedAt" title="Fecha de modificación" class="text-[10px] text-zinc-500">
+                                    Mod: {{ formatDate(product.updatedAt) }}
+                                </span>
+                            </div>
+                        </td>
+
                         <!-- Row Actions -->
                         <td>
                             <div class="row-actions">
@@ -230,7 +245,7 @@
 
                     </tr>
                     <tr *ngIf="products.length === 0">
-                        <td colspan="8" class="empty-state">
+                        <td colspan="10" class="empty-state">
                             No se encontraron productos con los filtros actuales.
                         </td>
                     </tr>

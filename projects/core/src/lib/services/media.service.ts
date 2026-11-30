@@ -461,14 +461,7 @@ export class MediaService {
     }
 
     async deleteFolder(id: string): Promise<void> {
-        // Recursive delete is complex (subfolders + assets).
-        // MVP: Only delete the folder doc.
-        // Ideally we should check for children and either block or recursive delete.
-        // For this task, we'll just delete the folder doc. 
-        // Assets/Subfolders will become orphaned (visible in 'All' but not in folder tree).
-
-        // Better: Check for children first?
-        // Let's just delete the folder for now as per "MVP" prompt.
+        // Por ahora solo eliminamos el registro de la carpeta; los recursos quedan visibles en la vista general
         await deleteDoc(doc(this.firestore, this.FOLDERS_COLLECTION, id));
     }
 

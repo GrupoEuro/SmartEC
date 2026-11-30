@@ -1,5 +1,6 @@
+<ng-container>
 <!-- Sticky Save Header -->
-<header class="form-command-header">
+<div class="form-command-header">
     <div class="header-left">
         <button type="button" class="btn-back" (click)="cancel()">← Back to Combos</button>
         <div class="header-title-section">
@@ -13,14 +14,14 @@
         <button type="button" class="btn-ghost" (click)="cancel()" [disabled]="isSaving()">
             {{ 'ADMIN.COMMON.CANCEL' | translate }}
         </button>
-        <button type="submit" form="kitForm" class="btn-save-action" [disabled]="!canSave() || isSaving()">
+        <button type="button" class="btn-save-action" (click)="onSubmit()" [disabled]="!canSave() || isSaving()">
             <span *ngIf="!isSaving()">
                 💾 {{ isEditMode ? ('ADMIN.COMMON.UPDATE' | translate) : ('ADMIN.COMMON.CREATE' | translate) }}
             </span>
             <span *ngIf="isSaving()">{{ 'ADMIN.COMMON.SAVING' | translate }}...</span>
         </button>
     </div>
-</header>
+</div>
 
 <div class="form-container">
     <form [formGroup]="kitForm" (ngSubmit)="onSubmit()" id="kitForm">
@@ -299,3 +300,4 @@
         </div>
     </div>
 </div>
+</ng-container>

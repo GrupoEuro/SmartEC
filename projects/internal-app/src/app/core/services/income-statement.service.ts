@@ -1,9 +1,10 @@
 import { Injectable, inject } from '@angular/core';
-import { Observable, combineLatest, map } from 'rxjs';
+import { Observable, combineLatest, map, from, of, catchError } from 'rxjs';
 import { OrderService } from './order.service';
 import { GlobalOrderCacheService } from './global-order-cache.service';
 import { ProductService } from './product.service';
 import { ExpenseService } from './expense.service';
+import { MetricsBigqueryService } from '../../pages/operations/metrics/services/metrics-bigquery.service';
 import { IncomeStatement, IncomeStatementComparison, getExpenseCategoryName } from '../models/income-statement.model';
 import { Timestamp } from '@angular/fire/firestore';
 
@@ -15,64 +16,76 @@ export class IncomeStatementService {
     private globalOrderCache = inject(GlobalOrderCacheService);
     private productService = inject(ProductService);
     private expenseService = inject(ExpenseService);
+    private bqService = inject(MetricsBigqueryService);
+
+    private formatDate(d: Date): string {
+        return d.toLocaleDateString('sv-SE', { timeZone: 'America/Mexico_City' });
+    }
 
     /**
-     * Generate income statement for period
+     * Generate income statement for period (Omnichannel BigQuery + Firestore Returns/Discounts/Expenses)
      */
     generateIncomeStatement(startDate: Date, endDate: Date): Observable<IncomeStatement> {
+        const startStr = this.formatDate(startDate);
+        const endStr = this.formatDate(endDate);
+
+        const bqKpis$ = from(this.bqService.querySummaryKpisBetween(startStr, endStr)).pipe(catchError(() => of([])));
+        const bqProducts$ = from(this.bqService.queryProductRevenueBetween(startStr, endStr, 5000)).pipe(catchError(() => of([])));
+
         return combineLatest([
-            this.globalOrderCache.get(startDate, endDate),
-            this.productService.getProducts(),
-            this.expenseService.getExpenseSummary(startDate, endDate)
+            this.globalOrderCache.get(startDate, endDate).pipe(catchError(() => of([]))),
+            this.productService.getProducts().pipe(catchError(() => of([]))),
+            this.expenseService.getExpenseSummary(startDate, endDate),
+            bqKpis$,
+            bqProducts$
         ]).pipe(
-            map(([periodOrders, products, expenseSummary]) => {
-                // Calculate Revenue & Returns
-                let grossSales = 0;
+            map(([periodOrders, products, expenseSummary, bqKpis, bqProducts]) => {
+                // 1. Calculate Firestore Revenue, Returns, Discounts & COGS
+                let fsGrossSales = 0;
                 let discounts = 0;
                 let returns = 0;
-                let totalCOGS = 0;
+                let fsTotalCOGS = 0;
 
                 periodOrders.forEach(order => {
-                    // Logic: Count revenue for all non-cancelled orders? 
-                    // Or only shipped/delivered? 
-                    // Let's exclude 'cancelled' fully from Gross Sales usually.
-                    // But if it was Returned, it means it WAS sold.
-
                     if (order.status === 'cancelled') return;
 
-                    // Returns (Refunding)
                     if (order.status === 'returned' || order.status === 'refunded') {
-                        returns += order.total;
-                        // For filtered output, we might want to still show them in Gross but subtract in Returns
-                        grossSales += order.total;
+                        returns += (order.total || 0);
+                        fsGrossSales += (order.total || 0);
                     } else {
-                        grossSales += order.total;
+                        fsGrossSales += (order.total || 0);
                     }
 
-                    // Calculate Discounts
                     const orderWithCoupon = order as any;
                     if (orderWithCoupon.couponCode && orderWithCoupon.discount) {
                         discounts += orderWithCoupon.discount;
                     }
 
-                    // Calculate COGS
-                    // Should we count COGS for returned items? 
-                    // Accounting: COGS is reversed on return.
-                    // So we only add COGS if NOT returned? Or we calculate Net COGS?
-                    // Let's calculate Gross COGS and if returned we strictly don't count it?
-                    // Simpler: If returned, COGS is effectively 0 (item back in stock).
-
                     if (order.status !== 'returned' && order.status !== 'refunded') {
-                        order.items?.forEach(item => {
-                            const product = products.find(p => p.id === item.productId);
+                        order.items?.forEach((item: any) => {
+                            const product = products.find(p => p.id === item.productId || (item.sku && p.sku === item.sku));
                             if (product) {
-                                // Prefer Average Cost (Kardex), fallback to Last Purchase Price
                                 const unitCost = product.averageCost || product.costPrice || 0;
-                                totalCOGS += unitCost * item.quantity;
+                                fsTotalCOGS += unitCost * (item.quantity || 0);
                             }
                         });
                     }
                 });
+
+                // 2. Calculate BigQuery Omnichannel Revenue & COGS
+                const bqRevenue = (bqKpis || []).reduce((sum, row) => sum + (row.revenue || 0), 0);
+                let bqCOGS = 0;
+                (bqProducts || []).forEach(row => {
+                    if (!row.sku) return;
+                    const product = products.find(p => p.sku === row.sku || p.id === row.sku);
+                    const unitCost = product ? (product.averageCost || product.costPrice || 0) : 0;
+                    bqCOGS += unitCost * (row.total_units || 0);
+                });
+
+                // Prefer BigQuery omnichannel figures when available, fallback to Firestore
+                const useBigQuery = bqRevenue >= fsGrossSales && bqRevenue > 0;
+                const grossSales = useBigQuery ? bqRevenue + returns + discounts : fsGrossSales;
+                const totalCOGS = useBigQuery ? (bqCOGS > 0 ? bqCOGS : fsTotalCOGS) : fsTotalCOGS;
 
                 const netSales = grossSales - returns - discounts;
 
@@ -429,32 +442,46 @@ export class IncomeStatementService {
      * Get daily revenue breakdown for trend chart
      */
     getDailyRevenue(startDate: Date, endDate: Date): Observable<{ labels: string[], data: number[] }> {
-        return this.globalOrderCache.get(startDate, endDate).pipe(
-            map(orders => {
-                // Filter orders in period
+        const startStr = this.formatDate(startDate);
+        const endStr = this.formatDate(endDate);
+
+        return combineLatest([
+            from(this.bqService.queryDailyTrendBetween(startStr, endStr)).pipe(catchError(() => of([]))),
+            this.globalOrderCache.get(startDate, endDate).pipe(catchError(() => of([])))
+        ]).pipe(
+            map(([bqTrends, orders]) => {
+                if (bqTrends && bqTrends.length > 0) {
+                    return {
+                        labels: bqTrends.map(t => {
+                            const dateObj = new Date(t.order_date + 'T12:00:00');
+                            return dateObj.toLocaleDateString('es-MX', { month: 'short', day: 'numeric' });
+                        }),
+                        data: bqTrends.map(t => t.revenue || 0)
+                    };
+                }
+
+                // Fallback to Firestore orders
                 const periodOrders = orders.filter(o => {
+                    if (o.status === 'cancelled') return false;
                     const orderDate = this.getOrderDate(o);
                     return orderDate >= startDate && orderDate <= endDate;
                 });
 
-                // Group by date, keeping Date object for proper sorting
                 const dailyMap = new Map<string, { date: Date, revenue: number }>();
 
                 periodOrders.forEach(order => {
                     const orderDate = this.getOrderDate(order);
-                    // Normalize to start of day
                     const dayStart = new Date(orderDate.getFullYear(), orderDate.getMonth(), orderDate.getDate());
                     const isoKey = dayStart.toISOString();
 
                     const existing = dailyMap.get(isoKey);
                     if (existing) {
-                        existing.revenue += order.total;
+                        existing.revenue += (order.total || 0);
                     } else {
-                        dailyMap.set(isoKey, { date: dayStart, revenue: order.total });
+                        dailyMap.set(isoKey, { date: dayStart, revenue: order.total || 0 });
                     }
                 });
 
-                // Sort by date (chronological)
                 const sorted = Array.from(dailyMap.values()).sort((a, b) =>
                     a.date.getTime() - b.date.getTime()
                 );

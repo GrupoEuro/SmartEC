@@ -21,9 +21,9 @@
         </button>
     </div>
 
-    <div class="flex items-center gap-4">
+    <div class="flex items-center gap-3 flex-wrap">
         <!-- Channel Filter -->
-        <select class="bg-zinc-800/50 text-white border border-zinc-700/50 rounded-lg px-4 py-1.5 outline-none text-sm font-semibold transition-all duration-200 focus:border-blue-500 focus:ring-1 focus:ring-blue-500"
+        <select class="bg-zinc-800/50 text-white border border-zinc-700/50 rounded-lg px-3 py-1.5 outline-none text-sm font-semibold transition-all duration-200 focus:border-blue-500 focus:ring-1 focus:ring-blue-500"
                 [ngModel]="channelFilter()" (ngModelChange)="setChannelFilter($event)">
             <option value="ALL">All Channels</option>
             <option value="mercadolibre">MercadoLibre</option>
@@ -38,31 +38,88 @@
             <button (click)="setTimeframe('MTD')" [class.bg-blue-600]="timeframe() === 'MTD'"
                 [class.text-white]="timeframe() === 'MTD'" [class.shadow-md]="timeframe() === 'MTD'"
                 [class.text-zinc-400]="timeframe() !== 'MTD'" [class.hover:text-zinc-200]="timeframe() !== 'MTD'"
-                class="px-4 py-1.5 rounded-md text-sm font-semibold transition-all duration-200">
+                class="px-3.5 py-1.5 rounded-md text-sm font-semibold transition-all duration-200">
                 MTD
             </button>
             <button (click)="setTimeframe('PM')" [class.bg-blue-600]="timeframe() === 'PM'"
                 [class.text-white]="timeframe() === 'PM'" [class.shadow-md]="timeframe() === 'PM'"
                 [class.text-zinc-400]="timeframe() !== 'PM'" [class.hover:text-zinc-200]="timeframe() !== 'PM'"
-                class="px-4 py-1.5 rounded-md text-sm font-semibold transition-all duration-200"
+                class="px-3.5 py-1.5 rounded-md text-sm font-semibold transition-all duration-200"
                 title="Mes anterior completo">
                 PM
             </button>
             <button (click)="setTimeframe('YTD')" [class.bg-blue-600]="timeframe() === 'YTD'"
                 [class.text-white]="timeframe() === 'YTD'" [class.shadow-md]="timeframe() === 'YTD'"
                 [class.text-zinc-400]="timeframe() !== 'YTD'" [class.hover:text-zinc-200]="timeframe() !== 'YTD'"
-                class="px-4 py-1.5 rounded-md text-sm font-semibold transition-all duration-200">
+                class="px-3.5 py-1.5 rounded-md text-sm font-semibold transition-all duration-200">
                 YTD
+            </button>
+            <button (click)="setTimeframe('CUSTOM')" [class.bg-blue-600]="timeframe() === 'CUSTOM'"
+                [class.text-white]="timeframe() === 'CUSTOM'" [class.shadow-md]="timeframe() === 'CUSTOM'"
+                [class.text-zinc-400]="timeframe() !== 'CUSTOM'" [class.hover:text-zinc-200]="timeframe() !== 'CUSTOM'"
+                class="px-3 py-1.5 rounded-md text-sm font-semibold transition-all duration-200 flex items-center gap-1.5"
+                title="Seleccionar rango de fechas personalizado">
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"></path>
+                </svg>
+                <span>Rango</span>
             </button>
         </div>
 
-        <div class="flex items-center gap-2 bg-zinc-800/50 px-3 py-1.5 rounded-lg border border-zinc-700/50 ml-2">
+        <!-- Custom Date Range Picker -->
+        <div class="flex items-center gap-1.5 bg-zinc-800/50 px-2.5 py-1 rounded-lg border border-zinc-700/50 transition-all duration-200"
+             [class.border-blue-500]="timeframe() === 'CUSTOM'"
+             [class.ring-1]="timeframe() === 'CUSTOM'"
+             [class.ring-blue-500]="timeframe() === 'CUSTOM'">
+            <div class="flex items-center gap-1">
+                <span class="text-[11px] font-medium text-zinc-400">Del</span>
+                <input type="date" 
+                       [ngModel]="customStartDate()" 
+                       (ngModelChange)="onCustomDateChange('start', $event)"
+                       style="color-scheme: dark"
+                       class="bg-zinc-900/80 text-zinc-100 text-xs px-2 py-1 rounded border border-zinc-700/60 focus:border-blue-500 focus:outline-none cursor-pointer"
+                       title="Fecha inicio de reporte">
+            </div>
+            <span class="text-zinc-500 text-xs">—</span>
+            <div class="flex items-center gap-1">
+                <span class="text-[11px] font-medium text-zinc-400">al</span>
+                <input type="date" 
+                       [ngModel]="customEndDate()" 
+                       (ngModelChange)="onCustomDateChange('end', $event)"
+                       style="color-scheme: dark"
+                       class="bg-zinc-900/80 text-zinc-100 text-xs px-2 py-1 rounded border border-zinc-700/60 focus:border-blue-500 focus:outline-none cursor-pointer"
+                       title="Fecha fin de reporte">
+            </div>
+        </div>
+
+        <!-- Export CSV Button -->
+        <button (click)="exportDashboardReport()" 
+                class="flex items-center gap-1.5 bg-zinc-800/60 hover:bg-zinc-700/80 text-zinc-200 hover:text-white border border-zinc-700/60 hover:border-zinc-500 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all duration-200 shadow-sm cursor-pointer"
+                title="Descargar datos del reporte en formato CSV (Excel)">
+            <svg class="w-3.5 h-3.5 text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path>
+            </svg>
+            <span>Exportar CSV</span>
+        </button>
+
+        <div class="flex items-center gap-2 bg-zinc-800/50 px-3 py-1.5 rounded-lg border border-zinc-700/50">
             <label class="relative inline-flex items-center cursor-pointer">
                 <input type="checkbox" class="sr-only peer" [ngModel]="showProjection()" (ngModelChange)="toggleProjection()">
                 <div class="w-8 h-4 bg-zinc-600 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-3 after:w-3 after:transition-all peer-checked:bg-amber-500"></div>
                 <span class="ml-2 text-xs font-bold text-zinc-300 uppercase tracking-wider select-none">Proyectar Cierre</span>
             </label>
         </div>
+
+        <!-- Audio Alert Toggle -->
+        <button (click)="toggleSoundAlerts()" 
+                [class.bg-emerald-600]="soundAlertsEnabled()"
+                [class.text-white]="soundAlertsEnabled()"
+                [class.bg-zinc-800]="!soundAlertsEnabled()"
+                [class.text-zinc-400]="!soundAlertsEnabled()"
+                class="flex items-center gap-1.5 border border-zinc-700 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all duration-200 cursor-pointer shadow-sm"
+                [title]="soundAlertsEnabled() ? 'Alertas sonoras activadas para nuevos pedidos' : 'Alertas sonoras silenciadas'">
+            <span>{{ soundAlertsEnabled() ? '🔔 Alertas ON' : '🔕 Alertas OFF' }}</span>
+        </button>
 
         <a routerLink="/operations/orders" class="btn-glass-primary ml-auto">
             <app-icon name="package" [size]="18" class="mr-2"></app-icon>
@@ -72,6 +129,54 @@
 </app-admin-page-header>
 
 <div class="dashboard-container p-6 max-w-7xl mx-auto space-y-8">
+
+    <!-- ── Live New Web Order Floating Alert Banner ─────────────────────── -->
+    @if (newWebOrderAlert(); as alertOrder) {
+    <div class="relative overflow-hidden rounded-xl border border-emerald-500/50 bg-gradient-to-r from-emerald-950/90 via-zinc-900/95 to-emerald-950/90 p-4 shadow-2xl shadow-emerald-950/60 backdrop-blur-md transition-all animate-pulse">
+        <div class="flex items-center justify-between gap-4 flex-wrap">
+            <div class="flex items-center gap-3.5">
+                <div class="w-11 h-11 rounded-xl bg-emerald-500/20 text-emerald-400 flex items-center justify-center flex-shrink-0 border border-emerald-500/40 shadow-inner">
+                    <span class="text-2xl">🛒</span>
+                </div>
+                <div>
+                    <div class="flex items-center gap-2">
+                        <span class="text-[11px] font-black uppercase tracking-wider px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">
+                            ¡Nueva Orden Recibida!
+                        </span>
+                        <span class="text-xs text-zinc-400">Canal: <strong class="text-white capitalize">{{ alertOrder.sourceChannel || 'web' }}</strong></span>
+                    </div>
+                    <div class="text-white font-bold text-base mt-0.5 flex items-center gap-2">
+                        <span>Orden #{{ alertOrder.orderNumber || alertOrder.id }}</span>
+                        <span class="text-emerald-400 font-extrabold">{{ (alertOrder.total || 0) | currency:'MXN':'symbol':'1.2-2' }}</span>
+                    </div>
+                    <div class="text-xs text-zinc-300">
+                        Cliente: <span class="font-medium text-emerald-200">{{ alertOrder.customer?.name || 'Cliente Web' }}</span>
+                        <span *ngIf="alertOrder.items?.length" class="text-zinc-400 ml-2">({{ alertOrder.items.length }} producto{{ alertOrder.items.length > 1 ? 's' : '' }})</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="flex items-center gap-2.5 ml-auto">
+                <a [routerLink]="['/operations/orders']" 
+                   [queryParams]="{ search: alertOrder.orderNumber || alertOrder.id }"
+                   (click)="dismissWebOrderAlert()"
+                   class="px-4 py-2 bg-emerald-500 hover:bg-emerald-400 text-zinc-950 font-bold rounded-lg text-xs shadow-lg shadow-emerald-500/20 transition-all flex items-center gap-1.5 cursor-pointer">
+                    <span>Atender Pedido</span>
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14 5l7 7m0 0l-7 7m7-7H3"></path>
+                    </svg>
+                </a>
+                <button (click)="dismissWebOrderAlert()" 
+                        class="p-2 text-zinc-400 hover:text-zinc-100 rounded-lg hover:bg-zinc-800 transition-colors cursor-pointer"
+                        title="Descartar alerta">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
+                    </svg>
+                </button>
+            </div>
+        </div>
+    </div>
+    }
 
     <!-- ── Loading Skeleton — mirrors the full dashboard layout ──────────── -->
     @if (isLoading()) {
@@ -150,6 +255,35 @@
 
     <!-- ── Main Dashboard Content ─────────────────────────────────────────── -->
 
+    <!-- ── Pending Web Orders Operational Alert Banner ────────────────────── -->
+    @if (!isLoading() && pendingWebOrders().length > 0) {
+    <div class="glass-panel p-4 mb-6 border-l-4 border-indigo-500 bg-gradient-to-r from-indigo-950/80 via-zinc-900/90 to-zinc-900/80 shadow-lg flex flex-wrap items-center justify-between gap-4">
+        <div class="flex items-center gap-3.5">
+            <div class="w-10 h-10 rounded-xl bg-indigo-500/20 border border-indigo-500/40 flex items-center justify-center text-indigo-400 animate-pulse shrink-0">
+                <app-icon name="globe" [size]="20"></app-icon>
+            </div>
+            <div>
+                <div class="flex items-center gap-2">
+                    <span class="font-extrabold text-white text-sm">Órdenes de Tienda Web Pendientes</span>
+                    <span class="px-2.5 py-0.5 rounded-full text-xs font-extrabold bg-indigo-600 text-white shadow-sm">
+                        {{ pendingWebOrders().length }} {{ pendingWebOrders().length === 1 ? 'Pedido Pendiente' : 'Pedidos Pendientes' }}
+                    </span>
+                </div>
+                <div class="text-xs text-zinc-400 mt-0.5">
+                    Órdenes directas del e-commerce que requieren surtido y preparación en almacén (SLA Standard 72h / Express 48h / Urgente 24h).
+                </div>
+            </div>
+        </div>
+        <div class="flex items-center gap-2 ml-auto">
+            <a routerLink="/operations/orders" [queryParams]="{ channel: 'storefront', status: 'pending' }"
+               class="btn-glass text-xs py-2 px-4 bg-indigo-600/30 hover:bg-indigo-600/50 text-indigo-200 border border-indigo-500/50 font-bold transition-all shadow-md flex items-center gap-2">
+                <app-icon name="arrow-right" [size]="14"></app-icon>
+                Atender Órdenes Web
+            </a>
+        </div>
+    </div>
+    }
+
     <!-- Stats Cards — Row 1: KPI metrics with YoY comparison -->
     <div class="stats-grid grid grid-cols-1 md:grid-cols-3 gap-6">
 
@@ -181,7 +315,7 @@
                 </div>
             </div>
             <div class="stat-label text-sm font-medium text-zinc-400 uppercase tracking-wide mt-2">{{
-                'OPERATIONS.DASHBOARD.TOTAL_ORDERS' | translate }} ({{ timeframe() }})</div>
+                'OPERATIONS.DASHBOARD.TOTAL_ORDERS' | translate }} ({{ timeframeDisplay() }})</div>
             @if (showProjection() && timeframe() === 'MTD') {
             <!-- Today actual + today projection -->
             <div class="fdm-projection flex items-center justify-between gap-2 mt-1 pt-2 border-t border-zinc-700/60">
@@ -273,12 +407,12 @@
                 </div>
             </div>
             <div class="stat-label text-sm font-medium text-zinc-400 uppercase tracking-wide mt-2">
-                {{ 'OPERATIONS.DASHBOARD.METRICS.SALES' | translate: { timeframe: timeframe() } }}</div>
+                {{ 'OPERATIONS.DASHBOARD.METRICS.SALES' | translate: { timeframe: timeframeDisplay() } }}</div>
             <!-- Avg / day — always visible for any timeframe -->
             @if (avgDailySales() !== null) {
             <div class="flex items-center gap-1.5 mt-1.5 pt-1.5 border-t border-zinc-700/40">
                 <app-icon name="bar-chart-2" [size]="12" class="text-violet-400 shrink-0"></app-icon>
-                <span class="text-[10px] text-zinc-500">Promedio / día {{ timeframe() }}</span>
+                <span class="text-[10px] text-zinc-500">Promedio / día {{ timeframeDisplay() }}</span>
                 <span class="text-[10px] font-bold text-violet-300 ml-auto font-mono"
                       title="Venta diaria promedio del período">{{ formatCurrency(avgDailySales()!) }}</span>
             </div>
@@ -286,7 +420,7 @@
             @if (avgTicketDelta(); as atd) {
             <div class="flex items-center gap-1.5 mt-1 pt-1 border-t border-zinc-700/40">
                 <app-icon name="credit-card" [size]="12" class="text-zinc-500 shrink-0"></app-icon>
-                <span class="text-[10px] text-zinc-500">Ticket prom. {{ timeframe() }}</span>
+                <span class="text-[10px] text-zinc-500">Ticket prom. {{ timeframeDisplay() }}</span>
                 <span class="text-[10px] font-bold ml-auto font-mono"
                       [class]="atd.pct >= 0 ? 'text-emerald-400' : 'text-red-400'">
                     {{ formatCurrency(atd.current) }}
@@ -338,7 +472,74 @@
                 </div>
                 <div class="grid grid-cols-2 gap-x-3 gap-y-0.5 text-[10px]">
                     <div class="flex items-center justify-between">
-                        <span class="text-zinc-500">MAPE</span>
+                        <div class="mape-tooltip-wrapper group relative inline-flex items-center gap-1 cursor-help">
+                            <span class="text-zinc-400 group-hover:text-violet-300 transition-colors border-b border-dashed border-zinc-600 font-medium">MAPE</span>
+                            <app-icon name="help-circle" [size]="10" class="text-zinc-500 group-hover:text-violet-400 transition-colors"></app-icon>
+
+                            <!-- Floating Glassmorphism Tooltip -->
+                            <div class="mape-tooltip-content absolute bottom-full left-[-10px] mb-2 hidden group-hover:block z-[99999] w-80 p-3.5 bg-slate-900/95 backdrop-blur-md border border-slate-700/80 rounded-xl shadow-2xl shadow-indigo-950/80 text-xs text-slate-200 transition-all duration-200">
+                                <div class="flex items-center gap-1.5 mb-2 pb-1.5 border-b border-slate-800">
+                                    <span class="text-base">🎯</span>
+                                    <div>
+                                        <h5 class="font-bold text-white leading-none">MAPE (Mean Absolute Percentage Error)</h5>
+                                        <span class="text-[10px] text-violet-400 font-mono">Error Porcentual Absoluto Medio</span>
+                                    </div>
+                                </div>
+
+                                <p class="text-[11px] text-slate-300 leading-relaxed mb-2">
+                                    Mide la <strong>magnitud de desviación promedio</strong> entre las ventas reales diarias y el pronóstico.
+                                </p>
+
+                                <div class="bg-slate-950/90 p-2.5 rounded-lg border border-indigo-900/50 mb-2.5 text-[10.5px]">
+                                    <div class="font-bold text-amber-300 mb-1 flex items-center gap-1">
+                                        💡 <span>¿Por qué un Desfase Alto puede ser una Buena Noticia?</span>
+                                    </div>
+                                    <p class="text-slate-300 leading-snug">
+                                        El MAPE usa valor absoluto <code class="text-indigo-300 font-mono">|Real - Pronóstico|</code>, por lo que trata por igual el <strong>superávit</strong> y el <strong>déficit</strong>:
+                                    </p>
+                                    <ul class="mt-1 space-y-1 text-[10px]">
+                                        <li class="flex items-start gap-1">
+                                            <span class="text-emerald-400 font-bold">🟢 Superávit Extraordinario (+):</span>
+                                            <span class="text-slate-300">Si se proyectaron $10 y se vendieron $14, el MAPE marca 40% de desfase, pero representa <strong>Ventas Extraordinarias (+40% sobre meta)</strong>.</span>
+                                        </li>
+                                        <li class="flex items-start gap-1">
+                                            <span class="text-red-400 font-bold">🔴 Déficit por Caída (-):</span>
+                                            <span class="text-slate-300">Si se proyectaron $10 y se vendieron $6, marca el mismo 40% de MAPE, pero indica <strong>Fuga o Caída de Ventas (-40%)</strong>.</span>
+                                        </li>
+                                    </ul>
+                                </div>
+
+                                <!-- Dynamic Sesgo Actual Indicator -->
+                                <div class="mb-2.5 p-2 rounded-lg bg-slate-950 border border-slate-800 flex items-center justify-between">
+                                    <span class="text-[10px] text-slate-400 font-medium">Sesgo del Periodo Actual:</span>
+                                    <span *ngIf="acc.isPositiveSurprise" class="font-mono font-bold text-xs text-emerald-400 bg-emerald-950/60 px-2 py-0.5 rounded border border-emerald-800/60">
+                                        🚀 Superávit +{{ acc.biasPct }}%
+                                    </span>
+                                    <span *ngIf="!acc.isPositiveSurprise" class="font-mono font-bold text-xs text-red-400 bg-red-950/60 px-2 py-0.5 rounded border border-red-800/60">
+                                        📉 Déficit {{ acc.biasPct }}%
+                                    </span>
+                                </div>
+
+                                <div class="space-y-1 text-[10px]">
+                                    <div class="font-semibold text-slate-400 mb-1">Escala de Tolerancia Operativa:</div>
+                                    <div class="flex items-center justify-between bg-emerald-950/40 px-2 py-1 rounded border border-emerald-800/40">
+                                        <span class="font-bold text-emerald-400">🟢 ≤ 8%</span>
+                                        <span class="text-emerald-200">Excelente / Pronóstico Certero</span>
+                                    </div>
+                                    <div class="flex items-center justify-between bg-amber-950/40 px-2 py-1 rounded border border-amber-800/40">
+                                        <span class="font-bold text-amber-400">🟡 9% - 15%</span>
+                                        <span class="text-amber-200">Aceptable / Rango Normal</span>
+                                    </div>
+                                    <div class="flex items-center justify-between bg-red-950/40 px-2 py-1 rounded border border-red-800/40">
+                                        <span class="font-bold text-red-400">🔴 > 15%</span>
+                                        <span class="text-red-200">Desfase Relevante (Verificar Sesgo)</span>
+                                    </div>
+                                </div>
+
+                                <div class="tooltip-arrow"></div>
+                            </div>
+                        </div>
+
                         <span class="font-mono font-semibold"
                               [class]="acc.mape <= 8 ? 'text-emerald-400' : acc.mape <= 15 ? 'text-amber-400' : 'text-red-400'">
                             {{ acc.mape }}%
@@ -431,7 +632,7 @@
                 </div>
             </div>
             <div class="stat-label text-sm font-medium text-zinc-400 uppercase tracking-wide mt-2">{{
-                'OPERATIONS.DASHBOARD.METRICS.PIECES_SOLD' | translate: { timeframe: timeframe() } }}
+                'OPERATIONS.DASHBOARD.METRICS.PIECES_SOLD' | translate: { timeframe: timeframeDisplay() } }}
             </div>
             @if (showProjection() && timeframe() === 'MTD') {
             <!-- Today actual + today projection -->
@@ -577,7 +778,7 @@
                         {{ slaStats().complianceRate }}%
                     </div>
                     <div class="gauge-label text-xs uppercase tracking-wider text-zinc-500 font-semibold">
-                        Tasa de Cumplimiento · {{ timeframe() }}
+                        Tasa de Cumplimiento · {{ timeframeDisplay() }}
                     </div>
                 </div>
                 <div class="sla-breakdown grid grid-cols-3 gap-2 border-t border-zinc-700 pt-4">
@@ -596,7 +797,7 @@
                 </div>
                 <!-- Clarification footer -->
                 <p class="text-[9px] text-zinc-600 text-center mt-3 leading-tight">
-                    Métricas históricas del período {{ timeframe() }}. El badge superior muestra órdenes activas atrasadas en este momento.
+                    Métricas históricas del período {{ timeframeDisplay() }}. El badge superior muestra órdenes activas atrasadas en este momento.
                 </p>
             </div>
         </div>
@@ -1049,7 +1250,7 @@
                 <!-- Avg/day comparison — shows how today's close compares to the period baseline -->
                 @if (avgDailySales() !== null) {
                 <div class="mt-2 pt-1.5 border-t border-zinc-700/40 flex flex-col gap-0.5">
-                    <span class="text-[9px] uppercase tracking-wider text-zinc-600 font-bold">vs. promedio día {{ timeframe() }}</span>
+                    <span class="text-[9px] uppercase tracking-wider text-zinc-600 font-bold">vs. promedio día {{ timeframeDisplay() }}</span>
                     <div class="flex items-center gap-1.5">
                         <span class="text-[10px] font-mono text-zinc-400">{{ formatCurrency(avgDailySales()!) }}</span>
                         @if (salesVelocity()!.todayOrderCount > 0) {
@@ -1164,7 +1365,7 @@
             <div class="chart-header bg-zinc-900/50 p-4 border-b border-zinc-700 flex justify-between items-center text-white">
                 <h3 class="flex items-center text-sm font-semibold text-zinc-300"><app-icon name="trending-up"
                         [size]="18" class="mr-2"></app-icon> {{ 'OPERATIONS.DASHBOARD.METRICS.ORDER_TRENDS' | translate:
-                    { timeframe: timeframe() } }}</h3>
+                    { timeframe: timeframeDisplay() } }}</h3>
                 <div class="flex items-center gap-3 bg-zinc-800 px-3 py-1.5 rounded-lg border border-zinc-700">
                     <span class="text-[10px] uppercase tracking-wider text-zinc-500 font-bold">{{ 'OPERATIONS.DASHBOARD.METRICS.NET_SALES' | translate }}</span>
                     <span class="text-sm font-black text-teal-400 font-mono">{{ formatCurrency(stats().monthlySales) }}</span>
@@ -1443,7 +1644,7 @@
                 Canales de venta
             </h2>
             <span class="text-xs text-zinc-500 font-medium uppercase tracking-wider">
-                {{ timeframe() === 'MTD' ? 'Mes actual' : timeframe() === 'PM' ? 'Mes anterior' : 'Año actual' }} — todos los canales
+                {{ timeframe() === 'MTD' ? 'Mes actual' : timeframe() === 'PM' ? 'Mes anterior' : timeframe() === 'YTD' ? 'Año actual' : 'Rango: ' + timeframeDisplay() }} — todos los canales
             </span>
         </div>
         <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
@@ -1824,6 +2025,103 @@
             <p class="text-zinc-300 mt-4 text-xl font-bold uppercase tracking-widest text-amber-500/80">
                 ¡Felicidades a todo el equipo!
             </p>
+        </div>
+    </div>
+
+    <!-- Fixed Glassmorphism Modal for MAPE Explanation & Bias Analysis -->
+    <div *ngIf="isMapeModalOpen()" class="fixed inset-0 z-[99999] flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-md animate-in fade-in duration-200" (click)="closeMapeModal()">
+        <div class="relative w-full max-w-lg bg-slate-900 border border-slate-700/80 rounded-2xl shadow-2xl shadow-indigo-950/80 overflow-hidden text-slate-200" (click)="$event.stopPropagation()">
+            
+            <!-- Modal Header -->
+            <div class="px-5 py-4 bg-slate-950/80 border-b border-slate-800 flex items-center justify-between">
+                <div class="flex items-center gap-2.5">
+                    <span class="text-xl">🎯</span>
+                    <div>
+                        <h3 class="text-base font-bold text-white leading-none">MAPE (Mean Absolute Percentage Error)</h3>
+                        <span class="text-xs text-violet-400 font-mono">Error Porcentual Absoluto Medio del Pronóstico</span>
+                    </div>
+                </div>
+                <button class="w-8 h-8 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-400 hover:text-white flex items-center justify-center transition-colors text-sm font-bold" (click)="closeMapeModal()">✕</button>
+            </div>
+
+            <!-- Modal Body -->
+            <div class="p-5 space-y-4 max-h-[80vh] overflow-y-auto custom-scrollbar">
+                <!-- Core Concept -->
+                <p class="text-xs text-slate-300 leading-relaxed">
+                    Mide la <strong>magnitud de desviación promedio</strong> entre las ventas reales diarias y el pronóstico proyectado por el modelo predictivo de demanda.
+                </p>
+
+                <!-- Key Insight Callout Box: Superavit vs Deficit -->
+                <div class="bg-indigo-950/30 p-3.5 rounded-xl border border-indigo-800/40 text-xs">
+                    <div class="font-bold text-amber-300 mb-1.5 flex items-center gap-1.5 text-xs">
+                        <span>💡</span> <span>¿Por qué un Desfase Alto de MAPE puede ser una Buena Noticia?</span>
+                    </div>
+                    <p class="text-slate-300 leading-relaxed mb-2 text-[11px]">
+                        El MAPE utiliza el valor absoluto de la desviación <code class="text-indigo-300 font-mono">|Real - Pronóstico|</code>. Por esta razón matemática, trata exactamente por igual el <strong>superávit comercial</strong> y el <strong>déficit de ventas</strong>:
+                    </p>
+                    <div class="space-y-2 text-[11px]">
+                        <div class="bg-emerald-950/50 p-2.5 rounded-lg border border-emerald-800/40">
+                            <div class="font-bold text-emerald-400 flex items-center gap-1 mb-0.5">
+                                <span>🟢</span> <span>Superávit Extraordinario (+):</span>
+                            </div>
+                            <span class="text-emerald-100/90 leading-snug block">
+                                Si se proyectaron <strong>$10.00</strong> y se vendieron <strong>$14.00</strong>, el MAPE registra un <strong>40% de desfase</strong>, pero representa <strong>Ventas Extraordinarias (+40% sobre meta)</strong>.
+                            </span>
+                        </div>
+                        <div class="bg-red-950/50 p-2.5 rounded-lg border border-red-800/40">
+                            <div class="font-bold text-red-400 flex items-center gap-1 mb-0.5">
+                                <span>🔴</span> <span>Déficit por Caída de Ventas (-):</span>
+                            </div>
+                            <span class="text-red-100/90 leading-snug block">
+                                Si se proyectaron <strong>$10.00</strong> y se vendieron <strong>$6.00</strong>, el MAPE registra exactamente el mismo <strong>40% de desfase</strong>, pero indica una <strong>Fuga o Caída de Ventas (-40%)</strong>.
+                            </span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Dynamic Live Sesgo Actual (Bias MPE) Indicator -->
+                @if (forecastAccuracySummary(); as acc) {
+                <div class="p-3 rounded-xl bg-slate-950 border border-slate-800 flex items-center justify-between">
+                    <div>
+                        <span class="text-xs text-slate-400 font-semibold block">Sesgo Neto Actual del Periodo:</span>
+                        <span class="text-[10px] text-slate-500">MPE (Mean Percentage Error)</span>
+                    </div>
+                    @if (acc.isPositiveSurprise) {
+                    <span class="font-mono font-bold text-sm text-emerald-400 bg-emerald-950/70 px-3 py-1 rounded-lg border border-emerald-800/60 shadow-lg shadow-emerald-950/50">
+                        🚀 Superávit +{{ acc.biasPct }}%
+                    </span>
+                    } @else {
+                    <span class="font-mono font-bold text-sm text-red-400 bg-red-950/70 px-3 py-1 rounded-lg border border-red-800/60 shadow-lg shadow-red-950/50">
+                        📉 Déficit {{ acc.biasPct }}%
+                    </span>
+                    }
+                </div>
+                }
+
+                <!-- Scale Table -->
+                <div class="space-y-1.5 text-xs">
+                    <div class="font-semibold text-slate-400 mb-1.5">Escala de Tolerancia Operativa de MAPE:</div>
+                    <div class="flex items-center justify-between bg-emerald-950/30 px-3 py-1.5 rounded-lg border border-emerald-800/40">
+                        <span class="font-bold text-emerald-400">🟢 ≤ 8%</span>
+                        <span class="text-emerald-200">Excelente / Pronóstico Muy Certero</span>
+                    </div>
+                    <div class="flex items-center justify-between bg-amber-950/30 px-3 py-1.5 rounded-lg border border-amber-800/40">
+                        <span class="font-bold text-amber-400">🟡 9% - 15%</span>
+                        <span class="text-amber-200">Aceptable / Rango Normal de Volatilidad</span>
+                    </div>
+                    <div class="flex items-center justify-between bg-red-950/30 px-3 py-1.5 rounded-lg border border-red-800/40">
+                        <span class="font-bold text-red-400">🔴 > 15%</span>
+                        <span class="text-red-200">Desfase Relevante (Verificar si es Superávit o Déficit)</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Modal Footer -->
+            <div class="px-5 py-3.5 bg-slate-950/80 border-t border-slate-800 flex justify-end">
+                <button class="px-5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs transition-colors shadow-lg shadow-indigo-600/30" (click)="closeMapeModal()">
+                    Entendido
+                </button>
+            </div>
         </div>
     </div>
 

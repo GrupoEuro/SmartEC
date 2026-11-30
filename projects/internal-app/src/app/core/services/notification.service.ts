@@ -37,6 +37,26 @@ export class NotificationService {
     }
 
     /**
+     * Get a real-time stream of recent notifications (both read and unread)
+     * so notifications stay visible after being marked as read.
+     */
+    getRecentNotifications(limitCount = 25): Observable<AppNotification[]> {
+        const notificationsRef = collection(this.firestore, 'notifications');
+        const q = query(
+            notificationsRef,
+            orderBy('timestamp', 'desc'),
+            limit(limitCount)
+        );
+
+        return collectionData(q, { idField: 'id' }).pipe(
+            map(notifications => notifications.map(n => ({
+                ...n,
+                timestamp: n['timestamp'] instanceof Timestamp ? n['timestamp'].toDate() : n['timestamp']
+            })) as AppNotification[])
+        );
+    }
+
+    /**
      * Mark a specific notification as active/read
      */
     async markAsRead(notificationId: string): Promise<void> {

@@ -10,7 +10,7 @@ import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
 import { MatIconModule } from '@angular/material/icon';
 import { AccountService } from '@lib/core';
-import { AuthService } from '@lib/core';
+import { AuthService } from '../../../core/services/auth.service';
 import { TranslateModule } from '@ngx-translate/core';
 
 @Component({
@@ -41,6 +41,7 @@ export class ProfileComponent implements OnInit {
     form: FormGroup;
     loading = true;
     saving = false;
+    sendingReset = false;
 
     // SAT Catalogs
     fiscalRegimes = [
@@ -139,6 +140,33 @@ export class ProfileComponent implements OnInit {
             this.snackBar.open('Failed to update profile', 'Close', { duration: 3000 });
         } finally {
             this.saving = false;
+        }
+    }
+
+    async resetPassword() {
+        const user = this.authService.currentUser();
+        if (!user?.email) {
+            this.snackBar.open('No se encontró un correo electrónico asociado a tu cuenta.', 'Cerrar', { duration: 4000 });
+            return;
+        }
+
+        this.sendingReset = true;
+        try {
+            await this.authService.sendPasswordReset(user.email);
+            this.snackBar.open(
+                `Hemos enviado un enlace a ${user.email} para restablecer tu contraseña. Revisa tu bandeja de entrada o spam.`,
+                'Entendido',
+                { duration: 6000, panelClass: ['success-snackbar'] }
+            );
+        } catch (error: any) {
+            console.error('Error sending password reset:', error);
+            this.snackBar.open(
+                `Error al enviar correo de restablecimiento: ${error.message || 'Intente nuevamente'}`,
+                'Cerrar',
+                { duration: 5000 }
+            );
+        } finally {
+            this.sendingReset = false;
         }
     }
 }

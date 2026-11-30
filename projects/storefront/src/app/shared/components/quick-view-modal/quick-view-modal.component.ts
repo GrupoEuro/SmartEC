@@ -5,11 +5,12 @@ import { TranslateModule } from '@ngx-translate/core';
 import { Product } from '../../../core/models/product.model';
 import { CartService } from '../../../core/services/cart.service';
 import { LanguageService } from '@lib/core';
+import { AppIconComponent } from '../app-icon/app-icon.component';
 
 @Component({
     selector: 'app-quick-view-modal',
     standalone: true,
-    imports: [CommonModule, RouterModule, TranslateModule, NgOptimizedImage],
+    imports: [CommonModule, RouterModule, TranslateModule, NgOptimizedImage, AppIconComponent],
     templateUrl: './quick-view-modal.component.html',
     styleUrl: './quick-view-modal.component.css'
 })
@@ -37,6 +38,11 @@ export class QuickViewModalComponent {
     }
 
     getProductImage(product: Product): string {
-        return product.images?.main || 'assets/images/euro-logo-new.png';
+        return product.images?.main || 'assets/images/euro-logo-new.webp';
+    }
+
+    onImageError(event: Event) {
+        const img = event.target as HTMLImageElement;
+        img.src = 'assets/images/products/bicicleta/michelin-placeholder.jpg';
     }
 }

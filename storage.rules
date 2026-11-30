@@ -51,6 +51,12 @@ service firebase.storage {
       allow write: if isAuth() && isImageType() && withinImageSizeLimit();
     }
 
+    // ── Avatars (User Profile Photos) ─────────────────────────────────────────
+    match /avatars/{allPaths=**} {
+      allow read: if true;
+      allow write: if isAuth() && isImageType() && withinImageSizeLimit();
+    }
+
     // ── Catch-all: deny unmatched paths by default ───────────────────────────
     match /{allPaths=**} {
       allow read: if true;

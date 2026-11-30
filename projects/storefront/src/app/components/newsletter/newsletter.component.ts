@@ -12,7 +12,7 @@ import { AttributionService } from '../../core/services/attribution.service';
     <div class="newsletter-section">
       <div class="newsletter-container">
         <div class="newsletter-content">
-          <h3>{{ isSuccess ? '¡Gracias por suscribirte!' : '📧 Suscríbete a nuestro boletín' }}</h3>
+          <h3>{{ isSuccess ? '¡Gracias por suscribirte!' : 'Suscríbete a nuestro boletín' }}</h3>
           <p *ngIf="!isSuccess">Recibe ofertas exclusivas, nuevos productos y tips para tu motocicleta.</p>
           
           <form *ngIf="!isSuccess" [formGroup]="newsletterForm" (ngSubmit)="onSubmit()" class="newsletter-form">
@@ -24,7 +24,7 @@ import { AttributionService } from '../../core/services/attribution.service';
                 [class.error]="newsletterForm.get('email')?.invalid && newsletterForm.get('email')?.touched"
               >
               <button type="submit" [disabled]="isSubmitting || newsletterForm.invalid">
-                {{ isSubmitting ? '⏳' : '→' }}
+                {{ isSubmitting ? '...' : '→' }}
               </button>
             </div>
             

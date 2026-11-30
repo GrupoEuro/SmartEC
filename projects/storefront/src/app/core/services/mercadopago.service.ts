@@ -19,50 +19,99 @@ export class MercadoPagoService {
     private mp: any = null;
     private brick: any = null;
     private sdkLoaded = false;
+    private cachedConfig: { publicKey: string; installmentsCfg: { enabled: boolean; max: number } } | null = null;
+    private loadConfigPromise: Promise<{ publicKey: string; installmentsCfg: { enabled: boolean; max: number } }> | null = null;
+    private loadScriptPromise: Promise<void> | null = null;
+
+    // ── Preload & Background Warming ──────────────────────────────────────────
+
+    /**
+     * Eagerly preloads the Mercado Pago SDK script and Firestore credentials in the background
+     * during earlier checkout steps so Step 4 renders instantaneously without waiting for network requests.
+     */
+    async preload(): Promise<void> {
+        try {
+            const [cfg] = await Promise.all([
+                this.loadConfig(),
+                this.loadScript()
+            ]);
+            if (cfg?.publicKey && !this.mp && typeof MercadoPago !== 'undefined') {
+                this.mp = new MercadoPago(cfg.publicKey, { locale: 'es-MX' });
+            }
+        } catch (e) {
+            console.warn('[MP] Background preload warning (non-fatal, will retry on mount):', e);
+        }
+    }
 
     // ── SDK Loading ────────────────────────────────────────────────────────────
 
     private loadScript(): Promise<void> {
-        return new Promise((resolve, reject) => {
-            if (this.sdkLoaded || typeof MercadoPago !== 'undefined') {
-                this.sdkLoaded = true;
-                resolve();
-                return;
-            }
+        if (this.sdkLoaded || typeof MercadoPago !== 'undefined') {
+            this.sdkLoaded = true;
+            return Promise.resolve();
+        }
+        if (this.loadScriptPromise) {
+            return this.loadScriptPromise;
+        }
+
+        this.loadScriptPromise = new Promise((resolve, reject) => {
             const script = document.createElement('script');
             script.src = 'https://sdk.mercadopago.com/js/v2';
             script.async = true;
-            script.onload = () => { this.sdkLoaded = true; resolve(); };
-            script.onerror = () => reject(new Error('No se pudo cargar el SDK de MercadoPago.'));
+            script.onload = () => { 
+                this.sdkLoaded = true; 
+                this.loadScriptPromise = null;
+                resolve(); 
+            };
+            script.onerror = () => {
+                this.loadScriptPromise = null;
+                reject(new Error('No se pudo cargar el SDK de MercadoPago.'));
+            };
             document.head.appendChild(script);
         });
+        return this.loadScriptPromise;
     }
 
     // ── Public Key Resolution ──────────────────────────────────────────────────
 
     /**
      * Single Firestore read returning both publicKey and installments config.
-     * Use this instead of calling loadPublicKey() + loadInstallmentsConfig() separately
-     * to avoid 2 sequential round-trips (~1-2s extra latency) before the Brick loads.
+     * Caches the result in memory so subsequent calls (and step 4 transition) resolve instantly.
      */
     async loadConfig(): Promise<{ publicKey: string; installmentsCfg: { enabled: boolean; max: number } }> {
-        const ref  = doc(this.firestore, 'config/integrations');
-        const snap = await getDoc(ref);
-        if (!snap.exists()) {
-            throw new Error('MercadoPago Public Key not configured. Go to Admin → Integrations.');
+        if (this.cachedConfig) {
+            return this.cachedConfig;
         }
-        const mp = snap.data()?.['mercadopago'] ?? {};
-        const publicKey = mp.publicKey;
-        if (!publicKey) {
-            throw new Error('MercadoPago Public Key not configured. Go to Admin → Integrations.');
+        if (this.loadConfigPromise) {
+            return this.loadConfigPromise;
         }
-        return {
-            publicKey,
-            installmentsCfg: {
-                enabled: mp.installmentsEnabled ?? false,
-                max:     mp.maxInstallments     ?? 1,
-            },
-        };
+
+        this.loadConfigPromise = (async () => {
+            try {
+                const ref  = doc(this.firestore, 'config/integrations');
+                const snap = await getDoc(ref);
+                if (!snap.exists()) {
+                    throw new Error('MercadoPago Public Key not configured. Go to Admin → Integrations.');
+                }
+                const mp = snap.data()?.['mercadopago'] ?? {};
+                const publicKey = mp.publicKey;
+                if (!publicKey) {
+                    throw new Error('MercadoPago Public Key not configured. Go to Admin → Integrations.');
+                }
+                this.cachedConfig = {
+                    publicKey,
+                    installmentsCfg: {
+                        enabled: mp.installmentsEnabled ?? false,
+                        max:     mp.maxInstallments     ?? 1,
+                    },
+                };
+                return this.cachedConfig;
+            } finally {
+                this.loadConfigPromise = null;
+            }
+        })();
+
+        return this.loadConfigPromise;
     }
 
     /**
@@ -149,6 +198,14 @@ export class MercadoPagoService {
             ? { minInstallments: 1, maxInstallments: installmentsConfig.max }
             : { minInstallments: 1, maxInstallments: 1 };
 
+        let readyDispatched = false;
+        const triggerReady = () => {
+            if (readyDispatched) return;
+            readyDispatched = true;
+            console.log('[MP Brick] Ready triggered');
+            onReady?.();
+        };
+
         this.brick = await bricksBuilder.create('cardPayment', containerId, {
             initialization: {
                 amount,
@@ -178,8 +235,7 @@ export class MercadoPagoService {
             },
             callbacks: {
                 onReady: () => {
-                    console.log('[MP Brick] Ready');
-                    onReady?.();
+                    triggerReady();
                 },
                 onSubmit: async (formData: MPBrickFormData) => {
                     console.log('[MP Brick] Submitting payment data');
@@ -191,6 +247,10 @@ export class MercadoPagoService {
                 },
             },
         });
+
+        // Fail-safe: Once bricksBuilder.create() resolves, the iframe has been mounted.
+        // If onReady callback hasn't fired within 250ms, mark ready immediately so user never waits for mouse movement!
+        setTimeout(() => triggerReady(), 250);
     }
 
     /** Programmatically submit the Brick (if you want your own pay button) */

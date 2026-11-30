@@ -8,7 +8,7 @@
   "NAVBAR": {
     "HOME": "Inicio",
     "MY_ACCOUNT": "Mi cuenta",
-    "CATALOG": "Catálogo",
+    "CATALOG": "Tienda",
     "PRAXIS": "Llantas Praxis",
     "ABOUT": "Nosotros",
     "CONTACT": "Contacto",
@@ -52,13 +52,13 @@
   },
   "CART": {
     "TITLE": "Tu Carrito",
-    "ADD_MORE_SHIPPING": "¡Agrega {{amount}} más para Envío Gratis! 🚚",
-    "FREE_SHIPPING_UNLOCKED": "🎉 ¡Envío Gratis desbloqueado!",
+    "ADD_MORE_SHIPPING": "¡Agrega {{amount}} más para Envío Gratis!",
+    "FREE_SHIPPING_UNLOCKED": "¡Envío Gratis desbloqueado!",
     "EMPTY_MSG": "Tu carrito está vacío",
     "START_SHOPPING": "Empezar a Comprar",
     "SUBTOTAL": "Subtotal",
     "TAX_NOTE": "Impuestos y envío calculados al finalizar compra",
-    "CHECKOUT_SECURELY": "Pagar de forma Segura 🔒",
+    "CHECKOUT_SECURELY": "Pagar de forma Segura",
     "CONFIRM_REMOVE": "¿Eliminar este producto del carrito?",
     "TOTAL": "Total"
   },
@@ -145,7 +145,7 @@
     "SHIPPING_COST": "Envío",
     "FREE": "Gratis",
     "CALCULATED_NEXT": "Calculado en el siguiente paso",
-    "FREE_SHIPPING_QUALIFIED": "🎉 ¡Tu pedido califica para envío gratis!",
+    "FREE_SHIPPING_QUALIFIED": "¡Tu pedido califica para envío gratis!",
     "TOTAL": "Total",
     "TRACK": "Rastrear",
     "RETURN": "Devolver",
@@ -209,12 +209,35 @@
     "ORDER_NUMBER": "Pedido #"
   },
   "ORDER_CONFIRMATION": {
-    "TITLE": "¡Orden Confirmada! 🎉",
+    "TITLE": "¡Orden Confirmada!",
     "EMAIL_SENT": "Hemos enviado un correo de confirmación a",
     "RETURN_HOME": "Volver al Inicio",
     "TRACK_ORDER": "Rastrear Mi Orden",
     "NOT_FOUND_TITLE": "No encontramos tu orden",
-    "NOT_FOUND_MSG": "Si realizaste una compra, puedes rastrear tu pedido desde tu cuenta o contactarnos."
+    "NOT_FOUND_MSG": "Si realizaste una compra, puedes rastrear tu pedido desde tu cuenta o contactarnos.",
+    "ACTIVATION_TITLE": "Activa tu cuenta en 1 paso",
+    "ACTIVATION_SUBTITLE": "Ya guardamos tus datos de envío. Solo crea una contraseña para activar tu cuenta y vincular este pedido.",
+    "BENEFIT_TRACKING": "Rastreo en tiempo real",
+    "BENEFIT_INVOICES": "Facturación CFDI inmediata",
+    "BENEFIT_REORDER": "Garantía y recompras rápidas",
+    "ASSOCIATED_EMAIL": "Correo del pedido",
+    "PASSWORD_PLACEHOLDER": "Crea una contraseña (mínimo 6 caracteres)",
+    "ACTIVATE_BTN": "Crear contraseña y activar cuenta",
+    "ACTIVATING": "Activando cuenta...",
+    "OR_CONTINUE_WITH": "o vincular con",
+    "GOOGLE_BTN": "Continuar con Google",
+    "SKIP_AS_GUEST": "Omitir por ahora y continuar como invitado",
+    "ALREADY_REGISTERED_TITLE": "Ya tienes una cuenta registrada",
+    "ALREADY_REGISTERED_MSG": "Ingresa la contraseña de tu cuenta para vincular este pedido a tu historial.",
+    "LOGIN_PASSWORD_PLACEHOLDER": "Tu contraseña actual",
+    "LOGIN_AND_LINK_BTN": "Iniciar Sesión y Vincular Pedido",
+    "LOGGING_IN": "Iniciando sesión...",
+    "FORGOT_PASSWORD": "¿Olvidaste tu contraseña?",
+    "RESET_SENT": "Enlace de recuperación enviado a tu correo.",
+    "TRY_ANOTHER": "Volver a crear cuenta",
+    "LINKED_SUCCESS_TITLE": "¡Pedido vinculado a tu cuenta!",
+    "LINKED_SUCCESS_MSG": "Tu pedido está listo y asociado a tu cuenta. Puedes consultar su estatus, factura y rastreo cuando quieras.",
+    "VIEW_IN_ACCOUNT": "Ver Mi Pedido en Mi Cuenta"
   },
   "CLIENTS": {
     "OVERLINE": "Nuestros Clientes",
@@ -248,10 +271,10 @@
     "STEP_4_DESC": "Envío inmediato a tu puerta"
   },
   "FOOTER": {
-    "DESCRIPTION": "Importadores líderes de llantas para motocicleta en México y distribuidores exclusivos de Praxis.",
+    "DESCRIPTION": "Distribuidores oficiales de llantas para motocicleta Praxis en México. Tecnología de vanguardia 6PR, durabilidad superior y envíos a todo el país.",
     "LOCATION_TITLE": "Ubicación",
-    "LOCATION_TEXT": "Av. Salvador Nava No.704-1<br>Col. Nuevo Paseo<br>San Luis Potosí, S.L.P",
-    "HOURS_TITLE": "Horario",
+    "LOCATION_TEXT": "Av. Salvador Nava Martínez No. 704-1, Col. Nuevo Paseo, C.P. 78328, San Luis Potosí, S.L.P.",
+    "HOURS_TITLE": "Horario de Atención",
     "CONTACT_TITLE": "Contacto",
     "PRODUCTS": "Productos",
     "LINKS": {
@@ -268,11 +291,11 @@
       "BILLING": "Facturación"
     },
     "COMPANY": "Compañía",
-    "SUPPORT": "Soporte",
+    "SUPPORT": "Soporte y Ayuda",
     "PAYMENT_METHODS": "Métodos de Pago",
     "LEGAL": "Legal",
-    "COPYRIGHT": "© 2024 Importadora Euro - Parte de Grupo Euro. Todos los derechos reservados.",
-    "HOURS_TEXT": "Lun-Vie: 9:00am - 7:00pm<br>Sábado: 9:00am - 2:00pm<br>Domingo: Cerrado"
+    "COPYRIGHT": "© 2026 Importadora Euro - Distribuidores Autorizados Praxis. Todos los derechos reservados.",
+    "HOURS_TEXT": "Lun - Vie: 9:00 am - 6:00 pm<br>Sábado: 9:00 am - 2:00 pm<br>Domingo: Cerrado"
   },
   "DISTRIBUTOR": {
     "OVERLINE": "Únete a Nosotros",
@@ -349,9 +372,9 @@
   "CTA": {
     "TITLE": "¿LISTO PARA TRABAJAR CON NOSOTROS?",
     "DESCRIPTION": "Solicita nuestro catálogo digital o contáctanos para una cotización personalizada",
-    "BTN_CATALOG": "📥 Descargar Catálogo",
-    "BTN_CALL": "📞 Llamar Ahora",
-    "BTN_WHATSAPP": "💬 WhatsApp"
+    "BTN_CATALOG": "Descargar Catálogo",
+    "BTN_CALL": "Llamar Ahora",
+    "BTN_WHATSAPP": "WhatsApp"
   },
   "RESOURCES": {
     "OVERLINE": "Recursos Descargables",
@@ -438,7 +461,7 @@
   },
   "PRAXIS_PAGE": {
     "HERO": {
-      "BADGE": "🏆 Marca Líder en México",
+      "BADGE": "Marca Líder en México",
       "SUBTITLE": "Experimenta máximo agarre, durabilidad y seguridad en cada kilómetro. Marca líder con casi 10 años de experiencia en productos automotrices de alta calidad.",
       "BTN_BUY": "Comprar",
       "BTN_CONTACT": "Contáctanos",
@@ -728,7 +751,7 @@
       "TITLE": "Favoritos",
       "SUBTITLE": "Productos que guardaste para más tarde.",
       "EMPTY_TITLE": "Tu lista de favoritos está vacía",
-      "EMPTY_MSG": "Guarda productos con el ♥ para encontrarlos fácilmente después.",
+      "EMPTY_MSG": "Guarda productos como favoritos para encontrarlos fácilmente después.",
       "BROWSE_CATALOG": "Explorar Catálogo",
       "ADD_TO_CART": "Agregar al Carrito",
       "CLEAR_ALL": "Vaciar Lista"

@@ -6,6 +6,10 @@ import { TranslateModule } from '@ngx-translate/core';
 import { Timestamp } from '@angular/fire/firestore';
 import { CycleCount } from '../../../core/models/cycle-count.model';
 
+import { inject } from '@angular/core';
+import { ExcelExportService } from '../../../core/services/excel-export.service';
+import { ToastService } from '../../../core/services/toast.service';
+
 @Component({
   selector: 'app-cycle-counting',
   standalone: true,
@@ -14,8 +18,12 @@ import { CycleCount } from '../../../core/models/cycle-count.model';
   styleUrls: ['./cycle-counting.component.css']
 })
 export class CycleCountingComponent {
+  private excelService = inject(ExcelExportService);
+  private toast = inject(ToastService);
+
   // Signals
   isLoading = signal(false);
+  isExporting = signal(false);
   activeCounts = signal<CycleCount[]>([]);
 
   // Stats
@@ -25,6 +33,37 @@ export class CycleCountingComponent {
 
   constructor() {
     this.loadDummyData();
+  }
+
+  async exportCycleCountsToExcel() {
+    const counts = this.activeCounts();
+    if (counts.length === 0) {
+      this.toast.error('No hay sesiones de conteo cíclico para exportar.');
+      return;
+    }
+
+    this.isExporting.set(true);
+    try {
+      const dataToExport = counts.map(cc => ({
+        'ID Conteo': cc.id,
+        'Tipo': cc.type || 'ABC',
+        'Estado': (cc.status || 'PENDING').toUpperCase(),
+        'Notas': cc.notes || '-',
+        'Total Ítems Auditoría': cc.metadata?.totalItems || cc.items?.length || 0,
+        'Precisión (%)': cc.metadata?.accuracyRate ? `${cc.metadata.accuracyRate}%` : 'N/A',
+        'Variancia ($)': cc.metadata?.totalVarianceValue || 0,
+        'Fecha Programada': cc.scheduledDate ? (cc.scheduledDate as any).toDate().toISOString().split('T')[0] : 'N/A'
+      }));
+
+      const dateStr = new Date().toISOString().split('T')[0];
+      await this.excelService.exportToExcel(dataToExport, `Reporte_Conteos_Ciclicos_${dateStr}`, 'Conteos_Ciclicos');
+      this.toast.success(`Se exportaron ${counts.length} conteos cíclicos a Excel.`);
+    } catch (err) {
+      console.error('Export cycle counts error:', err);
+      this.toast.error('Error exportando conteos cíclicos a Excel.');
+    } finally {
+      this.isExporting.set(false);
+    }
   }
 
   loadDummyData() {

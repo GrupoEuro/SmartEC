@@ -2,7 +2,7 @@ import { Component, inject, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { RouterModule } from '@angular/router';
 import { TranslateModule } from '@ngx-translate/core';
-import { Firestore, collection, getDocs, orderBy, limit, query, where, Timestamp } from '@angular/fire/firestore';
+import { Firestore, collection, getDocs, orderBy, limit, query, where, Timestamp, getCountFromServer } from '@angular/fire/firestore';
 import { Order } from '../../../core/models/order.model';
 import { UserProfile } from '../../../core/models/user.model';
 import { BlogPost } from '../../../core/models/blog.model';
@@ -105,8 +105,10 @@ export class DashboardComponent implements OnInit {
       return snap.docs.map(doc => {
         const data = doc.data() as Order;
         const date = this.toDate(data.createdAt);
+        const customerName = data.customer?.name || data.customer?.email || 'Cliente';
+        const orderNum = data.orderNumber || doc.id;
         return {
-          text: `New Order #${data.orderNumber} - ${data.customer.name}`,
+          text: `New Order #${orderNum} - ${customerName}`,
           time: date,
           timeString: this.getTimeAgo(date),
           link: ['/admin/orders', doc.id],
@@ -184,7 +186,6 @@ export class DashboardComponent implements OnInit {
 
   private async fetchStockAlerts(): Promise<ActivityItem[]> {
     try {
-      // Simple query for low stock
       const q = query(
         collection(this.firestore, 'products'),
         where('active', '==', true),
@@ -193,15 +194,14 @@ export class DashboardComponent implements OnInit {
       );
       const snap = await getDocs(q);
 
-      // Stock alerts don't exactly have a "happened at" time, 
-      // but we can treat them as "current alerts" (time = now) 
-      // OR use 'updatedAt' if we want to show when it dropped.
-      // Let's use updatedAt to be accurate to when the change happened.
       return snap.docs.map(doc => {
         const data = doc.data() as Product;
         const date = this.toDate(data.updatedAt);
+        const name = typeof data.name === 'string'
+          ? data.name
+          : ((data.name as any)?.es || (data.name as any)?.en || 'Producto');
         return {
-          text: `Low Stock Alert: ${data.name.en} (${data.stockQuantity} left)`,
+          text: `Low Stock Alert: ${name} (${data.stockQuantity ?? 0} left)`,
           time: date,
           timeString: this.getTimeAgo(date),
           link: ['/admin/products', doc.id],
@@ -245,60 +245,88 @@ export class DashboardComponent implements OnInit {
     try {
       this.isLoading = true;
 
-      // Create promises for all counts
-      const pUsers = getDocs(collection(this.firestore, 'users'));
-      const pOrders = getDocs(collection(this.firestore, 'orders'));
-      const pPending = getDocs(query(collection(this.firestore, 'orders'), where('status', '==', 'pending')));
-      const pPosts = getDocs(collection(this.firestore, 'blog_posts'));
-      const pPdfs = getDocs(collection(this.firestore, 'pdfs'));
-      const pBanners = getDocs(collection(this.firestore, 'banners'));
-      const pDistributors = getDocs(collection(this.firestore, 'distributors'));
-      const pNewsletter = getDocs(collection(this.firestore, 'newsletter'));
-      const pBrands = getDocs(collection(this.firestore, 'brands'));
-      const pCategories = getDocs(collection(this.firestore, 'categories'));
-      const pProducts = getDocs(collection(this.firestore, 'products'));
+      // Safe server-side aggregation counter (fast, lightweight, non-blocking)
+      const safeCount = async (collOrQuery: any): Promise<number> => {
+        try {
+          const snapshot = await getCountFromServer(collOrQuery);
+          return snapshot.data().count ?? 0;
+        } catch (e) {
+          console.warn('[Dashboard] getCountFromServer fallback for query:', e);
+          return 0;
+        }
+      };
 
-      // Execute in parallel
+      // Query collections safely in parallel using server-side aggregations
       const [
-        usersSnap, ordersSnap, pendingSnap, postsSnap,
-        pdfsSnap, bannersSnap, distributorsSnap, newsletterSnap,
-        brandsSnap, categoriesSnap, productsSnap
+        usersCount,
+        customersCount,
+        ordersCount,
+        pendingOrdersCount,
+        postsCount,
+        pdfsCount,
+        bannersCount,
+        distributorsCount,
+        newsletterCount,
+        brandsCount,
+        categoriesCount,
+        productsResult
       ] = await Promise.all([
-        pUsers, pOrders, pPending, pPosts,
-        pPdfs, pBanners, pDistributors, pNewsletter,
-        pBrands, pCategories, pProducts
+        safeCount(collection(this.firestore, 'users')),
+        safeCount(collection(this.firestore, 'customers')),
+        safeCount(collection(this.firestore, 'orders')),
+        safeCount(query(collection(this.firestore, 'orders'), where('status', 'in', ['pending', 'processing']))),
+        safeCount(collection(this.firestore, 'blog_posts')),
+        safeCount(collection(this.firestore, 'pdfs')),
+        safeCount(collection(this.firestore, 'banners')),
+        safeCount(collection(this.firestore, 'distributors')),
+        safeCount(collection(this.firestore, 'newsletter')),
+        safeCount(collection(this.firestore, 'brands')),
+        safeCount(collection(this.firestore, 'categories')),
+        // Only products need full doc fetch (44 items) to calculate active/low/out stock
+        getDocs(collection(this.firestore, 'products')).catch(err => {
+          console.warn('[Dashboard] Products full getDocs failed:', err);
+          return null;
+        })
       ]);
 
       // Assign counts
-      this.stats.users = usersSnap.size;
-      this.stats.orders = ordersSnap.size;
-      this.stats.pendingOrders = pendingSnap.size;
-      this.stats.posts = postsSnap.size;
-      this.stats.pdfs = pdfsSnap.size;
-      this.stats.banners = bannersSnap.size;
-      this.stats.distributors = distributorsSnap.size;
-      this.stats.newsletter = newsletterSnap.size;
-      this.stats.brands = brandsSnap.size;
-      this.stats.categories = categoriesSnap.size;
-      this.stats.products = productsSnap.size;
+      this.stats.users = Math.max(usersCount, customersCount);
+      this.stats.orders = ordersCount;
+      this.stats.pendingOrders = pendingOrdersCount;
+      this.stats.posts = postsCount;
+      this.stats.pdfs = pdfsCount;
+      this.stats.banners = bannersCount;
+      this.stats.distributors = distributorsCount;
+      this.stats.newsletter = newsletterCount;
+      this.stats.brands = brandsCount;
+      this.stats.categories = categoriesCount;
 
-      // Calculate Product status details
-      let activeCount = 0;
-      let lowStockCount = 0;
-      let outStockCount = 0;
+      if (productsResult) {
+        this.stats.products = productsResult.size;
+        let activeCount = 0;
+        let lowStockCount = 0;
+        let outStockCount = 0;
 
-      productsSnap.forEach(doc => {
-        const product = doc.data();
-        if (product['active']) activeCount++;
-        // Low stock logic: In stock AND <= 5
-        if (product['inStock'] && product['stockQuantity'] <= 5 && product['stockQuantity'] > 0) lowStockCount++;
-        // Out stock logic: Not in stock OR qty 0
-        if (!product['inStock'] || product['stockQuantity'] === 0) outStockCount++;
-      });
+        productsResult.forEach(doc => {
+          const product = doc.data();
+          if (product['active']) activeCount++;
+          // Low stock: In stock AND stockQuantity <= 5
+          if (product['inStock'] && (product['stockQuantity'] ?? 0) <= 5 && (product['stockQuantity'] ?? 0) > 0) {
+            lowStockCount++;
+          }
+          // Out of stock: Not in stock OR stockQuantity == 0
+          if (!product['inStock'] || (product['stockQuantity'] ?? 0) === 0) {
+            outStockCount++;
+          }
+        });
 
-      this.stats.productsActive = activeCount;
-      this.stats.productsLowStock = lowStockCount;
-      this.stats.productsOutStock = outStockCount;
+        this.stats.productsActive = activeCount;
+        this.stats.productsLowStock = lowStockCount;
+        this.stats.productsOutStock = outStockCount;
+      } else {
+        // Fallback: get product count safely
+        this.stats.products = await safeCount(collection(this.firestore, 'products'));
+      }
 
     } catch (err: any) {
       console.error('❌ Error loading dashboard stats:', err);

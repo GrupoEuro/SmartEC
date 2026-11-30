@@ -38,15 +38,15 @@ export class QrTrackingComponent implements OnInit {
                       this.router.navigateByUrl(redirectUrl);
                   }
               } else {
-                  this.router.navigate(['/catalog']);
+                  this.router.navigate(['/comprar']);
               }
           }, 1500);
       }).catch((err: any) => {
         console.error('Failed to register scan', err);
-        setTimeout(() => this.router.navigate(['/catalog']), 1500);
+        setTimeout(() => this.router.navigate(['/comprar']), 1500);
       });
     } else {
-        setTimeout(() => this.router.navigate(['/catalog']), 1500);
+        setTimeout(() => this.router.navigate(['/comprar']), 1500);
     }
   }
 }

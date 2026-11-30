@@ -6,6 +6,9 @@ import { AppIconComponent } from '../../../../shared/components/app-icon/app-ico
 import { ReceivingService } from '../../../../core/services/receiving.service';
 import { AdvancedShippingNotice, GoodsReceiptNote } from '../../../../core/models/receiving.model';
 
+import { ExcelExportService } from '../../../../core/services/excel-export.service';
+import { ToastService } from '../../../../core/services/toast.service';
+
 @Component({
     selector: 'app-receiving-dashboard',
     standalone: true,
@@ -15,16 +18,61 @@ import { AdvancedShippingNotice, GoodsReceiptNote } from '../../../../core/model
 })
 export class ReceivingDashboardComponent implements OnInit {
     private receivingService = inject(ReceivingService);
+    private excelService = inject(ExcelExportService);
+    private toast = inject(ToastService);
     private router = inject(Router);
 
     // State
     pendingASNs = signal<AdvancedShippingNotice[]>([]);
     recentGRNs = signal<GoodsReceiptNote[]>([]);
     loading = signal(true);
+    isExporting = signal(false);
     selectedWarehouse = signal('MAIN');
 
     ngOnInit() {
         this.loadData();
+    }
+
+    async exportReceivingToExcel() {
+        const asns = this.pendingASNs();
+        const grns = this.recentGRNs();
+        if (asns.length === 0 && grns.length === 0) {
+            this.toast.error('No hay datos de recepción para exportar.');
+            return;
+        }
+
+        this.isExporting.set(true);
+        try {
+            const dataToExport = [
+                ...asns.map(a => ({
+                    'Tipo Registro': 'ENVÍO PENDIENTE (ASN)',
+                    'Folio / Referencia': a.asnNumber || a.id,
+                    'Proveedor / Transportista': a.supplierName || 'N/A',
+                    'Almacén Destino': a.warehouseId || 'MAIN',
+                    'Estado': (a.status || 'PENDING').toUpperCase(),
+                    'Items Esperados': a.items?.length || 0,
+                    'Fecha de Creación': a.createdAt ? (a.createdAt as any).toDate ? (a.createdAt as any).toDate().toISOString().split('T')[0] : String(a.createdAt).split('T')[0] : 'N/A'
+                })),
+                ...grns.map(g => ({
+                    'Tipo Registro': 'RECEPCIÓN COMPLETADA (GRN)',
+                    'Folio / Referencia': g.grnNumber || g.id,
+                    'Recibido Por (User)': g.receivedBy || 'N/A',
+                    'Almacén Destino': g.warehouseId || 'MAIN',
+                    'Estado': 'COMPLETADO',
+                    'Items Recibidos': g.items?.length || 0,
+                    'Fecha de Recepción': g.receivedDate ? (g.receivedDate as any).toDate ? (g.receivedDate as any).toDate().toISOString().split('T')[0] : String(g.receivedDate).split('T')[0] : 'N/A'
+                }))
+            ];
+
+            const dateStr = new Date().toISOString().split('T')[0];
+            await this.excelService.exportToExcel(dataToExport, `Reporte_Recepcion_Mercancia_${dateStr}`, 'Recepciones');
+            this.toast.success(`Se exportaron ${dataToExport.length} registros de recepción a Excel.`);
+        } catch (err) {
+            console.error('Export receiving error:', err);
+            this.toast.error('Error exportando datos de recepción a Excel.');
+        } finally {
+            this.isExporting.set(false);
+        }
     }
 
     loadData() {
@@ -55,6 +103,11 @@ export class ReceivingDashboardComponent implements OnInit {
     // Navigate to putaway tasks
     viewPutawayTasks() {
         this.router.navigate(['/operations/receiving/putaway']);
+    }
+
+    // Navigate to RMA / Returns queue
+    viewReturnsQueue() {
+        this.router.navigate(['/operations/returns']);
     }
 
     // View GRN details

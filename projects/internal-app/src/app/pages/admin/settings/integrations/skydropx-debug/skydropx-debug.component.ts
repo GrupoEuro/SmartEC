@@ -307,7 +307,7 @@ export class SkydropxDebugComponent {
     zipTo  = '64000';
     weight = 5;
     height = 30;
-    width  = 30;
+    width  = 40;
     length = 20;
 
     loading    = signal(false);

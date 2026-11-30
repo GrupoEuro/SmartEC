@@ -1,0 +1,223 @@
+<div class="sandbox-shell">
+
+  <!-- ═══ HEADER ═══════════════════════════════════════════════════════════ -->
+  <header class="sandbox-header">
+    <div class="header-left">
+      <a routerLink="/admin/integrations" class="btn-back">
+        <i class="fas fa-arrow-left"></i>
+      </a>
+      <div>
+        <div class="flex items-center gap-3">
+          <h1 class="header-title">Test Facturación Completa</h1>
+          <span class="badge-sandbox">CFDI 4.0</span>
+          <span class="badge-live" *ngIf="!dryRunSap()">⚠ SAP LIVE</span>
+        </div>
+        <p class="header-sub">Pipeline completo: Configuración → Orden → Auth PAC → XML → Timbrado → Sync SAP B1 · Log en tiempo real con copia.</p>
+      </div>
+    </div>
+    <div class="header-actions">
+      <button (click)="reset()" *ngIf="hasResult() && !isRunning()" class="btn-ghost">
+        <i class="fas fa-redo-alt"></i> Nuevo Test
+      </button>
+      <button (click)="runPipeline()" [disabled]="isRunning() || (mode() === 'real' && !orderId.trim())"
+              class="btn-run" [class.running]="isRunning()">
+        <i class="fas fa-play" *ngIf="!isRunning()"></i>
+        <i class="fas fa-circle-notch fa-spin" *ngIf="isRunning()"></i>
+        {{ isRunning() ? 'Ejecutando pipeline...' : 'Ejecutar Pipeline' }}
+      </button>
+    </div>
+  </header>
+
+  <!-- ═══ BODY ══════════════════════════════════════════════════════════════ -->
+  <div class="sandbox-body">
+
+    <!-- ── LEFT: Config Panel ──────────────────────────────────────────── -->
+    <aside class="config-panel">
+
+      <!-- Mode selector -->
+      <div class="panel-section">
+        <p class="panel-label">Modo de Ejecución</p>
+        <div class="mode-toggle">
+          <button (click)="mode.set('synthetic')" [class.active]="isSynthetic()" class="mode-btn">
+            <i class="fas fa-flask"></i> Orden Sintética
+          </button>
+          <button (click)="mode.set('real')" [class.active]="!isSynthetic()" class="mode-btn">
+            <i class="fas fa-database"></i> Orden Real
+          </button>
+        </div>
+        <p class="hint" *ngIf="isSynthetic()">Genera una orden ficticia — no escribe en Firestore.</p>
+        <p class="hint" *ngIf="!isSynthetic()">Lee una orden real desde Firestore.</p>
+      </div>
+
+      <!-- Synthetic params -->
+      <ng-container *ngIf="isSynthetic()">
+        <div class="panel-section">
+          <p class="panel-label">Parámetros del Receptor</p>
+          <div class="field-group">
+            <label>RFC Receptor</label>
+            <input type="text" [(ngModel)]="rfcReceptor" class="field-input font-mono uppercase" placeholder="XAXX010101000">
+          </div>
+          <div class="field-group">
+            <label>Nombre / Razón Social</label>
+            <input type="text" [(ngModel)]="nombreReceptor" class="field-input">
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <div class="field-group">
+              <label>C.P. Receptor</label>
+              <input type="text" [(ngModel)]="zipReceptor" class="field-input font-mono">
+            </div>
+            <div class="field-group">
+              <label>Régimen</label>
+              <input type="text" [(ngModel)]="regimenReceptor" class="field-input font-mono">
+            </div>
+          </div>
+          <div class="field-group">
+            <label>Uso CFDI</label>
+            <select [(ngModel)]="usoCfdi" class="field-input">
+              <option value="S01">S01 – Sin efectos fiscales</option>
+              <option value="G01">G01 – Adquisición de mercanc.</option>
+              <option value="G03">G03 – Gastos en general</option>
+            </select>
+          </div>
+        </div>
+        <div class="panel-section">
+          <p class="panel-label">Concepto</p>
+          <div class="field-group">
+            <label>Descripción</label>
+            <input type="text" [(ngModel)]="descripcion" class="field-input">
+          </div>
+          <div class="field-group">
+            <label>Monto Total (IVA incluido, MXN)</label>
+            <input type="number" [(ngModel)]="monto" class="field-input font-mono">
+            <span class="hint">SubTotal: ${{ (monto / 1.16) | number:'1.2-2' }} | IVA: ${{ (monto - monto/1.16) | number:'1.2-2' }}</span>
+          </div>
+        </div>
+      </ng-container>
+
+      <!-- Real order params -->
+      <div class="panel-section" *ngIf="!isSynthetic()">
+        <p class="panel-label">Orden de Firestore</p>
+        <div class="field-group">
+          <label>Order ID</label>
+          <input type="text" [(ngModel)]="orderId" class="field-input font-mono" placeholder="abc123XYZ...">
+          <span class="hint">ID del documento en la colección <code>orders/</code></span>
+        </div>
+      </div>
+
+      <!-- SAP toggle -->
+      <div class="panel-section">
+        <p class="panel-label">Sincronización SAP B1</p>
+        <label class="toggle-row">
+          <div class="toggle-track" [class.active]="!dryRunSap()" (click)="dryRunSap.set(!dryRunSap())">
+            <div class="toggle-thumb"></div>
+          </div>
+          <div>
+            <p class="toggle-label" [class.text-yellow-400]="dryRunSap()" [class.text-red-400]="!dryRunSap()">
+              {{ dryRunSap() ? 'DRY RUN (recomendado)' : '⚠ PRODUCCIÓN — crea doc real en SAP' }}
+            </p>
+            <p class="hint">{{ dryRunSap() ? 'Prepara el payload SAP pero NO hace POST.' : 'El pipeline hará POST real a MktDocs/Factura.' }}</p>
+          </div>
+        </label>
+      </div>
+
+    </aside>
+
+    <!-- ── RIGHT: Output Panel ─────────────────────────────────────────── -->
+    <main class="output-panel">
+
+      <!-- Empty state -->
+      <div class="empty-state" *ngIf="!isRunning() && !hasResult()">
+        <i class="fas fa-terminal text-5xl text-slate-700"></i>
+        <p class="text-slate-500 text-sm mt-3">Configura los parámetros y presiona <strong class="text-slate-300">Ejecutar Pipeline</strong></p>
+        <p class="text-slate-600 text-xs mt-1">El log completo aparecerá aquí paso a paso.</p>
+      </div>
+
+      <!-- Step pipeline tracker -->
+      <div class="steps-tracker" *ngIf="isRunning() || hasResult()">
+
+        <!-- Pipeline status bar -->
+        <div class="pipeline-bar" *ngIf="result()">
+          <div class="pipeline-status" [class.ok]="result()!.success" [class.error]="!result()!.success">
+            <i class="fas" [class.fa-check-circle]="result()!.success" [class.fa-times-circle]="!result()!.success"></i>
+            <span>{{ result()!.success ? 'Pipeline Completo' : 'Pipeline Falló' }}</span>
+            <span class="text-xs font-mono opacity-60">{{ result()!.totalDurationMs }}ms</span>
+          </div>
+          <div class="pipeline-pills" *ngIf="result()!.success">
+            <span *ngIf="result()!.uuid" class="pill-uuid">UUID: {{ result()!.uuid }}</span>
+            <span *ngIf="result()!.sapDocEntry" class="pill-sap">SAP: {{ result()!.sapDocEntry }}</span>
+          </div>
+        </div>
+
+        <!-- Running indicator -->
+        <div class="running-indicator" *ngIf="isRunning()">
+          <i class="fas fa-circle-notch fa-spin text-yellow-400"></i>
+          <span>Ejecutando pipeline CFDI...</span>
+        </div>
+
+        <!-- Step list -->
+        <div class="steps-list" *ngIf="result()">
+          <div *ngFor="let step of result()!.steps"
+               class="step-row" [class]="stepBg(step.status)"
+               (click)="toggleExpand(step.id)">
+
+            <div class="step-header">
+              <!-- Icon + number -->
+              <div class="step-icon-wrap" [class]="stepColor(step.status)">
+                <i class="fas fa-spin fa-circle-notch" *ngIf="step.status === 'running'"></i>
+                <i class="fas fa-check" *ngIf="step.status === 'ok'"></i>
+                <i class="fas fa-times" *ngIf="step.status === 'error'"></i>
+                <i class="fas fa-minus" *ngIf="step.status === 'pending' || step.status === 'skipped'"></i>
+              </div>
+
+              <!-- Label + detail -->
+              <div class="step-content">
+                <div class="step-label">
+                  <span class="step-num">{{ step.step }}.</span>
+                  {{ step.label }}
+                </div>
+                <div class="step-detail" *ngIf="step.detail">{{ step.detail }}</div>
+                <div class="step-error" *ngIf="step.error">{{ step.error }}</div>
+              </div>
+
+              <!-- Duration + expand -->
+              <div class="step-meta">
+                <span class="step-ms" *ngIf="step.durationMs">{{ step.durationMs }}ms</span>
+                <i class="fas fa-chevron-down step-chevron" *ngIf="step.data"
+                   [class.rotate-180]="expandedStep() === step.id"></i>
+              </div>
+            </div>
+
+            <!-- Expanded JSON data -->
+            <div class="step-expand" *ngIf="expandedStep() === step.id && step.data" (click)="$event.stopPropagation()">
+              <div class="json-toolbar">
+                <span class="text-xs text-slate-500 uppercase tracking-wide">Datos de Step {{ step.step }}</span>
+                <button (click)="copyJson(step.data)" class="btn-copy-json">
+                  <i class="fas fa-copy"></i> Copiar JSON
+                </button>
+              </div>
+              <pre class="json-view">{{ formatJson(step.data) }}</pre>
+            </div>
+
+          </div>
+        </div>
+      </div>
+
+      <!-- ── Terminal Log ─────────────────────────────────────────────── -->
+      <div class="terminal-panel" *ngIf="runLog().length > 0">
+        <div class="terminal-toolbar">
+          <div class="terminal-title">
+            <i class="fas fa-terminal text-emerald-400"></i>
+            <span>Log de Ejecución</span>
+            <span class="text-xs text-slate-600 font-mono">{{ runLog().length }} líneas</span>
+          </div>
+          <button (click)="copyLog()" class="btn-copy-log" [class.copied]="logCopied()">
+            <i class="fas" [class.fa-copy]="!logCopied()" [class.fa-check]="logCopied()"></i>
+            {{ logCopied() ? '¡Copiado!' : 'Copiar Log Completo' }}
+          </button>
+        </div>
+        <pre class="terminal-output" id="sandbox-terminal-output">{{ runLog().join('\n') }}</pre>
+      </div>
+
+    </main>
+  </div>
+</div>

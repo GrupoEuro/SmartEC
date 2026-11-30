@@ -1,0 +1,90 @@
+<div class="activate-container">
+  <div class="activate-card">
+    
+    <!-- HEADER -->
+    <div class="card-header">
+      <div class="header-icon-box">
+        <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
+          <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+        </svg>
+      </div>
+      <h2>Establecer Nueva Contraseña</h2>
+      <p class="header-subtitle">Tienda Oficial &bull; Importadora Euro</p>
+    </div>
+
+    <!-- LOADING STATE -->
+    <div *ngIf="isLoading" class="state-box">
+      <div class="spinner"></div>
+      <p>Verificando enlace de seguridad...</p>
+    </div>
+
+    <!-- SUCCESS ACTIVATED STATE -->
+    <div *ngIf="isSuccessActivated" class="state-box success-box">
+      <div class="success-icon">🎉</div>
+      <h3>¡Contraseña actualizada con éxito!</h3>
+      <p>Iniciando tu sesión de forma segura...</p>
+      <div class="spinner"></div>
+    </div>
+
+    <!-- INVALID / EXPIRED TOKEN STATE -->
+    <div *ngIf="!isLoading && !isValid && !isSuccessActivated" class="state-box error-box">
+      <div class="error-icon">⚠️</div>
+      <h3>Enlace no válido o expirado</h3>
+      <p *ngIf="errorReason === 'TOKEN_EXPIRED'">
+        Este enlace ha expirado (vence a las 4 horas por seguridad). Solicita uno nuevo desde la página de recuperación.
+      </p>
+      <p *ngIf="errorReason === 'TOKEN_ALREADY_USED'">
+        Este enlace ya fue utilizado previamente para cambiar tu contraseña. Puedes iniciar sesión normalmente.
+      </p>
+      <p *ngIf="errorReason !== 'TOKEN_EXPIRED' && errorReason !== 'TOKEN_ALREADY_USED'">
+        El enlace proporcionado no existe o ha sido modificado.
+      </p>
+
+      <a routerLink="/forgot-password" class="btn-primary-ghost">Solicitar nuevo enlace</a>
+      <a routerLink="/login" class="back-link">Volver al inicio de sesión</a>
+    </div>
+
+    <!-- VALID ACTIVATION FORM -->
+    <div *ngIf="!isLoading && isValid && !isSuccessActivated" class="card-body">
+      
+      <div class="user-greeting-pill">
+        <span class="greeting-avatar">👤</span>
+        <div class="greeting-info">
+          <div class="user-name">¡Hola, {{ displayName }}!</div>
+          <div class="user-email">{{ email }}</div>
+        </div>
+      </div>
+
+      <form [formGroup]="activateForm" (ngSubmit)="onActivate()" class="form-container">
+        
+        <div class="form-group pos-rel">
+          <label>Nueva contraseña:</label>
+          <div class="input-wrap">
+            <input [type]="showPassword ? 'text' : 'password'" formControlName="password" placeholder="Mínimo 6 caracteres" class="form-input">
+            <button type="button" class="toggle-pwd-btn" (click)="togglePassword()">
+              {{ showPassword ? 'Ocultar' : 'Ver' }}
+            </button>
+          </div>
+        </div>
+
+        <div class="form-group pos-rel">
+          <label>Confirma tu contraseña:</label>
+          <input [type]="showPassword ? 'text' : 'password'" formControlName="confirmPassword" placeholder="Repite tu contraseña" class="form-input">
+        </div>
+
+        <div *ngIf="activateForm.hasError('mismatch') && activateForm.get('confirmPassword')?.touched" class="error-text">
+          ⚠️ Las contraseñas no coinciden.
+        </div>
+
+        <button type="submit" class="btn-submit" [disabled]="activateForm.invalid || isSubmitting">
+          <span *ngIf="!isSubmitting">Guardar Contraseña e Ingresar</span>
+          <span *ngIf="isSubmitting">Guardando cambios...</span>
+        </button>
+
+      </form>
+
+    </div>
+
+  </div>
+</div>

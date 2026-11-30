@@ -6,7 +6,7 @@
 }
 
 .sidebar {
-    width: 250px;
+    width: 280px;
     display: flex;
     flex-direction: column;
     position: fixed;
@@ -14,12 +14,36 @@
     left: 0;
     height: 100vh;
     overflow-y: auto;
+    overflow-x: hidden;
     z-index: 1000;
-    transition: width 0.3s ease;
+    transition: width 0.25s ease;
+}
+
+.sidebar.resizing,
+.operations-content.resizing {
+    transition: none !important;
 }
 
 .sidebar.collapsed {
     width: 60px;
+}
+
+.sidebar-resizer {
+    position: absolute;
+    top: 0;
+    right: 0;
+    width: 6px;
+    height: 100%;
+    cursor: col-resize;
+    z-index: 1050;
+    user-select: none;
+    background: transparent;
+    transition: background-color 0.15s ease;
+}
+
+.sidebar-resizer:hover,
+.sidebar.resizing .sidebar-resizer {
+    background: rgba(59, 130, 246, 0.55);
 }
 
 .sidebar-header {
@@ -259,9 +283,9 @@
 
 .operations-content {
     flex: 1;
-    margin-left: 250px;
+    margin-left: 280px;
     min-height: 100vh;
-    transition: margin-left 0.3s ease;
+    transition: margin-left 0.25s ease;
     display: flex;
     flex-direction: column;
 }

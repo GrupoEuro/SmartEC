@@ -29,19 +29,21 @@ export class ToastService {
     }
   }
 
-  success(message: string, duration: number = 3000) {
+  success(message: string, duration: number = 5000) {
     this.show(message, 'success', duration);
   }
 
-  error(message: string, duration: number = 4000) {
+  error(message: string, duration: number = 0) {
+    // duration=0 → persists until user closes it
     this.show(message, 'error', duration);
   }
 
-  info(message: string, duration: number = 3000) {
+  info(message: string, duration: number = 4000) {
     this.show(message, 'info', duration);
   }
 
-  warning(message: string, duration: number = 3000) {
+  warning(message: string, duration: number = 0) {
+    // Warnings also persist — user must acknowledge
     this.show(message, 'warning', duration);
   }
 

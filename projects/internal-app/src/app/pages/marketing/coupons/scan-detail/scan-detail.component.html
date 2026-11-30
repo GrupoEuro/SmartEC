@@ -1,14 +1,14 @@
 <!-- ── Loading ──────────────────────────────────────────────────────────── -->
 <div *ngIf="loading()" class="sd-loading">
     <div class="sd-spinner"></div>
-    <p>Cargando detalle del escaneo…</p>
+    <p>{{ 'MARKETING.COUPONS.SCAN_DETAIL.LOADING' | translate }}</p>
 </div>
 
 <!-- ── Error ────────────────────────────────────────────────────────────── -->
 <div *ngIf="!loading() && error()" class="sd-error">
     <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
     <p>{{ error() }}</p>
-    <a [routerLink]="['/marketing/coupons/qr', couponId]" class="sd-back-link">← Volver al reporte</a>
+    <a [routerLink]="['/marketing/coupons/qr', couponId]" class="sd-back-link">← {{ 'MARKETING.COUPONS.SCAN_DETAIL.BACK' | translate }}</a>
 </div>
 
 <!-- ── Main ─────────────────────────────────────────────────────────────── -->
@@ -16,13 +16,13 @@
 
     <!-- ── Breadcrumb ──────────────────────────────────────────────────── -->
     <nav class="sd-breadcrumb">
-        <a routerLink="/marketing/coupons" class="bc-link">Cupones</a>
+        <a routerLink="/marketing/coupons" class="bc-link">{{ 'MARKETING.COUPONS.TITLE' | translate }}</a>
         <span class="bc-sep">/</span>
         <a [routerLink]="['/marketing/coupons/qr', couponId]" class="bc-link">
-            {{ coupon()?.code ?? 'Reporte QR' }}
+            {{ coupon()?.code ?? ('MARKETING.COUPONS.TAB_QR_REPORT' | translate) }}
         </a>
         <span class="bc-sep">/</span>
-        <span class="bc-current">Escaneo {{ (s.sessionId || s.id || '').slice(-10) }}</span>
+        <span class="bc-current">{{ (s.sessionId || s.id || '').slice(-10) }}</span>
     </nav>
 
     <!-- ── Page header ────────────────────────────────────────────────── -->
@@ -32,9 +32,9 @@
                 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
             </div>
             <div>
-                <h1 class="sd-title">Detalle del Escaneo</h1>
+                <h1 class="sd-title">{{ 'MARKETING.COUPONS.SCAN_DETAIL.SUBTITLE' | translate }}</h1>
                 <p class="sd-subtitle">
-                    Viaje completo · <span class="mono dim">{{ s.sessionId || s.id }}</span>
+                    <span class="mono dim">{{ s.sessionId || s.id }}</span>
                 </p>
             </div>
         </div>
@@ -44,7 +44,7 @@
             </ng-container>
             <a [routerLink]="['/marketing/coupons/qr', couponId]" class="btn-back">
                 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" width="14" height="14"><polyline points="15 18 9 12 15 6"/></svg>
-                Volver al reporte
+                {{ 'MARKETING.COUPONS.SCAN_DETAIL.BACK' | translate }}
             </a>
         </div>
     </div>

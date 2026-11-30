@@ -35,14 +35,30 @@ export const operationsRoutes: Routes = [
                 title: 'Operations | Fulfillment'
             },
             {
+                path: 'returns',
+                loadComponent: () => import('./returns/returns-queue.component').then(m => m.ReturnsQueueComponent),
+                title: 'Operations | Devoluciones y RMA'
+            },
+            // Facturación withheld until official release - not displayed
+            {
                 path: 'invoicing',
-                loadComponent: () => import('./invoicing/invoicing-dashboard/invoicing-dashboard.component').then(m => m.InvoicingDashboardComponent),
-                title: 'Invoicing'
+                redirectTo: 'orders',
+                pathMatch: 'full'
             },
             {
                 path: 'invoicing/sw-debug',
                 loadComponent: () => import('../admin/settings/integrations/sw-debug/sw-debug.component').then(m => m.SwDebugComponent),
                 title: 'Facturación | SW Sapien Debug'
+            },
+            {
+                path: 'channel-listings',
+                loadComponent: () => import('./channel-mappings/channel-sku-mapping.component').then(m => m.ChannelSkuMappingComponent),
+                title: 'Operations | Mapeo de SKUs por Canal'
+            },
+            {
+                path: 'distributors',
+                loadComponent: () => import('../admin/distributors/distributor-list/distributor-list.component').then(m => m.DistributorListComponent),
+                title: 'Operations | Solicitudes de Distribuidores'
             },
             {
                 path: 'customers',

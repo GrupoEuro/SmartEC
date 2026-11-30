@@ -129,17 +129,30 @@
 }
 
 .pay-icon-text {
-    background: white;
-    color: #e61d2b;
-    /* OXXO Red */
-    font-weight: 900;
+    background: #ffffff;
+    font-weight: 800;
     font-size: 10px;
-    padding: 2px 6px;
+    height: 24px;
+    padding: 0 8px;
     border-radius: 4px;
-    display: flex;
+    display: inline-flex;
     align-items: center;
-    border: 1px solid #ddd;
+    justify-content: center;
     box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
+    letter-spacing: 0.3px;
+    line-height: 1;
+}
+
+.pay-icon-text.oxxo {
+    background: #e61d2b;
+    color: #ffde00;
+    border: 1px solid #c41320;
+}
+
+.pay-icon-text.mp {
+    background: #009ee3;
+    color: #ffffff;
+    border: 1px solid #0081ba;
 }
 
 .footer-bottom {

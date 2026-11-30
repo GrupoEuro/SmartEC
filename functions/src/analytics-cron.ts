@@ -248,13 +248,16 @@ export const aggregateDailyStats = functions.pubsub
 
         // ── Canonical channel resolution (mirrors ops queue getLegacyChannel) ─
         const resolveChannel = (order: any): string => {
-            const sc = order.sourceChannel;
-            const ft = order.fulfillmentType;
-            if (!sc || sc === 'storefront') return 'WEB';
+            const sc = order.sourceChannel || order.channel;
+            const ft = order.fulfillmentType || order.fulfillment_type;
             if (sc === 'pos') return 'POS';
             if (sc === 'on_behalf') return 'ON_BEHALF';
-            if (sc === 'amazon') return ft === 'platform' ? 'AMAZON_FBA' : 'AMAZON_MFN';
-            if (sc === 'mercadolibre') return ft === 'platform' ? 'MELI_FULL' : 'MELI_CLASSIC';
+            if (sc === 'amazon') return (ft === 'platform' || ft === 'fba') ? 'AMAZON_FBA' : 'AMAZON_MFN';
+            if (sc === 'mercadolibre' || sc === 'meli' || sc === 'MELI_CLASSIC' || sc === 'MELI_FULL') {
+                if (sc === 'MELI_FULL' || ft === 'platform' || ft === 'fulfillment') return 'MELI_FULL';
+                return 'MELI_CLASSIC';
+            }
+            if (!sc || sc === 'storefront' || sc === 'WEB') return 'WEB';
             return 'WEB';
         };
 
@@ -719,23 +722,30 @@ export const backfillAnalytics = functions
         const NON_REVENUE = ['pending_payment', 'payment_failed', 'cancelled', 'refunded', 'returned'];
 
         const resolveChannel = (order: any): string => {
-            const sc = order.sourceChannel; const ft = order.fulfillmentType;
-            if (!sc || sc === 'storefront') return 'WEB';
+            const sc = order.sourceChannel || order.channel;
+            const ft = order.fulfillmentType || order.fulfillment_type;
             if (sc === 'pos') return 'POS';
             if (sc === 'on_behalf') return 'ON_BEHALF';
-            if (sc === 'amazon') return ft === 'platform' ? 'AMAZON_FBA' : 'AMAZON_MFN';
-            if (sc === 'mercadolibre') return ft === 'platform' ? 'MELI_FULL' : 'MELI_CLASSIC';
+            if (sc === 'amazon') return (ft === 'platform' || ft === 'fba') ? 'AMAZON_FBA' : 'AMAZON_MFN';
+            if (sc === 'mercadolibre' || sc === 'meli' || sc === 'MELI_CLASSIC' || sc === 'MELI_FULL') {
+                if (sc === 'MELI_FULL' || ft === 'platform' || ft === 'fulfillment') return 'MELI_FULL';
+                return 'MELI_CLASSIC';
+            }
+            if (!sc || sc === 'storefront' || sc === 'WEB') return 'WEB';
             return 'WEB';
         };
 
         const toMxDateStr = (d: Date): string =>
             d.toLocaleDateString('sv-SE', { timeZone: 'America/Mexico_City' });
 
-        // Date range: default = start of 2024 to yesterday
+        // Date range: default = last 60 days to yesterday
         const now = new Date();
+        const sixtyDaysAgo = new Date();
+        sixtyDaysAgo.setDate(sixtyDaysAgo.getDate() - 60);
+
         const fromDate = data?.fromDate
             ? new Date(data.fromDate + 'T06:00:00')
-            : new Date('2024-01-01T06:00:00');
+            : sixtyDaysAgo;
         const toDate = data?.toDate
             ? new Date(data.toDate + 'T23:59:59')
             : new Date(now.getFullYear(), now.getMonth(), now.getDate(), 23, 59, 59);

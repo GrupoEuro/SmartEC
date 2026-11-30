@@ -17,13 +17,12 @@ export class AlertTriggerService {
      */
     async runChecks() {
         await this.checkLowStock();
+        await this.checkNewOrders();
         await this.checkHighValueOrders();
     }
 
     private async checkLowStock() {
         // 1. Find products with low stock (< 5)
-        // Note: This requires a composite index if combining with other filters, 
-        // but simple inequality on one field is fine.
         const productsRef = collection(this.firestore, 'products');
         const q = query(productsRef, where('stockQuantity', '<', 5), where('active', '==', true));
 
@@ -33,12 +32,42 @@ export class AlertTriggerService {
         for (const product of lowStockProducts) {
             const exists = await this.checkForDuplicate('low_stock', product.id!);
             if (!exists) {
+                const prodName = typeof product.name === 'object' ? (product.name.es || product.name.en) : product.name;
                 await this.notificationService.createNotification({
                     type: 'warning',
-                    title: 'Low Stock Alert',
-                    message: `Product "${product.name.en}" is running low (${product.stockQuantity} units remaining).`,
+                    title: 'Alerta de Stock Bajo',
+                    message: `El producto "${prodName || product.sku}" tiene inventario bajo (${product.stockQuantity} unidades restantes).`,
                     link: `/admin/products/${product.id}/edit`,
                     metadata: { type: 'low_stock', relatedId: product.id }
+                });
+            }
+        }
+    }
+
+    private async checkNewOrders() {
+        // Find recent pending/paid orders
+        const ordersRef = collection(this.firestore, 'orders');
+        const q = query(
+            ordersRef,
+            where('status', 'in', ['pending', 'processing', 'paid']),
+            limit(15)
+        );
+
+        const snapshot = await getDocs(q);
+        const recentOrders = snapshot.docs.map(d => ({ id: d.id, ...d.data() } as Order));
+
+        for (const order of recentOrders) {
+            const exists = await this.checkForDuplicate('new_order', order.id!);
+            if (!exists) {
+                const ordNum = order.orderNumber || order.id?.substring(0, 8);
+                const custName = order.customer?.name || (order as any).customerName || 'Cliente';
+                const formattedTotal = Number(order.total || 0).toLocaleString('es-MX', { style: 'currency', currency: 'MXN' });
+                await this.notificationService.createNotification({
+                    type: 'info',
+                    title: 'Nuevo Pedido',
+                    message: `Pedido #${ordNum} de ${custName} (${formattedTotal}).`,
+                    link: `/operations/orders`,
+                    metadata: { type: 'new_order', relatedId: order.id }
                 });
             }
         }
@@ -50,8 +79,8 @@ export class AlertTriggerService {
         const q = query(
             ordersRef,
             where('total', '>', 10000),
-            where('status', 'in', ['pending', 'processing']),
-            limit(10) // Check last 10 to avoid checking entire history
+            where('status', 'in', ['pending', 'processing', 'paid']),
+            limit(10)
         );
 
         const snapshot = await getDocs(q);
@@ -60,11 +89,13 @@ export class AlertTriggerService {
         for (const order of highValueOrders) {
             const exists = await this.checkForDuplicate('high_value_order', order.id!);
             if (!exists) {
+                const ordNum = order.orderNumber || order.id?.substring(0, 8);
+                const formattedTotal = Number(order.total || 0).toLocaleString('es-MX', { style: 'currency', currency: 'MXN' });
                 await this.notificationService.createNotification({
-                    type: 'info',
-                    title: 'High Value Order',
-                    message: `New high value order #${order.orderNumber} received ($${order.total}).`,
-                    link: `/admin/orders/${order.id}`,
+                    type: 'success',
+                    title: 'Pedido de Alto Valor',
+                    message: `Nuevo pedido de alto valor #${ordNum} recibido (${formattedTotal}).`,
+                    link: `/operations/orders`,
                     metadata: { type: 'high_value_order', relatedId: order.id }
                 });
             }

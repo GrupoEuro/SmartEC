@@ -42,10 +42,12 @@ export const BRANCH_OPTIONS = [
     { key: 'CEDIS_CENTRO', label: 'CEDIS Central Eurollantas', code: 'CEDIS-01' },
 ];
 
+import { CreateCustomerModalComponent } from '../../../../shared/components/create-customer-modal/create-customer-modal.component';
+
 @Component({
     selector: 'app-order-builder',
     standalone: true,
-    imports: [CommonModule, ReactiveFormsModule, FormsModule, TranslateModule, AppIconComponent, AdminPageHeaderComponent],
+    imports: [CommonModule, ReactiveFormsModule, FormsModule, TranslateModule, AppIconComponent, AdminPageHeaderComponent, CreateCustomerModalComponent],
     templateUrl: './order-builder.component.html',
     styles: [`
         .wizard-container {
@@ -128,6 +130,7 @@ export class OrderBuilderComponent implements OnInit, OnDestroy {
     customerId = '';
     customer = signal<UserProfile | null>(null);
     isLoadingCustomer = signal(false);
+    isCreateCustomerModalOpen = false;
 
     customerSearchControl = new FormControl('');
     customerSearchResults = signal<UserProfile[]>([]);
@@ -208,6 +211,8 @@ export class OrderBuilderComponent implements OnInit, OnDestroy {
     createdOrder = signal<Order | null>(null);
     createdOrderId = signal<string | null>(null);
     isGeneratingLink = signal(false);
+    linkGenerationError = signal<string | null>(null);
+    isVerifyingLivePayment = signal(false);
     generatedLinkData = signal<{
         paymentUrl: string;
         preferenceId: string;
@@ -563,36 +568,7 @@ export class OrderBuilderComponent implements OnInit, OnDestroy {
 
             // 2. Check if Payment Link is selected
             if (this.selectedPaymentMethod() === 'mercadopago_link') {
-                this.isGeneratingLink.set(true);
-
-                const linkReq = {
-                    orderId,
-                    amount: this.total(),
-                    description: `Pedido Eurollantas ${orderPayload.orderNumber}`,
-                    payerEmail: customer.email || 'ventas@eurollantas.com.mx',
-                    items: this.cartItems(),
-                    externalReference: orderId,
-                };
-
-                this.paymentLinkService.generatePaymentLink(linkReq).subscribe({
-                    next: (res: CreatePaymentLinkResponse) => {
-                        this.isGeneratingLink.set(false);
-                        this.generatedLinkData.set({
-                            ...res,
-                            orderId,
-                        });
-                        this.realTimePaymentStatus.set('pending_link');
-                        this.toast.success('Link de Pago MercadoPago generado exitosamente');
-
-                        // Start watching order in real time
-                        this.startRealTimePaymentWatch(orderId);
-                    },
-                    error: (err) => {
-                        this.isGeneratingLink.set(false);
-                        this.toast.error('Falló la generación del Link de Pago: ' + (err.message || 'Error desconocido'));
-                        console.error('Payment link generation error:', err);
-                    }
-                });
+                this.generateOrRetryPaymentLink();
             } else {
                 this.toast.success('Pedido registrado exitosamente');
             }
@@ -601,6 +577,70 @@ export class OrderBuilderComponent implements OnInit, OnDestroy {
             this.toast.error('Error al crear el pedido');
         } finally {
             this.isSubmitting.set(false);
+        }
+    }
+
+    generateOrRetryPaymentLink() {
+        const order = this.createdOrder();
+        const orderId = this.createdOrderId() || order?.id;
+        const customer = this.customer();
+        if (!orderId || !order) return;
+
+        this.isGeneratingLink.set(true);
+        this.linkGenerationError.set(null);
+
+        const linkReq = {
+            orderId,
+            amount: order.total || this.total(),
+            description: `Pedido Eurollantas ${order.orderNumber}`,
+            payerEmail: customer?.email || order.customer?.email || '',
+            items: order.items || this.cartItems(),
+            externalReference: orderId,
+        };
+
+        this.paymentLinkService.generatePaymentLink(linkReq).subscribe({
+            next: (res: CreatePaymentLinkResponse) => {
+                this.isGeneratingLink.set(false);
+                this.linkGenerationError.set(null);
+                this.generatedLinkData.set({
+                    ...res,
+                    orderId,
+                });
+                this.realTimePaymentStatus.set('pending_link');
+                this.toast.success('Link de Pago MercadoPago generado exitosamente');
+
+                // Start watching order in real time
+                this.startRealTimePaymentWatch(orderId);
+            },
+            error: (err) => {
+                this.isGeneratingLink.set(false);
+                const msg = err?.message || 'Error al conectar con MercadoPago';
+                this.linkGenerationError.set(msg);
+                this.toast.error('Falló la generación del Link de Pago: ' + msg);
+                console.error('Payment link generation error:', err);
+            }
+        });
+    }
+
+    async verifyPaymentNow() {
+        const orderId = this.createdOrderId() || this.createdOrder()?.id;
+        if (!orderId || this.isVerifyingLivePayment()) return;
+
+        this.isVerifyingLivePayment.set(true);
+        try {
+            const res = await this.paymentLinkService.verifyOrderPayment(orderId);
+            if (res.paymentStatus) {
+                this.realTimePaymentStatus.set(res.paymentStatus);
+            }
+            if (res.approved || ['approved', 'paid'].includes(res.paymentStatus)) {
+                this.toast.success(res.message || '¡Pago confirmado en MercadoPago!');
+            } else {
+                this.toast.info(res.message || 'Aún en espera de acreditación en MercadoPago');
+            }
+        } catch (err: any) {
+            this.toast.error(err?.message || 'Error al verificar pago');
+        } finally {
+            this.isVerifyingLivePayment.set(false);
         }
     }
 

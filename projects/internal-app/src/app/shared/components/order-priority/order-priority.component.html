@@ -1,101 +1,29 @@
-<div class="order-priority-card">
-    <div class="card-header">
-        <div class="header-content">
-            <h3 class="card-title">
-                <i class="fas fa-flag"></i>
-                Priority & SLA
-            </h3>
-            <button *ngIf="!isLoading() && !nativeSla" class="btn btn-sm btn-light" (click)="togglePriorityForm()">
-                <i class="fas" [ngClass]="showPriorityForm() ? 'fa-times' : 'fa-edit'"></i>
-                {{ showPriorityForm() ? 'Cancel' : (priority() ? 'Change' : 'Set Priority') }}
-            </button>
-            <span *ngIf="nativeSla" class="text-xs text-zinc-500 italic mt-1" title="SLA is managed directly by the sales channel">
-                Channel Managed
+<div class="flex flex-wrap items-center justify-between gap-3 p-3 bg-zinc-950/40 rounded-xl border border-zinc-800 text-xs">
+    <!-- Current Priority Display -->
+    <div class="flex items-center gap-3">
+        <span class="text-zinc-400 font-semibold">Nivel Prioridad SLA:</span>
+        <ng-container *ngIf="priority()">
+            <span class="status-pill font-bold" [ngClass]="getPriorityBadgeClass(priority()!.level)">
+                ⚡ {{ priority()!.level | uppercase }}
             </span>
-        </div>
+            <span class="text-zinc-300 font-mono text-[11px]">Límite: {{ formatDate(priority()!.sla) }}</span>
+            <span class="text-amber-400 font-bold text-[11px]" *ngIf="priority()!.isOverdue">⚠️ VENCIDO ({{ timeRemaining() }})</span>
+            <span class="text-emerald-400 font-medium text-[11px]" *ngIf="!priority()!.isOverdue">Restante: {{ timeRemaining() }}</span>
+        </ng-container>
+        <ng-container *ngIf="!priority()">
+            <span class="text-zinc-500 italic">Sin prioridad configurada (Standard 72h por defecto)</span>
+        </ng-container>
     </div>
 
-    <div class="card-body">
-        <!-- Loading State -->
-        <div *ngIf="isLoading()" class="loading-state">
-            <i class="fas fa-spinner fa-spin"></i>
-            Loading priority...
-        </div>
-
-        <!-- Priority Form -->
-        <div class="priority-form" *ngIf="showPriorityForm() && !isLoading()">
-            <div class="form-group">
-                <label for="prioritySelect">Select Priority Level</label>
-                <select id="prioritySelect" class="form-control" [(ngModel)]="selectedPriority">
-                    <option value="standard">Standard (72 hours)</option>
-                    <option value="express">Express (48 hours)</option>
-                    <option value="rush">Rush (24 hours)</option>
-                </select>
-            </div>
-
-            <button class="btn btn-primary btn-block" (click)="setPriority()" [disabled]="isUpdating()">
-                <i class="fas" [ngClass]="isUpdating() ? 'fa-spinner fa-spin' : 'fa-save'"></i>
-                {{ isUpdating() ? 'Saving...' : 'Save Priority' }}
-            </button>
-        </div>
-
-        <!-- Current Priority Display -->
-        <div *ngIf="!isLoading() && priority() && !showPriorityForm()" class="priority-display">
-            <!-- Priority Badge -->
-            <div class="priority-badge-container flex gap-2 mb-3">
-                <div class="priority-badge" [ngClass]="getPriorityBadgeClass(priority()!.level)">
-                    <i class="fas fa-flag"></i>
-                    <span class="priority-label">{{ priority()!.level | titlecase }}</span>
-                </div>
-                
-                <div *ngIf="nativeSla" class="bg-blue-900/40 text-blue-400 border border-blue-500/30 px-2 py-1 rounded text-xs font-bold flex items-center">
-                    <i class="fas fa-link mr-1"></i> Native SLA
-                </div>
-            </div>
-
-            <!-- SLA Information -->
-            <div class="sla-info">
-                <div class="sla-row">
-                    <span class="label">SLA Deadline:</span>
-                    <span class="value">{{ formatDate(priority()!.sla) }}</span>
-                </div>
-                <div class="sla-row">
-                    <span class="label">Order Age:</span>
-                    <span class="value">{{ priority()!.orderAge }} hours</span>
-                </div>
-            </div>
-
-            <!-- SLA Countdown -->
-            <div class="sla-countdown" [ngClass]="getSLAStatusClass()">
-                <div class="countdown-icon">
-                    <i class="fas" [ngClass]="{
-                        'fa-clock': !priority()!.isOverdue,
-                        'fa-exclamation-triangle': priority()!.isOverdue
-                    }"></i>
-                </div>
-                <div class="countdown-content">
-                    <div class="countdown-label">
-                        {{ priority()!.isOverdue ? 'Overdue' : 'Time Remaining' }}
-                    </div>
-                    <div class="countdown-time">
-                        {{ timeRemaining() }}
-                    </div>
-                </div>
-            </div>
-
-            <!-- Overdue Warning -->
-            <div class="overdue-warning" *ngIf="priority()!.isOverdue">
-                <i class="fas fa-exclamation-circle"></i>
-                <strong>This order is past its SLA deadline!</strong>
-                <p>Immediate action required to fulfill this order.</p>
-            </div>
-        </div>
-
-        <!-- No Priority Set -->
-        <div *ngIf="!isLoading() && !priority() && !showPriorityForm()" class="no-priority">
-            <i class="fas fa-flag"></i>
-            <p>No priority set for this order</p>
-            <small>Set a priority to enable SLA tracking</small>
-        </div>
+    <!-- Inline Priority Select Form -->
+    <div class="flex items-center gap-2 ml-auto">
+        <select class="form-control text-xs py-1 px-2.5" [(ngModel)]="selectedPriority">
+            <option value="standard">Standard (72 Horas)</option>
+            <option value="express">Express (48 Horas)</option>
+            <option value="rush">Rush URGENTE (24 Horas)</option>
+        </select>
+        <button class="btn-primary text-xs py-1 px-3 whitespace-nowrap" (click)="setPriority()" [disabled]="isUpdating()">
+            {{ isUpdating() ? 'Guardando...' : 'Guardar Prioridad' }}
+        </button>
     </div>
 </div>

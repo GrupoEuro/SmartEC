@@ -2,46 +2,69 @@
     <!-- Dashboard Grid -->
 
     <div class="dashboard-grid">
-        <!-- Quick Links -->
+        <!-- Quick Links with Live Metric Summaries -->
         <div class="quick-links">
             <div class="link-card" routerLink="orders">
                 <div class="card-content-wrapper">
-                    <div class="icon-box">
-                        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                            stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                            <path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"></path>
-                            <line x1="3" y1="6" x2="21" y2="6"></line>
-                            <path d="M16 10a4 4 0 0 1-8 0"></path>
-                        </svg>
+                    <div class="card-header-row">
+                        <div class="icon-box">
+                            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"></path>
+                                <line x1="3" y1="6" x2="21" y2="6"></line>
+                                <path d="M16 10a4 4 0 0 1-8 0"></path>
+                            </svg>
+                        </div>
+                        <span class="stat-pill">{{ totalOrdersCount }} {{ (totalOrdersCount === 1 ? 'Pedido' : 'Pedidos') }}</span>
                     </div>
-                    <h3>{{ 'ACCOUNT.OVERVIEW.QUICK_LINKS.ORDERS_TITLE' | translate }}</h3>
-                    <p>{{ 'ACCOUNT.OVERVIEW.QUICK_LINKS.ORDERS_DESC' | translate }}</p>
+                    <h3>Mis Pedidos</h3>
+                    <div class="stat-summary-box">
+                        <div class="stat-main-number">{{ totalSpentAmount | currency:'MXN':'symbol':'1.0-0' }}</div>
+                        <div class="stat-label">Total Invertido</div>
+                    </div>
+                    <p class="card-subtext">{{ latestOrderSummary }}</p>
                 </div>
             </div>
+
             <div class="link-card" routerLink="addresses">
                 <div class="card-content-wrapper">
-                    <div class="icon-box">
-                        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                            stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                            <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path>
-                            <circle cx="12" cy="10" r="3"></circle>
-                        </svg>
+                    <div class="card-header-row">
+                        <div class="icon-box">
+                            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path>
+                                <circle cx="12" cy="10" r="3"></circle>
+                            </svg>
+                        </div>
+                        <span class="stat-pill">{{ addressCount }} {{ (addressCount === 1 ? 'Ubicación' : 'Ubicaciones') }}</span>
                     </div>
-                    <h3>{{ 'ACCOUNT.OVERVIEW.QUICK_LINKS.ADDRESSES_TITLE' | translate }}</h3>
-                    <p>{{ 'ACCOUNT.OVERVIEW.QUICK_LINKS.ADDRESSES_DESC' | translate }}</p>
+                    <h3>Libreta de Direcciones</h3>
+                    <div class="stat-summary-box">
+                        <div class="stat-main-number">{{ primaryCityState }}</div>
+                        <div class="stat-label">Dirección Registrada</div>
+                    </div>
+                    <p class="card-subtext">Gestionar ubicaciones de envío</p>
                 </div>
             </div>
+
             <div class="link-card" routerLink="profile">
                 <div class="card-content-wrapper">
-                    <div class="icon-box">
-                        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                            stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                            <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
-                            <circle cx="12" cy="7" r="4"></circle>
-                        </svg>
+                    <div class="card-header-row">
+                        <div class="icon-box">
+                            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
+                                <circle cx="12" cy="7" r="4"></circle>
+                            </svg>
+                        </div>
+                        <span class="stat-pill verified-pill">Cuenta Activa</span>
                     </div>
-                    <h3>{{ 'ACCOUNT.OVERVIEW.QUICK_LINKS.PROFILE_TITLE' | translate }}</h3>
-                    <p>{{ 'ACCOUNT.OVERVIEW.QUICK_LINKS.PROFILE_DESC' | translate }}</p>
+                    <h3>Perfil y Facturación</h3>
+                    <div class="stat-summary-box">
+                        <div class="stat-main-number user-name-truncate">{{ userName }}</div>
+                        <div class="stat-label">{{ userEmail }}</div>
+                    </div>
+                    <p class="card-subtext">Editar inicio de sesión y datos fiscales</p>
                 </div>
             </div>
         </div>
@@ -70,25 +93,24 @@
                                 </div>
                             </span>
                             <div matListItemTitle>
-                                <span style="color: #fff; font-weight: 600;">{{ 'ACCOUNT.ORDERS.ORDER_NUMBER' |
-                                    translate }}{{ order.orderNumber ||
-                                    order.id.substring(0,8) | uppercase }}</span>
+                                <span style="color: #fff; font-weight: 600;">Pedido {{ formatOrderNum(order.orderNumber, order.id) }}</span>
                             </div>
                             <div matListItemLine>
                                 <span class="order-date">
-                                    {{ ($any(order.date).toDate ? $any(order.date).toDate() : order.date) |
-                                    date:'mediumDate' }}
+                                    {{ parseDateVal(order.date) | date:'mediumDate' }}
                                 </span>
                                 <span style="margin: 0 8px; color: #555;">|</span>
                                 <span class="order-total">{{ order.total | currency }}</span>
                             </div>
                             <!-- Meta: Status Badge & Chevron -->
                             <div matListItemMeta style="display: flex; align-items: center; gap: 16px;">
-                                <span class="status-badge" [ngClass]="'status-' + (order.status | lowercase)">
-                                    {{ ('ACCOUNT.ORDERS.STATUS_LABELS.' + (order.status | uppercase)) | translate }}
+                                <span class="status-badge" [ngClass]="'status-' + getStatusClass(order.status)">
+                                    {{ getStatusLabel(order.status) }}
                                 </span>
-                                <a mat-icon-button [routerLink]="['orders/details', order.id]" style="color: #666;">
-                                    <mat-icon>chevron_right</mat-icon>
+                                <a mat-icon-button [routerLink]="['orders/details', order.id]" style="color: #00acd8; display: flex; align-items: center; justify-content: center;">
+                                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                        <polyline points="9 18 15 12 9 6"></polyline>
+                                    </svg>
                                 </a>
                             </div>
                         </mat-list-item>
@@ -107,7 +129,7 @@
                         <line x1="3" y1="3" x2="21" y2="21"></line>
                     </svg>
                     <p>{{ 'ACCOUNT.OVERVIEW.RECENT_ORDERS.NO_ORDERS' | translate }}</p>
-                    <a mat-stroked-button class="empty-btn" routerLink="/catalog">{{
+                    <a mat-stroked-button class="empty-btn" routerLink="/comprar">{{
                         'ACCOUNT.OVERVIEW.RECENT_ORDERS.START_SHOPPING' | translate }}</a>
                 </div>
             </ng-template>

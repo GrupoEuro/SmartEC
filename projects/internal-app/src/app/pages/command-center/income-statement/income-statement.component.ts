@@ -41,7 +41,6 @@ Chart.register(...registerables);
         FormsModule,
         TranslateModule,
         AppIconComponent,
-        AppIconComponent,
         ChartCardComponent,
         DashboardDiagnosticsComponent
     ],
@@ -135,11 +134,18 @@ export class IncomeStatementComponent implements OnInit {
 
     toggleComparison() {
         this.showComparison = !this.showComparison;
-        this.dataService.refresh();
+        if (this.showComparison) {
+            this.loadComparison(this.contextService.dateRange());
+        } else {
+            this.comparison.set(null);
+        }
     }
 
     refreshData() {
         this.dataService.refresh();
+        if (this.showComparison) {
+            this.loadComparison(this.contextService.dateRange());
+        }
     }
 
     // updateCharts removed - charts are reactive
@@ -158,11 +164,13 @@ export class IncomeStatementComponent implements OnInit {
     // Reactive Daily Revenue Source
     private dailyRevenueSignal = toSignal(
         toObservable(this.contextService.dateRange).pipe(
-            tap(range => console.log('Date range changed in signal:', range)),
+            tap(range => {
+                if (this.showComparison) {
+                    this.loadComparison(range);
+                }
+            }),
             switchMap(range =>
-                this.incomeStatementService.getDailyRevenue(range.start, range.end).pipe(
-                    tap(data => console.log('Daily revenue stream emitted:', data.labels.length, 'points'))
-                )
+                this.incomeStatementService.getDailyRevenue(range.start, range.end)
             )
         ),
         { initialValue: { labels: [], data: [] } }

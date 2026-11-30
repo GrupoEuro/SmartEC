@@ -19,7 +19,7 @@ import { AppIconComponent } from '../../../shared/components/app-icon/app-icon.c
           <div>
             <h1 class="brand-title">DevTools</h1>
             <div class="brand-subtitle">Portal</div>
-            <div class="brand-version">v1.4.0</div>
+            <div class="brand-version">v2.0.0</div>
           </div>
         </div>
 

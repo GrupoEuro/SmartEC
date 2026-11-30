@@ -20,13 +20,12 @@ exports.sitemapXml = functions.https.onRequest(async (req, res) => {
         // Static pages
         const staticUrls = [
             { loc: `${DOMAIN}/`, priority: '1.0', changefreq: 'weekly' },
-            // ── Catalog: /catalogo is canonical ──────────────────────────────────
-            { loc: `${DOMAIN}/catalogo`, priority: '0.9', changefreq: 'daily' },
-            { loc: `${DOMAIN}/catalog`, priority: '0.3', changefreq: 'monthly' },
-            // ── Other pages ───────────────────────────────────────────────────────
-            { loc: `${DOMAIN}/praxis`, priority: '0.7', changefreq: 'monthly' },
+            { loc: `${DOMAIN}/tienda`, priority: '0.9', changefreq: 'daily' },
+            { loc: `${DOMAIN}/praxis`, priority: '0.8', changefreq: 'monthly' },
+            { loc: `${DOMAIN}/nosotros`, priority: '0.7', changefreq: 'monthly' },
+            { loc: `${DOMAIN}/biblioteca`, priority: '0.7', changefreq: 'monthly' },
             { loc: `${DOMAIN}/blog`, priority: '0.7', changefreq: 'weekly' },
-            { loc: `${DOMAIN}/help`, priority: '0.5', changefreq: 'monthly' },
+            { loc: `${DOMAIN}/help/faq`, priority: '0.7', changefreq: 'monthly' },
             { loc: `${DOMAIN}/terms`, priority: '0.3', changefreq: 'yearly' },
             { loc: `${DOMAIN}/privacy`, priority: '0.3', changefreq: 'yearly' },
         ];
@@ -125,13 +124,11 @@ exports.googleShoppingFeed = functions
             const imageLink = (_p = (_o = (_m = p['images']) === null || _m === void 0 ? void 0 : _m.main) !== null && _o !== void 0 ? _o : p['imageUrl']) !== null && _p !== void 0 ? _p : '';
             const productUrl = `https://importadoraeuro.com/product/${slug}`;
             // Additional product type breadcrumb
-            const productTypeBreadcrumb = brand === 'Michelin'
-                ? 'Llantas para Motocicleta > Michelin'
-                : brand === 'Praxis'
-                    ? 'Llantas para Motocicleta > Praxis'
-                    : 'Llantas para Motocicleta';
-            if (price <= 0 || !imageLink)
-                return null; // skip incomplete products
+            const productTypeBreadcrumb = brand === 'Praxis'
+                ? 'Llantas para Motocicleta > Praxis'
+                : 'Llantas para Motocicleta';
+            if (price <= 0 || !imageLink || (brand && brand !== 'Praxis'))
+                return null; // skip incomplete or non-Praxis products
             return `
     <item>
       <g:id>${escapeXml(sku)}</g:id>

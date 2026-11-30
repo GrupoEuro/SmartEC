@@ -3,6 +3,7 @@ import {
     Firestore, collection, query, where,
     orderBy, getDocs, Timestamp, limit
 } from '@angular/fire/firestore';
+import { isRevenueOrder } from '../../../core/models/order.model';
 
 export interface WaClick {
     id:           string;
@@ -18,6 +19,7 @@ export interface WaClick {
     campaignId?:  string;
     campaignName?:string;
     referrer?:    string;
+    converted?:   boolean;
 }
 
 export interface WaPageBreakdown {
@@ -42,6 +44,9 @@ export interface WaSummary {
     withCartClicks:   number;
     withCartPct:      number;
     avgCartValue:     number;
+    totalCartAtClick: number;
+    assistedOrders:   number;
+    assistedRevenue:  number;
     topPages:         WaPageBreakdown[];
     topSources:       WaUtmBreakdown[];
     recentClicks:     WaClick[];
@@ -55,13 +60,23 @@ export class WhatsappEngagementService {
         const fromTs = Timestamp.fromDate(from);
         const toTs   = Timestamp.fromDate(to);
 
-        const snap = await getDocs(query(
-            collection(this.fs, 'whatsappClicks'),
-            where('clickedAt', '>=', fromTs),
-            where('clickedAt', '<=', toTs),
-            orderBy('clickedAt', 'desc'),
-            limit(2000)
-        ));
+        const emptySnap = { docs: [] as any[] };
+        const [snap, ordersSnap] = await Promise.all([
+            getDocs(query(
+                collection(this.fs, 'whatsappClicks'),
+                where('clickedAt', '>=', fromTs),
+                where('clickedAt', '<=', toTs),
+                orderBy('clickedAt', 'desc'),
+                limit(2000)
+            )).catch(() => emptySnap),
+            getDocs(query(
+                collection(this.fs, 'orders'),
+                where('createdAt', '>=', fromTs),
+                where('createdAt', '<=', toTs),
+                orderBy('createdAt', 'desc'),
+                limit(2000)
+            )).catch(() => emptySnap),
+        ]);
 
         const clicks: WaClick[] = snap.docs.map(d => {
             const data = d.data();
@@ -82,18 +97,49 @@ export class WhatsappEngagementService {
             } as WaClick;
         });
 
-        return this.aggregate(clicks);
+        const waSessionIds = new Set(clicks.map(c => c.sessionId).filter(Boolean));
+        const waUserIds    = new Set(clicks.map(c => c.userId).filter(Boolean));
+        const convertedSessions = new Set<string>();
+        const convertedUsers    = new Set<string>();
+        let assistedOrders  = 0;
+        let assistedRevenue = 0;
+
+        for (const doc of ordersSnap.docs) {
+            const d = doc.data() as any;
+            if (!isRevenueOrder(d.status)) continue;
+            const sid = d.sessionId || d.attribution?.sessionId;
+            const uid = d.userId || d.uid;
+            const isWaOnBehalf = d.sourceChannel === 'on_behalf' && (d.metadata?.source ?? '').toUpperCase() === 'WHATSAPP';
+            const isWaUtm = (d.attribution?.utm?.utm_source ?? '').toLowerCase().includes('whatsapp');
+            const isMatchedClick = (sid && waSessionIds.has(sid)) || (uid && waUserIds.has(uid));
+
+            if (isWaOnBehalf || isWaUtm || isMatchedClick) {
+                assistedOrders++;
+                assistedRevenue += Number(d.total ?? d.totalAmount ?? 0);
+                if (sid) convertedSessions.add(sid);
+                if (uid) convertedUsers.add(uid);
+            }
+        }
+
+        for (const c of clicks) {
+            if ((c.sessionId && convertedSessions.has(c.sessionId)) || (c.userId && convertedUsers.has(c.userId))) {
+                c.converted = true;
+            }
+        }
+
+        return this.aggregate(clicks, assistedOrders, assistedRevenue);
     }
 
-    private aggregate(clicks: WaClick[]): WaSummary {
+    private aggregate(clicks: WaClick[], assistedOrders: number, assistedRevenue: number): WaSummary {
         const total          = clicks.length;
         const sessions       = new Set(clicks.map(c => c.sessionId).filter(Boolean)).size;
         const authenticated  = clicks.filter(c => c.userId).length;
         const mobile         = clicks.filter(c => c.device?.mobile === true).length;
         const withCart       = clicks.filter(c => (c.cartValue ?? 0) > 0).length;
         const cartValues     = clicks.filter(c => (c.cartValue ?? 0) > 0).map(c => c.cartValue ?? 0);
+        const totalCartAtClick = cartValues.reduce((a, b) => a + b, 0);
         const avgCart        = cartValues.length > 0
-            ? cartValues.reduce((a, b) => a + b, 0) / cartValues.length
+            ? totalCartAtClick / cartValues.length
             : 0;
 
         // Page breakdown — normalize path label
@@ -136,6 +182,9 @@ export class WhatsappEngagementService {
             withCartClicks:   withCart,
             withCartPct:      total > 0 ? (withCart / total) * 100 : 0,
             avgCartValue:     avgCart,
+            totalCartAtClick,
+            assistedOrders,
+            assistedRevenue,
             topPages,
             topSources,
             recentClicks:     clicks.slice(0, 50),

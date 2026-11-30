@@ -6,18 +6,25 @@
         <div class="absolute bottom-[-10%] right-[-10%] w-[40%] h-[40%] bg-blue-500/10 rounded-full blur-[100px]"></div>
     </div>
 
-    <!-- Language Switcher -->
-    <div class="absolute top-6 right-6 z-20 flex gap-2">
-        <button (click)="switchLanguage('es')"
-            [class]="translate.currentLang === 'es' ? 'bg-slate-700 text-white' : 'text-slate-500 hover:text-white'"
-            class="px-3 py-1 rounded-lg text-sm font-medium transition-colors border border-transparent hover:border-slate-700">
-            ES
-        </button>
-        <button (click)="switchLanguage('en')"
-            [class]="translate.currentLang === 'en' ? 'bg-slate-700 text-white' : 'text-slate-500 hover:text-white'"
-            class="px-3 py-1 rounded-lg text-sm font-medium transition-colors border border-transparent hover:border-slate-700">
-            EN
-        </button>
+    <!-- Language Switcher & System Version Badge -->
+    <div class="absolute top-6 right-6 z-20 flex items-center gap-3">
+        <div class="hidden sm:flex items-center gap-2 px-3 py-1.5 rounded-full bg-slate-900/90 border border-slate-700/80 text-xs font-mono text-blue-400 shadow-xl backdrop-blur-md">
+            <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+            <span>PLATFORM RELEASE <strong>v9.0.1</strong> • APP <strong>v1.6.0-stable</strong></span>
+        </div>
+
+        <div class="flex gap-1 bg-slate-900/80 p-1 rounded-xl border border-slate-700/60 backdrop-blur-md">
+            <button (click)="switchLanguage('es')"
+                [class]="translate.currentLang === 'es' ? 'bg-blue-600 text-white shadow-md font-bold' : 'text-slate-400 hover:text-white'"
+                class="px-3 py-1 rounded-lg text-xs transition-all">
+                🇲🇽 ES
+            </button>
+            <button (click)="switchLanguage('en')"
+                [class]="translate.currentLang === 'en' ? 'bg-blue-600 text-white shadow-md font-bold' : 'text-slate-400 hover:text-white'"
+                class="px-3 py-1 rounded-lg text-xs transition-all">
+                🇺🇸 EN
+            </button>
+        </div>
     </div>
 
     @if (loading()) {
@@ -26,27 +33,33 @@
         <div class="h-4 w-32 bg-slate-800 rounded"></div>
     </div>
     } @else {
-    <div class="w-full max-w-5xl z-10 animate-in fade-in zoom-in duration-500">
+    <div class="w-full max-w-5xl z-10 animate-in fade-in zoom-in duration-500 my-auto">
 
         <!-- Header -->
-        <div class="text-center mb-12">
+        <div class="text-center mb-10">
             <!-- Logo -->
-            <img src="assets/images/importadora-euro-logo-v2.png" class="h-32 md:h-40 mb-10 mx-auto drop-shadow-2xl"
+            <img src="assets/images/importadora-euro-logo-v2.png" class="h-28 md:h-36 mb-6 mx-auto drop-shadow-2xl"
                 alt="Importadora Euro">
 
-            <h1 class="text-3xl font-bold text-white mb-2">
+            <!-- Mobile System Version Pill -->
+            <div class="sm:hidden inline-flex items-center gap-2 px-3 py-1 rounded-full bg-slate-800/90 border border-slate-700 text-xs font-mono text-blue-400 mb-4">
+                <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+                <span>Portal v9.0.1 • v1.6.0-stable</span>
+            </div>
+
+            <h1 class="text-3xl font-extrabold text-white mb-2 tracking-tight">
                 {{ 'PORTAL.WELCOME' | translate }} <span
-                    class="text-transparent bg-clip-text bg-gradient-to-r from-blue-400 to-purple-400">{{
-                    currentUser()?.displayName || 'User' }}</span>
+                    class="text-transparent bg-clip-text bg-gradient-to-r from-blue-400 via-indigo-300 to-purple-400">{{
+                    currentUser()?.displayName || 'Usuario Admin' }}</span>
             </h1>
-            <p class="text-slate-400">{{ 'PORTAL.SELECT_WORKSPACE' | translate }}</p>
+            <p class="text-slate-400 text-base max-w-lg mx-auto">{{ 'PORTAL.SELECT_WORKSPACE' | translate }}</p>
         </div>
 
         <!-- Portal Grid -->
         <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
             @for (portal of availablePortals(); track portal.id) {
-            <button (click)="navigateTo(portal.route)"
-                class="group relative text-left portal-card rounded-2xl p-6 transition-all duration-300 hover:shadow-2xl hover:-translate-y-1"
+            <a [routerLink]="portal.route" (click)="navigateTo(portal.route)"
+                class="group relative text-left portal-card rounded-2xl p-6 transition-all duration-300 hover:shadow-2xl hover:-translate-y-1 bg-slate-900/80 border border-slate-800 hover:border-blue-500/50 backdrop-blur-md cursor-pointer block text-none"
                 [class.cc-card]="portal.id === 'customer-care'">
 
                 <!-- Unread badge (customer-care only) -->
@@ -58,16 +71,16 @@
 
                 <!-- Icon -->
                 <div
-                    class="w-12 h-12 rounded-lg portal-icon-bg border flex items-center justify-center mb-4 transition-colors"
+                    class="w-12 h-12 rounded-xl portal-icon-bg border border-slate-700/50 flex items-center justify-center mb-4 transition-all group-hover:scale-110 group-hover:border-blue-500/50"
                     [class.cc-icon-bg]="portal.id === 'customer-care'">
                     <app-icon [name]="portal.icon" [size]="24"
-                        class="text-current transition-colors"></app-icon>
+                        class="text-blue-400 group-hover:text-white transition-colors"></app-icon>
                 </div>
 
                 <!-- Content -->
                 <div class="space-y-2">
                     <div class="flex items-center justify-between">
-                        <h3 class="text-lg font-bold text-slate-200 group-hover:text-white transition-colors">{{
+                        <h3 class="text-lg font-bold text-slate-100 group-hover:text-blue-400 transition-colors">{{
                             portal.title | translate }}</h3>
                         @if (portal.badge) {
                         <span class="px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider border"
@@ -78,25 +91,33 @@
                         </span>
                         }
                     </div>
-                    <p class="text-sm text-slate-500 group-hover:text-slate-400 leading-relaxed transition-colors">
+                    <p class="text-sm text-slate-400 group-hover:text-slate-300 leading-relaxed transition-colors">
                         {{ portal.description | translate }}
                     </p>
                 </div>
 
-                <!-- Decoration -->
+                <!-- Arrow Decoration -->
                 <div
-                    class="absolute top-4 right-4 opacity-0 group-hover:opacity-100 transition-opacity -translate-x-2 group-hover:translate-x-0 duration-300">
-                    <app-icon name="arrow_forward" class="text-slate-500"></app-icon>
+                    class="absolute top-4 right-4 opacity-0 group-hover:opacity-100 transition-all -translate-x-2 group-hover:translate-x-0 duration-300">
+                    <app-icon name="arrow-right" class="text-blue-400"></app-icon>
                 </div>
-            </button>
+            </a>
             }
         </div>
 
-        <!-- Footer -->
-        <div class="mt-12 text-center">
+        <!-- Footer & Full Version Details -->
+        <div class="mt-12 flex flex-col items-center gap-3 text-center">
+            <div class="inline-flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-xs font-mono text-slate-500 bg-slate-900/60 px-4 py-2 rounded-xl border border-slate-800/80">
+                <span>Release: <strong class="text-slate-300">v9.0.1</strong></span>
+                <span>Core: <strong class="text-slate-300">v1.6.0-stable</strong></span>
+                <span>Angular: <strong class="text-slate-300">v17.3.0</strong></span>
+                <span>Firebase SDK: <strong class="text-slate-300">v10.14.1</strong></span>
+                <span>Node: <strong class="text-slate-300">v18+</strong></span>
+            </div>
+
             <button (click)="logout()"
-                class="text-sm text-slate-500 hover:text-red-400 transition-colors flex items-center gap-2 mx-auto px-4 py-2 rounded-lg hover:bg-slate-900/50">
-                <app-icon name="logout" [size]="16"></app-icon>
+                class="text-sm text-slate-400 hover:text-red-400 transition-colors flex items-center gap-2 px-4 py-2 rounded-lg hover:bg-red-500/10">
+                <app-icon name="log-out" [size]="16"></app-icon>
                 {{ 'PORTAL.LOGOUT' | translate }}
             </button>
         </div>

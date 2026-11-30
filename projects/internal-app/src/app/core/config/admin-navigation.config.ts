@@ -57,6 +57,24 @@ export const ADMIN_NAVIGATION: NavItem[] = [
                 route: '/admin/catalog-overview'
             },
             {
+                id: 'product_types',
+                title: 'ADMIN.SIDEBAR.PRODUCT_TYPES',
+                icon: 'layers',
+                route: '/admin/product-types'
+            },
+            {
+                id: 'brands',
+                title: 'ADMIN.SIDEBAR.BRANDS',
+                icon: 'tag',
+                route: '/admin/brands'
+            },
+            {
+                id: 'categories',
+                title: 'ADMIN.SIDEBAR.CATEGORIES',
+                icon: 'grid',
+                route: '/admin/categories'
+            },
+            {
                 id: 'products',
                 title: 'ADMIN.SIDEBAR.PRODUCTS',
                 icon: 'package',
@@ -67,30 +85,6 @@ export const ADMIN_NAVIGATION: NavItem[] = [
                 title: 'ADMIN.SIDEBAR.KITS',
                 icon: 'gift',
                 route: '/admin/kits'
-            },
-            {
-                id: 'product_types',
-                title: 'ADMIN.SIDEBAR.PRODUCT_TYPES',
-                icon: 'layers',
-                route: '/admin/product-types'
-            },
-            {
-                id: 'categories',
-                title: 'ADMIN.SIDEBAR.CATEGORIES',
-                icon: 'grid',
-                route: '/admin/categories'
-            },
-            {
-                id: 'brands',
-                title: 'ADMIN.SIDEBAR.BRANDS',
-                icon: 'tag',
-                route: '/admin/brands'
-            },
-            {
-                id: 'sales_history',
-                title: 'ADMIN.SIDEBAR.ORDERS',
-                icon: 'file-text',
-                route: '/admin/orders'
             }
         ]
     },

@@ -3,6 +3,7 @@ import { isPlatformBrowser } from '@angular/common';
 import { Router, NavigationEnd } from '@angular/router';
 import { filter } from 'rxjs/operators';
 import { TrackingConfigService, TrackingConfig } from './tracking-config.service';
+import { AttributionService } from './attribution.service';
 
 /** Universal event params for cross-platform normalisation */
 export interface TrackingItem {
@@ -28,9 +29,10 @@ declare const ttq: any;
 
 @Injectable({ providedIn: 'root' })
 export class TrackingService {
-    private configSvc  = inject(TrackingConfigService);
-    private platformId = inject(PLATFORM_ID);
-    private router     = inject(Router);
+    private configSvc      = inject(TrackingConfigService);
+    private attributionSvc = inject(AttributionService);
+    private platformId     = inject(PLATFORM_ID);
+    private router         = inject(Router);
     private config: TrackingConfig | null = null;
     private initialized = false;
 
@@ -72,11 +74,12 @@ export class TrackingService {
     }
 
     private injectGA4(id: string) {
-        // Queue stub exists in index.html already
-        const s = document.createElement('script');
-        s.async = true;
-        s.src = `https://www.googletagmanager.com/gtag/js?id=${id}`;
-        document.head.appendChild(s);
+        if (!document.querySelector(`script[src*="${id}"]`)) {
+            const s = document.createElement('script');
+            s.async = true;
+            s.src = `https://www.googletagmanager.com/gtag/js?id=${id}`;
+            document.head.appendChild(s);
+        }
         try {
             gtag('js', new Date());
             gtag('config', id, { send_page_view: false });
@@ -184,9 +187,16 @@ export class TrackingService {
     }
 
     trackViewItem(currency = 'MXN', value: number, items: TrackingItem[]) {
+        const first = items[0];
+        this.attributionSvc.logStorefrontEvent('product_view', {
+            currency,
+            value,
+            itemId:    first?.item_id,
+            itemName:  first?.item_name,
+            itemBrand: first?.item_brand,
+        });
         if (!this.config) return;
         const { ga4, meta, tiktok, pinterest } = this.config;
-        const first = items[0];
 
         if (ga4?.enabled)      try { gtag('event', 'view_item', { currency, value, items: this.toGA4Items(items) }); } catch {}
         if (meta?.enabled)     try { fbq('track', 'ViewContent', { content_ids: items.map(i => i.item_id), content_type: 'product', value, currency }); } catch {}
@@ -195,9 +205,16 @@ export class TrackingService {
     }
 
     trackAddToCart(currency = 'MXN', value: number, items: TrackingItem[]) {
+        const first = items[0];
+        this.attributionSvc.logStorefrontEvent('add_to_cart', {
+            currency,
+            value,
+            itemId:   first?.item_id,
+            itemName: first?.item_name,
+            quantity: first?.quantity ?? 1,
+        });
         if (!this.config) return;
         const { ga4, meta, tiktok, pinterest, snapchat } = this.config;
-        const first = items[0];
 
         if (ga4?.enabled)      try { gtag('event', 'add_to_cart', { currency, value, items: this.toGA4Items(items) }); } catch {}
         if (meta?.enabled)     try { fbq('track', 'AddToCart', { content_ids: items.map(i => i.item_id), content_type: 'product', value, currency }); } catch {}
@@ -213,6 +230,11 @@ export class TrackingService {
     }
 
     trackBeginCheckout(currency = 'MXN', value: number, items: TrackingItem[]) {
+        this.attributionSvc.logStorefrontEvent('checkout_started', {
+            currency,
+            value,
+            itemCount: items.reduce((s, i) => s + i.quantity, 0),
+        });
         if (!this.config) return;
         const { ga4, meta, tiktok, pinterest, snapchat } = this.config;
 
@@ -224,9 +246,15 @@ export class TrackingService {
     }
 
     trackPurchase(params: PurchaseParams) {
+        const currency = params.currency ?? 'MXN';
+        this.attributionSvc.logStorefrontEvent('purchase', {
+            transactionId: params.transaction_id,
+            currency,
+            value:     params.value,
+            itemCount: params.items.reduce((s, i) => s + i.quantity, 0),
+        });
         if (!this.config) return;
         const { ga4, meta, tiktok, pinterest, snapchat, gads } = this.config;
-        const currency = params.currency ?? 'MXN';
 
         if (ga4?.enabled) try {
             gtag('event', 'purchase', {
@@ -281,6 +309,10 @@ export class TrackingService {
     }
 
     trackSearch(term: string, resultsCount: number) {
+        this.attributionSvc.logStorefrontEvent('search', {
+            searchTerm:   term,
+            resultsCount: resultsCount,
+        });
         if (!this.config) return;
         const { ga4, meta } = this.config;
         if (ga4?.enabled)  try { gtag('event', 'search', { search_term: term, results_count: resultsCount }); } catch {}

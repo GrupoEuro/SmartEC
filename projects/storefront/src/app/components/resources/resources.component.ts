@@ -11,13 +11,35 @@ import { TranslateModule } from '@ngx-translate/core';
 })
 export class ResourcesComponent {
 
-  downloadPDF(resource: string) {
-    console.log(`Downloading ${resource}...`);
-    // Implement actual download logic or link redirection
-  }
+  downloadResource(type: 'catalog' | 'applications' | 'price-list' | 'promo') {
+    const fileMap: Record<string, { url: string; filename: string }> = {
+      'catalog': {
+        url: 'assets/downloads/catalogo-praxis-2026.pdf',
+        filename: 'Ebook_Praxis_Catalogo_2026.pdf'
+      },
+      'applications': {
+        url: 'assets/downloads/fichero-aplicaciones-praxis-2026.pdf',
+        filename: 'Fichero_Aplicaciones_Praxis_Digital.pdf'
+      },
+      'price-list': {
+        url: 'assets/downloads/lista-precios-praxis-2026.pdf',
+        filename: 'Lista_Precios_Praxis_2026.pdf'
+      },
+      'promo': {
+        url: 'assets/downloads/material-promocional-praxis.zip',
+        filename: 'Material_Promocional_Praxis.zip'
+      }
+    };
 
-  requestAccess(type: string) {
-    const subject = type === 'price-list' ? 'Solicitud de Acceso a Lista de Precios' : 'Solicitud de Material Promocional';
-    window.location.href = `mailto:contactomkt@importadoraeuro.com?subject=${encodeURIComponent(subject)}`;
+    const target = fileMap[type];
+    if (target) {
+      const a = document.createElement('a');
+      a.href = target.url;
+      a.download = target.filename;
+      a.target = '_blank';
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+    }
   }
 }

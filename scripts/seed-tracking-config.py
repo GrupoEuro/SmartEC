@@ -16,14 +16,14 @@ TOKEN = result.stdout.strip()
 PROJECT = "tiendapraxis"
 
 config = {
-    "ga4":       { "enabled": True,  "id": "G-DS1P5LCE99" },
+    "ga4":       { "enabled": True,  "id": "G-RDPEYFMRX8" },
     "meta":      { "enabled": False, "id": "" },
     "clarity":   { "enabled": True,  "id": "ur5ya510na" },
     "tiktok":    { "enabled": False, "id": "" },
     "gtm":       { "enabled": False, "id": "" },
     "pinterest": { "enabled": False, "id": "" },
     "snapchat":  { "enabled": False, "id": "" },
-    "gads":      { "enabled": False, "id": "" },
+    "gads":      { "enabled": True,  "id": "AW-4080929905" },
     "updatedAt": "2026-04-08T22:30:00Z",
     "updatedBy": "system-seed"
 }

@@ -3,6 +3,7 @@ import { CommonModule, JsonPipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { SapSyncService, SapEndpointResult } from '../../../../../core/services/sap-sync.service';
+import { SecretsService } from '../../../../../core/services/config/secrets.service';
 
 export interface SapEndpointDoc {
     path: string;
@@ -20,11 +21,12 @@ export interface SapEndpointDoc {
 })
 export class SapDebugComponent implements OnInit {
     private sapService = inject(SapSyncService);
+    private secrets = inject(SecretsService);
 
     sapHost = 'apib2c.grupoeuro.com.mx';
     sapPort = '40405';
-    apiKey = 'fe141323-78b8-435d-b105-b0f645353d92';
-    testPostingDate = '2026-06-15';
+    apiKey = '';
+    testPostingDate = new Date().toISOString().split('T')[0];
 
     setSampleDate(dateStr: string) {
         this.testPostingDate = dateStr;
@@ -57,6 +59,19 @@ export class SapDebugComponent implements OnInit {
     ];
 
     ngOnInit() {
+        this.loadSapConfig();
+    }
+
+    async loadSapConfig() {
+        try {
+            const conf = await this.secrets.getConfig();
+            if (conf.sap) {
+                this.sapHost = conf.sap.host || this.sapHost;
+                this.sapPort = conf.sap.port || this.sapPort;
+                this.apiKey  = conf.sap.apiKey || this.apiKey;
+            }
+        } catch { /* use defaults */ }
+        // Auto-test after loading config
         this.testSapConnection();
     }
 
@@ -171,7 +186,7 @@ export class SapDebugComponent implements OnInit {
                         ],
                         lineas: [
                             {
-                                codigoArticulo: "998251",
+                                codigoArticulo: "112566",
                                 codigoAlmacen: "CON01",
                                 precioUnitario: 1000,
                                 proyecto: "2",
@@ -180,7 +195,7 @@ export class SapDebugComponent implements OnInit {
                                 sat_claveUnidad: "H87",
                                 lotes: [
                                     {
-                                        lote: "26  81  3503  6002954",
+                                        lote: "25  81  3503  5008081",
                                         cantidad: 1
                                     }
                                 ]

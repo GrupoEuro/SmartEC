@@ -100,15 +100,40 @@ export class CartService {
             this.saveToFirestore(this.cartState());
         });
 
+        // Effect 3: React to God Mode customer impersonation
+        effect(() => {
+            const isImp = this.authService.isImpersonating;
+            const targetUid = this.authService.getEffectiveUid();
+            if (isImp && targetUid) {
+                this.loadImpersonatedCart(targetUid);
+            }
+        }, { allowSignalWrites: true });
+
         // Auth listener — load cloud cart ONCE per session on login
         this.authService.user$.subscribe(user => {
-            if (user && !this.firestoreLoaded) {
+            if (user && !this.firestoreLoaded && !this.authService.isImpersonating) {
                 this.firestoreLoaded = true;
                 this.migrateGuestCartAndLoad(user.uid, user.email ?? '');
             } else if (!user) {
                 this.firestoreLoaded = false;
             }
         });
+    }
+
+    private async loadImpersonatedCart(targetUid: string) {
+        try {
+            const cartRef = doc(this.firestore, `carts/${targetUid}`);
+            const snap = await getDoc(cartRef);
+            if (snap.exists()) {
+                const data = snap.data() as CartState;
+                this.zone.run(() => this.updateState(data.items || [], data.status || 'active'));
+                if (!environment.production) console.log(`[Cart] ⚡ Loaded God Mode cart for customer ${targetUid}:`, data.items?.length || 0, 'items');
+            } else {
+                this.zone.run(() => this.updateState([], 'active'));
+            }
+        } catch (err) {
+            console.error('[Cart] Error loading God Mode cart:', err);
+        }
     }
 
     // ── Cloud Persistence ─────────────────────────────────────────────────────
@@ -121,7 +146,10 @@ export class CartService {
 
         this.saveTimeout = setTimeout(async () => {
             try {
-                const user = this.authService.currentUser();
+                const effectiveUid = this.authService.getEffectiveUid();
+                const effectiveProfile = this.authService.currentProfile();
+                const realUser = this.authService.currentUser();
+                const isImpersonating = this.authService.isImpersonating;
 
                 const items = (state.items ?? []).map(item => ({
                     ...item,
@@ -134,6 +162,17 @@ export class CartService {
                     capturedAt: Timestamp.fromMillis(attribution.capturedAt),
                 } : undefined;
 
+                const parseSafeTimestamp = (val: any): Timestamp | undefined => {
+                    if (!val) return undefined;
+                    try {
+                        const d = new Date(val);
+                        if (isNaN(d.getTime())) return undefined;
+                        return Timestamp.fromDate(d);
+                    } catch (e) {
+                        return undefined;
+                    }
+                };
+
                 const now             = Timestamp.now();
                 const firstAddedAt    = state.firstAddedAt
                     ? Timestamp.fromMillis(state.firstAddedAt)
@@ -141,17 +180,15 @@ export class CartService {
                 const updatedAt       = state.updatedAt
                     ? Timestamp.fromMillis(state.updatedAt)
                     : now;
-                const checkoutStartedAt = state.checkoutStartedAt
-                    ? Timestamp.fromDate(new Date(state.checkoutStartedAt))
-                    : undefined;
+                const checkoutStartedAt = parseSafeTimestamp(state.checkoutStartedAt);
                 const clearedAt = state.clearedAt
                     ? Timestamp.fromMillis(state.clearedAt)
                     : undefined;
 
-                if (user) {
-                    // ── Logged-in: save to carts/{uid} ──────────────────────
-                    const cartRef = doc(this.firestore, `carts/${user.uid}`);
-                    if (!environment.production) console.log('[Cart] Writing to Firestore — uid:', user.uid, '| status:', state.status);
+                if (effectiveUid) {
+                    // ── Logged-in / God Mode: save to carts/{effectiveUid} ──────────────────────
+                    const cartRef = doc(this.firestore, `carts/${effectiveUid}`);
+                    if (!environment.production) console.log('[Cart] Writing to Firestore — uid:', effectiveUid, '| status:', state.status);
 
                     // Preserve clearedItems as Firestore-friendly format
                     const clearedItemsFs = state.clearedItems?.map(item => ({
@@ -163,8 +200,8 @@ export class CartService {
                         ...state,
                         items,
                         clearedItems:      clearedItemsFs,
-                        userId:            user.uid,
-                        email:             user.email,
+                        userId:            effectiveUid,
+                        email:             effectiveProfile?.email || realUser?.email,
                         sessionId:         this.sessionId,
                         source:            state.source ?? this.source,
                         status:            state.status ?? 'active',
@@ -174,6 +211,7 @@ export class CartService {
                         clearedAt,
                         attribution:       attributionFs,
                         lastUpdated:       now,
+                        impersonatedBy:    isImpersonating ? realUser?.uid : undefined,
                     }), { merge: true });
                     if (!environment.production) console.log('[Cart] ✅ Firestore write complete.');
 

@@ -14,6 +14,8 @@ import {
     ReplenishmentSummary,
 } from '../../../core/services/multi-channel-inventory.service';
 
+import { ExcelExportService } from '../../../core/services/excel-export.service';
+
 type FilterChannel = 'ALL' | ChannelId;
 
 @Component({
@@ -26,9 +28,11 @@ type FilterChannel = 'ALL' | ChannelId;
 export class ReplenishmentPlannerComponent implements OnInit {
     private inventorySvc = inject(MultiChannelInventoryService);
     private toast        = inject(ToastService);
+    private excelService = inject(ExcelExportService);
 
     // ── State ───────────────────────────────────────────────────────────────
     isLoading      = signal(false);
+    isExporting    = signal(false);
     isComputing    = signal(false);   // computing SKU stats from order history
     summary        = signal<ReplenishmentSummary | null>(null);
     selectedItems  = signal<Set<string>>(new Set());
@@ -239,5 +243,39 @@ export class ReplenishmentPlannerComponent implements OnInit {
         if (days < 14) return '#f97316';
         if (days < 30) return '#eab308';
         return '#10b981';
+    }
+
+    async exportReplenishmentToExcel() {
+        const items = this.filteredItems();
+        if (items.length === 0) {
+            this.toast.error('No hay sugerencias de reabasto para exportar.');
+            return;
+        }
+
+        this.isExporting.set(true);
+        try {
+            const dataToExport = items.map(i => {
+                const totalReorder = this.channelEntries(i).reduce((acc, c) => acc + c.reorderQuantity, 0);
+                return {
+                    'Urgencia': i.worstUrgency,
+                    'SKU': i.sku,
+                    'Nombre Producto': i.title,
+                    'Stock Total Actual': i.totalStock,
+                    'Sugerencia Reabasto Total': totalReorder,
+                    'Días Cobertura Mínima': i.worstDaysOfCoverage >= 9999 ? 'Infinito' : i.worstDaysOfCoverage,
+                    'Costo Unitario ($)': i.unitCost || 0,
+                    'Inversión Estimada ($)': totalReorder * (i.unitCost || 0)
+                };
+            });
+
+            const dateStr = new Date().toISOString().split('T')[0];
+            await this.excelService.exportToExcel(dataToExport, `Plan_Reabasto_Inventario_${dateStr}`, 'Reabasto');
+            this.toast.success(`Se exportaron ${items.length} sugerencias de reabasto a Excel.`);
+        } catch (err) {
+            console.error('Export replenishment error:', err);
+            this.toast.error('Error exportando planeador de reabasto a Excel.');
+        } finally {
+            this.isExporting.set(false);
+        }
     }
 }

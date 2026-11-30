@@ -1,7 +1,7 @@
 .account-shell {
     min-height: 100vh;
-    padding-top: 80px;
-    /* Offset for main navbar */
+    padding-top: 140px;
+    /* Offset for main navbar & God Mode bar */
     background: #000;
 }
 

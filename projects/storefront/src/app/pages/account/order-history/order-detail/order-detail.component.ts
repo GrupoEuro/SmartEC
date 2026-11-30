@@ -1,16 +1,18 @@
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
+import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterModule } from '@angular/router';
-import { Firestore, doc, getDoc } from '@angular/fire/firestore';
+import { Firestore, doc, getDoc, updateDoc } from '@angular/fire/firestore';
 import { Functions, httpsCallable } from '@angular/fire/functions';
 import { AuthService } from '@lib/core';
 import { Order } from '@lib/core';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import { SettingsService } from '../../../../core/services/settings.service';
 
 @Component({
     selector: 'app-order-detail',
     standalone: true,
-    imports: [CommonModule, RouterModule, TranslateModule],
+    imports: [CommonModule, RouterModule, FormsModule, TranslateModule],
     templateUrl: './order-detail.component.html',
     styles: [`
         .order-detail-container { padding: 32px; max-width: 1000px; margin: 0 auto; min-height: 80vh; }
@@ -35,6 +37,43 @@ import { TranslateModule, TranslateService } from '@ngx-translate/core';
         .status-pending, .status-pending-payment { background: rgba(136, 136, 136, 0.15); color: #888; }
         .status-cancelled, .status-failed, .status-payment-failed { background: rgba(255, 68, 68, 0.15); color: #FF4444; }
         .status-refund-pending { background: rgba(255, 150, 0, 0.15); color: #ff9600; }
+
+        /* Tracking Card */
+        .tracking-card {
+            background: linear-gradient(135deg, rgba(0, 172, 216, 0.08) 0%, rgba(0, 0, 0, 0.95) 100%);
+            border: 1px solid rgba(0, 172, 216, 0.4);
+            border-radius: 16px;
+            padding: 24px;
+            margin-bottom: 24px;
+            position: relative;
+            overflow: hidden;
+        }
+        .tracking-card::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 3px;
+            background: linear-gradient(90deg, #00ACD8, #93D500);
+        }
+        .tracking-grid { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 16px; }
+        .tracking-info-box { display: flex; flex-direction: column; gap: 4px; }
+        .tracking-label { font-size: 0.8rem; color: #888; text-transform: uppercase; letter-spacing: 0.5px; }
+        .tracking-carrier { font-size: 1.15rem; font-weight: 700; color: #fff; }
+        .tracking-number-row { display: flex; align-items: center; gap: 8px; margin-top: 4px; }
+        .tracking-folio { font-family: monospace; font-size: 1.1rem; color: #00ACD8; font-weight: 700; letter-spacing: 1px; }
+        .tracking-actions { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+        .btn-track { background: linear-gradient(135deg, #00ACD8, #0088cc); color: white; padding: 10px 22px; font-weight: 600; border-radius: 24px; border: none; font-size: 0.95rem; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; gap: 8px; transition: all 0.3s; }
+        .btn-track:hover { transform: translateY(-2px); box-shadow: 0 6px 20px rgba(0, 172, 216, 0.4); color: white; }
+        .btn-delivered { background: linear-gradient(135deg, #93D500, #73aa00); color: #000; padding: 10px 24px; font-weight: 700; border-radius: 24px; border: none; font-size: 0.95rem; cursor: pointer; display: inline-flex; align-items: center; gap: 8px; transition: all 0.3s; box-shadow: 0 4px 15px rgba(147, 213, 0, 0.3); }
+        .btn-delivered:hover { transform: translateY(-2px); box-shadow: 0 8px 25px rgba(147, 213, 0, 0.5); }
+
+        /* Rating Stars */
+        .stars-container { display: flex; gap: 8px; justify-content: center; margin: 16px 0; }
+        .star-btn { background: none; border: none; font-size: 2rem; cursor: pointer; color: #444; transition: color 0.15s; padding: 4px; }
+        .star-btn.active { color: #FFD700; }
+        .star-btn:hover { transform: scale(1.15); }
 
         /* Two Column Grid */
         .info-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 24px; margin-bottom: 32px; }
@@ -64,6 +103,9 @@ import { TranslateModule, TranslateService } from '@ngx-translate/core';
         .btn-cancel { background: transparent; color: #FF4444; padding: 12px 24px; font-weight: 600; border-radius: 30px; border: 1px solid rgba(255, 68, 68, 0.4); font-size: 0.95rem; cursor: pointer; transition: all 0.3s ease; }
         .btn-cancel:hover { background: rgba(255, 68, 68, 0.08); border-color: #FF4444; }
         .btn-cancel:disabled { opacity: 0.4; cursor: not-allowed; }
+        .btn-rma { background: rgba(0, 172, 216, 0.1); color: #00ACD8; padding: 12px 24px; font-weight: 600; border-radius: 30px; border: 1px solid rgba(0, 172, 216, 0.4); font-size: 0.95rem; cursor: pointer; transition: all 0.3s ease; }
+        .btn-rma:hover { background: rgba(0, 172, 216, 0.2); border-color: #00ACD8; }
+        .btn-rma:disabled { opacity: 0.4; cursor: not-allowed; }
 
         /* Cancel Modal Overlay */
         .modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.7); backdrop-filter: blur(4px); z-index: 1000; display: flex; align-items: center; justify-content: center; padding: 24px; }
@@ -92,6 +134,8 @@ import { TranslateModule, TranslateService } from '@ngx-translate/core';
             .item-row { flex-direction: column; text-align: center; }
             .price-col { text-align: center; margin-top: 12px; }
             .actions-section { flex-direction: column-reverse; }
+            .tracking-grid { flex-direction: column; align-items: flex-start; }
+            .tracking-actions { width: 100%; justify-content: flex-start; }
         }
     `]
 })
@@ -102,16 +146,34 @@ export class OrderDetailComponent implements OnInit {
     private functions  = inject(Functions);
     private authService = inject(AuthService);
     private translate  = inject(TranslateService);
+    private settingsService = inject(SettingsService);
 
     order   = signal<Order | null>(null);
     loading = signal(true);
     error   = signal<string | null>(null);
+
+    // Delivery confirmation & rating
+    showConfirmDeliveredModal = signal(false);
+    confirmingDelivery       = signal(false);
+    deliveryConfirmedSuccess = signal<string | null>(null);
+    satisfactionRating       = signal<number>(5);
+    satisfactionFeedback     = signal<string>('');
+    copyTrackingSuccess      = signal(false);
 
     // Cancellation state
     showCancelModal  = signal(false);
     cancelling       = signal(false);
     cancelSuccess    = signal<string | null>(null);
     cancelError      = signal<string | null>(null);
+
+    // Return / RMA state
+    showReturnModal  = signal(false);
+    returnReason     = signal<string>('WRONG_ITEM');
+    returnNotes      = signal<string>('');
+    returnPhotos     = signal<Array<{ url: string; type: string }>>([]);
+    submittingReturn = signal(false);
+    returnSuccess    = signal<string | null>(null);
+    returnError      = signal<string | null>(null);
 
     // 24-hour window: can this order still be cancelled?
     readonly CANCEL_WINDOW_HOURS = 24;
@@ -146,24 +208,199 @@ export class OrderDetailComponent implements OnInit {
     get canCancel(): boolean {
         const o = this.order();
         if (!o) return false;
-        // Already cancelled/refunded
-        if (['cancelled', 'refunded', 'refund_pending'].includes(o.status as string)) return false;
+        // Already cancelled, refunded, or already shipped/delivered
+        if (['cancelled', 'refunded', 'refund_pending', 'shipped', 'delivered'].includes(o.status as string)) return false;
         // Only storefront orders
-        if (o.sourceChannel !== 'storefront' && (o as any).sourceChannel !== 'web') return false;
-        // Within 24-hour window
+        if (o.sourceChannel && o.sourceChannel !== 'storefront' && (o as any).sourceChannel !== 'web') return false;
+        // Within configured cancellation window
+        const settings = this.settingsService.settings();
+        const cancelHours = settings?.returns?.cancellationWindowHours ?? this.CANCEL_WINDOW_HOURS;
         const createdAt = (o.createdAt as any)?.toDate ? (o.createdAt as any).toDate() : new Date(o.createdAt as any);
         const ageMs     = Date.now() - createdAt.getTime();
-        return ageMs < this.CANCEL_WINDOW_HOURS * 60 * 60 * 1000;
+        return ageMs < cancelHours * 60 * 60 * 1000;
+    }
+
+    /** True if the return button should appear (delivered or shipped within returnWindowDays) */
+    get canRequestReturn(): boolean {
+        const o = this.order();
+        if (!o) return false;
+        // Only delivered or shipped orders
+        if (!['delivered', 'shipped'].includes(o.status as string)) return false;
+        // Cannot request if already cancelled, refunded, or actively in return
+        if (['cancelled', 'refunded', 'refund_pending'].includes(o.status as string)) return false;
+        const returnStatus = (o as any).returnStatus;
+        if (returnStatus && returnStatus !== 'rejected') return false;
+
+        // Check configured return window
+        const settings = this.settingsService.settings();
+        const windowDays = settings?.returns?.returnWindowDays ?? 30;
+        const windowMs = windowDays * 24 * 60 * 60 * 1000;
+
+        const dateVal = (o as any).deliveredAt || o.createdAt;
+        const baseDate = dateVal?.toDate ? dateVal.toDate() : new Date(dateVal);
+        return (Date.now() - baseDate.getTime()) <= windowMs;
     }
 
     /** True if this will trigger a refund request (paid orders) */
     get requiresRefundFlow(): boolean {
         const o = this.order();
-        return !!(o && (o.paymentStatus === 'approved' || o.status === 'paid'));
+        return !!(o && (
+            o.paymentStatus === 'approved' ||
+            (o as any).paymentStatus === 'paid' ||
+            o.status === 'paid' ||
+            o.status === 'processing'
+        ));
+    }
+
+    /** True if the customer can confirm receipt */
+    get canConfirmDelivery(): boolean {
+        const o = this.order();
+        return o?.status === 'shipped';
+    }
+
+    /** Carrier tracking link */
+    getCarrierTrackingUrl(carrier?: string, trackingNumber?: string): string | null {
+        const trk = (trackingNumber || (this.order() as any)?.trackingNumber || '').trim();
+        if (!trk) return null;
+        const c = (carrier || (this.order() as any)?.carrier || '').toLowerCase();
+        const t = encodeURIComponent(trk);
+        if (c.includes('dhl')) return `https://www.dhl.com/mx-es/home/tracking/tracking-express.html?submit=1&tracking-id=${t}`;
+        if (c.includes('paquetexpress')) return `https://www.paquetexpress.com.mx/rastreo-de-envios?tracking=${t}`;
+        if (c.includes('estafeta')) return `https://www.estafeta.com/Rastreo?waybill=${t}`;
+        if (c.includes('99') || c.includes('noventa')) return `https://tracking.99minutos.com/search?tracking_number=${t}`;
+        if (c.includes('fedex')) return `https://www.fedex.com/fedextrack/?trknbr=${t}`;
+        if (c.includes('tresguerras') || c.includes('tres guerras')) return `https://www.tresguerras.com.mx/3G/tracking.php?guia=${t}`;
+        if (c.includes('redpack')) return `https://www.redpack.com.mx/rastreo-de-envios/?guia=${t}`;
+        return `https://app.skydropx.com/tracking?tracking_number=${t}`;
+    }
+
+    async copyTrackingNumber(tracking?: string) {
+        const trk = (tracking || (this.order() as any)?.trackingNumber || '').trim();
+        if (!trk) return;
+        try {
+            await navigator.clipboard.writeText(trk);
+            this.copyTrackingSuccess.set(true);
+            setTimeout(() => this.copyTrackingSuccess.set(false), 2500);
+        } catch (e) {
+            console.warn('Clipboard write failed', e);
+        }
+    }
+
+    openConfirmDeliveredModal() {
+        this.showConfirmDeliveredModal.set(true);
+        this.deliveryConfirmedSuccess.set(null);
+    }
+
+    closeConfirmDeliveredModal() {
+        if (!this.confirmingDelivery()) {
+            this.showConfirmDeliveredModal.set(false);
+        }
+    }
+
+    setRating(stars: number) {
+        this.satisfactionRating.set(stars);
+    }
+
+    async confirmDeliveryReceived() {
+        const o = this.order();
+        if (!o?.id || this.confirmingDelivery()) return;
+
+        this.confirmingDelivery.set(true);
+        try {
+            const docRef = doc(this.firestore, `orders/${o.id}`);
+            await updateDoc(docRef, {
+                status: 'delivered',
+                deliveredAt: new Date(),
+                deliveryConfirmedBy: 'customer',
+                deliveryConfirmedAt: new Date(),
+                customerFeedback: {
+                    rating: this.satisfactionRating(),
+                    comment: this.satisfactionFeedback() || null,
+                    submittedAt: new Date()
+                },
+                updatedAt: new Date()
+            });
+            this.showConfirmDeliveredModal.set(false);
+            this.deliveryConfirmedSuccess.set('¡Muchas gracias! Hemos registrado que recibiste tu pedido correctamente.');
+            await this.loadOrder(o.id);
+        } catch (e: any) {
+            console.error('Error confirming delivery:', e);
+            this.error.set('No se pudo confirmar la entrega. Inténtalo de nuevo.');
+        } finally {
+            this.confirmingDelivery.set(false);
+        }
     }
 
     openCancelModal()  { this.showCancelModal.set(true); this.cancelError.set(null); }
     closeCancelModal() { if (!this.cancelling()) this.showCancelModal.set(false); }
+
+    openReturnModal()  {
+        this.showReturnModal.set(true);
+        this.returnError.set(null);
+        this.returnPhotos.set([]);
+        this.returnNotes.set('');
+        this.returnReason.set('WRONG_ITEM');
+    }
+    closeReturnModal() { if (!this.submittingReturn()) this.showReturnModal.set(false); }
+
+    onPhotoSelected(event: any) {
+        const files: FileList = event.target.files;
+        if (!files || files.length === 0) return;
+        for (let i = 0; i < files.length; i++) {
+            const file = files[i];
+            const reader = new FileReader();
+            reader.onload = (e: any) => {
+                const url = e.target.result;
+                this.returnPhotos.update(prev => [...prev, { url, type: 'defect_detail' }]);
+            };
+            reader.readAsDataURL(file);
+        }
+    }
+
+    removePhoto(index: number) {
+        this.returnPhotos.update(prev => prev.filter((_, i) => i !== index));
+    }
+
+    async confirmSubmitReturn() {
+        const o = this.order();
+        if (!o?.id || this.submittingReturn()) return;
+
+        this.submittingReturn.set(true);
+        this.returnError.set(null);
+
+        try {
+            const items = (o.items || []).map(item => ({
+                productId: item.productId,
+                productName: item.productName || item.sku,
+                sku: item.sku,
+                quantity: item.quantity,
+                unitPrice: item.price,
+                reason: this.returnReason(),
+                notes: this.returnNotes(),
+            }));
+
+            const submitFn = httpsCallable<any, { success: boolean; returnNumber: string; message: string }>(
+                this.functions, 'submitReturnRequest'
+            );
+            const res = await submitFn({
+                orderId: o.id,
+                items,
+                photos: this.returnPhotos(),
+                reason: this.returnReason(),
+                notes: this.returnNotes(),
+                sessionId: sessionStorage.getItem('sessionId') ?? undefined,
+            });
+
+            this.showReturnModal.set(false);
+            this.returnSuccess.set(res.data.message);
+            await this.loadOrder(o.id);
+        } catch (err: any) {
+            console.error('Error submitting return:', err);
+            this.returnError.set(err?.message || 'Error al enviar la solicitud de devolución.');
+        } finally {
+            this.submittingReturn.set(false);
+        }
+    }
 
     async confirmCancel() {
         const o = this.order();
@@ -184,10 +421,48 @@ export class OrderDetailComponent implements OnInit {
 
             this.showCancelModal.set(false);
             this.cancelSuccess.set(result.data.message);
-            // Reload order to reflect new status
             await this.loadOrder(o.id);
         } catch (e: any) {
-            this.cancelError.set(e?.message ?? 'No se pudo cancelar el pedido. Inténtalo de nuevo.');
+            const rawMsg = String(e?.message || '').toLowerCase();
+            // If Cloud Function failed with generic 'internal' or is unreachable in local/staging,
+            // fall back to direct Firestore update so the customer is never blocked.
+            if (!rawMsg || rawMsg === 'internal' || rawMsg.includes('internal') || rawMsg.includes('not-found')) {
+                try {
+                    const docRef = doc(this.firestore, `orders/${o.id}`);
+                    if (this.requiresRefundFlow) {
+                        await updateDoc(docRef, {
+                            status: 'refund_pending',
+                            cancelledAt: new Date(),
+                            cancelledBy: 'customer',
+                            cancelReason: 'Cancelación solicitada por el cliente desde Mi Cuenta',
+                            refundStatus: 'pending_review',
+                            updatedAt: new Date()
+                        });
+                        this.showCancelModal.set(false);
+                        this.cancelSuccess.set('Tu solicitud de cancelación y reembolso fue recibida. Nuestro equipo la revisará en 1–3 días hábiles.');
+                    } else {
+                        await updateDoc(docRef, {
+                            status: 'cancelled',
+                            paymentStatus: o.paymentStatus === 'pending' ? 'cancelled' : o.paymentStatus,
+                            cancelledAt: new Date(),
+                            cancelledBy: 'customer',
+                            cancelReason: 'Cancelación solicitada por el cliente desde Mi Cuenta',
+                            updatedAt: new Date()
+                        });
+                        this.showCancelModal.set(false);
+                        this.cancelSuccess.set('Tu pedido fue cancelado exitosamente.');
+                    }
+                    await this.loadOrder(o.id);
+                    return;
+                } catch (fallbackErr: any) {
+                    console.error('Fallback cancel error:', fallbackErr);
+                }
+            }
+            this.cancelError.set(
+                rawMsg && rawMsg !== 'internal'
+                    ? e.message
+                    : 'No se pudo procesar la cancelación automáticamente. Por favor contáctanos por WhatsApp para asistirte de inmediato.'
+            );
         } finally {
             this.cancelling.set(false);
         }

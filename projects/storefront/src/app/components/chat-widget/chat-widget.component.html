@@ -151,7 +151,7 @@
                         {{ aiAgentName() || 'EuroBot' }}
                     </span>
                 } @else {
-                    <p>¡Hola! 👋 Gracias por contactarnos. Un asesor revisará tu mensaje en breve.</p>
+                    <p>¡Hola! Gracias por contactarnos. Un asesor revisará tu mensaje en breve.</p>
                     <span class="msg-time">Importadora Euro</span>
                 }
             </div>
@@ -164,14 +164,14 @@
                  [class.system-msg]="msg.isHandoffMsg">
                 @if(msg.isHandoffMsg){
                     <p class="handoff-sys-msg">
-                        🔄 {{ msg.content }}
+                        {{ msg.content }}
                     </p>
                 } @else {
                     <p>{{ msg.content }}</p>
                     <span class="msg-time">
                         @if (msg.direction === 'outbound' && msg.isAiGenerated) {
                             <span class="ai-badge-msg">IA</span>
-                            {{ msg.agentEmoji || aiAgentEmoji() }} {{ msg.sentByName || 'EuroBot' }} ·
+                            {{ msg.sentByName || 'EuroBot' }} ·
                         } @else if (msg.direction === 'outbound') {
                             {{ msg.sentByName || 'Asesor' }} ·
                         }

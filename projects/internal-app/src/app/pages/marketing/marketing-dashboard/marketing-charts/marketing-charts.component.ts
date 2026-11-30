@@ -218,17 +218,18 @@ export class MarketingChartsComponent implements OnInit, OnChanges, AfterViewIni
         const [from, to] = this.dateRange();
 
         try {
+            const emptySnap = { docs: [] as any[], empty: true };
             const [snapsSnap, currentOrders] = await Promise.all([
                 getDocs(query(
                     collection(this.fs, 'cartSnapshots'),
                     where('createdAt', '>=', Timestamp.fromDate(from)),
                     where('createdAt', '<=', Timestamp.fromDate(to)),
                     orderBy('createdAt', 'asc'),
-                )),
-                firstValueFrom(this.globalOrderCache.get(from, to)),
+                )).catch(() => emptySnap),
+                firstValueFrom(this.globalOrderCache.get(from, to)).catch(() => [] as any[]),
             ]);
 
-            if (snapsSnap.empty && currentOrders.length === 0) {
+            if (snapsSnap.docs.length === 0 && currentOrders.length === 0) {
                 this.noData.set(true);
                 this.isLoading.set(false);
                 return;
@@ -267,6 +268,12 @@ export class MarketingChartsComponent implements OnInit, OnChanges, AfterViewIni
                 if (d.createdAt) {
                     const day = this.toMxKey(d.createdAt as Date);
                     ordersByDay.set(day, (ordersByDay.get(day) ?? 0) + 1);
+                    // Ensure sessionsByDay also reflects order sessions if cartSnapshots wasn't recorded
+                    const sid = d.sessionId || d.attribution?.sessionId || d.id;
+                    if (sid) {
+                        if (!sessionsByDay.has(day)) sessionsByDay.set(day, new Set());
+                        sessionsByDay.get(day)!.add(sid);
+                    }
                 }
                 // Merge resolved channel into sourceMap so Channel Mix includes all orders
                 const ch = this.normalizeSource(this.resolveChannel(d));
@@ -748,13 +755,24 @@ export class MarketingChartsComponent implements OnInit, OnChanges, AfterViewIni
         this.channelDayHourRows.set(channelDayHourRowsData.sort((a, b) => b.totalOrders - a.totalOrders));
     }
 
+    private readonly mxDateFmt = new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Mexico_City' });
+    private readonly mxHourFmt = new Intl.DateTimeFormat('en-US', {
+        timeZone: 'America/Mexico_City',
+        hour: '2-digit',
+        hour12: false,
+    });
+    private readonly mxDowFmt = new Intl.DateTimeFormat('en-US', {
+        timeZone: 'America/Mexico_City',
+        weekday: 'short',
+    });
+
     /**
      * Returns YYYY-MM-DD in America/Mexico_City (UTC-6/UTC-5 DST).
      * Using toISOString() would give UTC, causing orders placed after
      * 6 PM CST to appear under the NEXT calendar day — fixed here.
      */
     private toMxKey(d: Date): string {
-        return d.toLocaleDateString('sv-SE', { timeZone: 'America/Mexico_City' });
+        return this.mxDateFmt.format(d);
     }
 
     /**
@@ -763,14 +781,7 @@ export class MarketingChartsComponent implements OnInit, OnChanges, AfterViewIni
      * counted under hour 23, not hour 5 (UTC) of the next day.
      */
     private toMxHour(d: Date): number {
-        const h = parseInt(
-            new Intl.DateTimeFormat('en-US', {
-                timeZone: 'America/Mexico_City',
-                hour: '2-digit',
-                hour12: false,
-            }).format(d),
-            10
-        );
+        const h = parseInt(this.mxHourFmt.format(d), 10);
         return h === 24 ? 0 : h; // normalize midnight edge-case
     }
 
@@ -779,28 +790,27 @@ export class MarketingChartsComponent implements OnInit, OnChanges, AfterViewIni
      * Uses Intl to avoid browser-local getDay() which would give UTC-based DOW.
      */
     private toMxDow(d: Date): number {
-        const short = new Intl.DateTimeFormat('en-US', {
-            timeZone: 'America/Mexico_City',
-            weekday: 'short',
-        }).format(d); // 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'
+        const short = this.mxDowFmt.format(d); // 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'
         const map: Record<string, number> = { Mon:0, Tue:1, Wed:2, Thu:3, Fri:4, Sat:5, Sun:6 };
         return map[short] ?? 0;
     }
 
     /** Mirrors attribution-report.service channel resolution */
     private resolveChannel(d: any): string {
-        const sc = d.sourceChannel;
-        if (sc === 'mercadolibre') {
-            if (d.fulfillmentType === 'platform') return 'MercadoLibre Full';
-            if (d.fulfillmentType === 'flex')     return 'MercadoLibre Flex';
+        const sc = (d.sourceChannel || d.channel || '').toString().trim().toLowerCase();
+        const ft = (d.fulfillmentType || d.fulfillment_type || '').toString().toLowerCase();
+        const shipMode = (d.meliShipMode || '').toString().toLowerCase();
+        if (sc === 'mercadolibre' || sc === 'meli' || sc === 'meli_classic' || sc === 'meli_full') {
+            if (sc === 'meli_full' || ft === 'platform' || ft === 'fulfillment' || ft === 'full' || shipMode === 'fulfillment') return 'MercadoLibre Full';
+            if (ft === 'flex' || shipMode === 'flex') return 'MercadoLibre Flex';
             return 'MercadoLibre Classic';
         }
+        if (sc === 'amazon' || sc === 'amazon_fba' || sc === 'amazon_mfn') return 'Amazon';
         if (sc === 'on_behalf') return d.metadata?.source ?? 'On-Behalf';
         if (sc === 'pos')       return 'POS';
-        if (sc === 'amazon')    return 'Amazon';
         return d.attribution?.utm?.utm_source
             ?? d.attribution?.referrerDomain
-            ?? (d.channel === 'MELI_CLASSIC' ? 'MercadoLibre Classic' : 'direct');
+            ?? 'direct';
     }
     /** Collapses known aliases into canonical channel names */
     private normalizeSource(raw: string): string {

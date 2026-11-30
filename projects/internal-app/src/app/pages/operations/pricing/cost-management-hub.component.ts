@@ -100,9 +100,9 @@ import { PricingSignalContext } from './pricing-signal.context';
                   <div class="flex-1 min-w-0">
                     <div class="flex items-center gap-3 mb-1">
                       <span class="px-2 py-0.5 bg-slate-800 text-slate-300 text-xs font-medium rounded border border-slate-700 uppercase">
-                        {{ orphan.listings[0]?.channel_id || 'Marketplace' }} {{ orphan.listings[0]?.listing_type === 'Full' ? '(Full)' : '' }}
+                        {{ orphan.listings[0].channel_id || 'Marketplace' }} {{ orphan.listings[0].listing_type === 'Full' ? '(Full)' : '' }}
                       </span>
-                      <span class="text-xs font-mono text-slate-400">{{ orphan.listings[0]?.id }}</span>
+                      <span class="text-xs font-mono text-slate-400">{{ orphan.listings[0].id }}</span>
                     </div>
                     <h3 class="text-lg font-medium text-white truncate" [title]="orphan.title">{{ orphan.title }}</h3>
                     <p class="text-sm text-slate-400 mt-1">Marketplace SKU: <span class="font-mono text-slate-300">{{ orphan.sku }}</span></p>
@@ -142,7 +142,7 @@ import { PricingSignalContext } from './pricing-signal.context';
                     </div>
                   </div>
                   <button 
-                    (click)="mapListing(orphan.listings[0]?.id, selectedMappings[orphan.id])"
+                    (click)="mapListing(orphan.listings[0].id, selectedMappings[orphan.id])"
                     [disabled]="!selectedMappings[orphan.id]"
                     class="px-6 py-2.5 bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 disabled:cursor-not-allowed text-white font-medium rounded-lg transition-colors whitespace-nowrap w-full md:w-auto shadow-sm">
                     Link Master SKU
@@ -204,8 +204,8 @@ import { PricingSignalContext } from './pricing-signal.context';
 
                   <div class="pt-4 flex justify-end">
                      <button 
-                      (click)="saveKitMapping(orphan.listings[0]?.id, orphan.id)"
-                      [disabled]="!kitComponents[orphan.id]?.length"
+                      (click)="saveKitMapping(orphan.listings[0].id, orphan.id)"
+                      [disabled]="!kitComponents[orphan.id] || !kitComponents[orphan.id].length"
                       class="px-6 py-2.5 bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 disabled:cursor-not-allowed text-white font-medium rounded-lg transition-colors whitespace-nowrap shadow-sm">
                       Save Kit Mapping
                     </button>
@@ -286,8 +286,8 @@ export class CostManagementHubComponent implements OnInit {
 
   // Filters State
   availableFilters = [
-    'Todos', 'Tienda En Línea', 'Punto De Venta', 
-    'Amazon MFN', 'Amazon FBA', 'MercadoLibre (Clásico)', 
+    'Todos', 'Tienda En Línea', 'Punto De Venta',
+    'Amazon MFN', 'Amazon FBA', 'MercadoLibre (Clásico)',
     'MercadoLibre Full', 'Venta Asistida (B2B)'
   ];
   channelFilter = signal<string>('Todos');
@@ -303,7 +303,7 @@ export class CostManagementHubComponent implements OnInit {
 
   // Kit Mapping State
   mappingModes: Record<string, 'single' | 'kit'> = {};
-  kitComponents: Record<string, {sku: string, qty: number}[]> = {};
+  kitComponents: Record<string, { sku: string, qty: number }[]> = {};
   newKitSku: Record<string, string> = {};
   newKitQty: Record<string, number> = {};
 
@@ -315,11 +315,11 @@ export class CostManagementHubComponent implements OnInit {
     const orphans = this.orphanListings();
     const filter = this.channelFilter();
     if (filter === 'Todos') return orphans;
-    
+
     return orphans.filter(o => {
       const list = o.listings[0];
       if (!list) return false;
-      
+
       switch (filter) {
         case 'Tienda En Línea': return list.channel_id === 'Tienda Web';
         case 'Punto De Venta': return list.channel_id === 'POS';
@@ -345,15 +345,15 @@ export class CostManagementHubComponent implements OnInit {
 
   // --- Mapping Methods ---
   getMappingMode(orphanId: string) {
-     return this.mappingModes[orphanId] || 'single';
+    return this.mappingModes[orphanId] || 'single';
   }
 
   setMappingMode(orphanId: string, mode: 'single' | 'kit') {
-     this.mappingModes[orphanId] = mode;
-     if (mode === 'kit' && !this.kitComponents[orphanId]) {
-        this.kitComponents[orphanId] = [];
-        this.newKitQty[orphanId] = 1;
-     }
+    this.mappingModes[orphanId] = mode;
+    if (mode === 'kit' && !this.kitComponents[orphanId]) {
+      this.kitComponents[orphanId] = [];
+      this.newKitQty[orphanId] = 1;
+    }
   }
 
   async mapListing(listingId: string | undefined, targetSku: string | undefined) {
@@ -367,30 +367,30 @@ export class CostManagementHubComponent implements OnInit {
 
   // --- Kit Builder Methods ---
   addKitComponent(orphanId: string) {
-     const sku = this.newKitSku[orphanId];
-     const qty = this.newKitQty[orphanId] || 1;
-     if (!sku) return;
-     
-     this.kitComponents[orphanId].push({ sku, qty });
-     // Reset
-     this.newKitSku[orphanId] = undefined as any;
-     this.newKitQty[orphanId] = 1;
+    const sku = this.newKitSku[orphanId];
+    const qty = this.newKitQty[orphanId] || 1;
+    if (!sku) return;
+
+    this.kitComponents[orphanId].push({ sku, qty });
+    // Reset
+    this.newKitSku[orphanId] = undefined as any;
+    this.newKitQty[orphanId] = 1;
   }
-  
+
   removeKitComponent(orphanId: string, index: number) {
-     this.kitComponents[orphanId].splice(index, 1);
+    this.kitComponents[orphanId].splice(index, 1);
   }
 
   async saveKitMapping(listingId: string | undefined, orphanId: string) {
-     if (!listingId) return;
-     const comps = this.kitComponents[orphanId];
-     if (!comps || comps.length === 0) return;
-     
-     try {
-       await this.ctx.mapListingToBundle(listingId, comps);
-     } catch (e) {
-       alert('Error saving kit mapping.');
-     }
+    if (!listingId) return;
+    const comps = this.kitComponents[orphanId];
+    if (!comps || comps.length === 0) return;
+
+    try {
+      await this.ctx.mapListingToBundle(listingId, comps);
+    } catch (e) {
+      alert('Error saving kit mapping.');
+    }
   }
 
   // --- ETL Methods ---
@@ -426,7 +426,7 @@ export class CostManagementHubComponent implements OnInit {
   private simulateUpload() {
     this.uploadStatus.set('uploading');
     this.uploadProgress.set(0);
-    
+
     const interval = setInterval(() => {
       this.uploadProgress.update(p => {
         if (p >= 100) {

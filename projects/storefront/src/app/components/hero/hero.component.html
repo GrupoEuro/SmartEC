@@ -14,7 +14,8 @@
           <div class="hero-content">
             <div class="hero-text">
               <div class="hero-badge">
-                🏍️ {{ 'HERO.BADGE' | translate }}
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="display:inline-block; vertical-align:middle; margin-right:4px;"><circle cx="5.5" cy="17.5" r="3.5"></circle><circle cx="18.5" cy="17.5" r="3.5"></circle><path d="M15 6h-5l-3 6.5h11z"></path><path d="M19 17.5l-4-7.5H9"></path></svg>
+                {{ 'HERO.BADGE' | translate }}
               </div>
               <h1 class="hero-title">
                 {{ 'HERO.TITLE_1' | translate }}<br>
@@ -25,8 +26,8 @@
                 {{ 'HERO.SUBTITLE' | translate }}
               </p>
               <div class="hero-actions">
-                <button class="btn-large btn-primary" routerLink="/catalogo">{{ 'HERO.BTN_CATALOG' | translate }}</button>
-                <button class="btn-large btn-outline" (click)="scrollToContact()">{{ 'HERO.BTN_CONTACT' | translate }}</button>
+                <button class="btn-large btn-primary" routerLink="/tienda">{{ 'HERO.BTN_CATALOG' | translate }}</button>
+                <a class="btn-large btn-outline" href="https://api.whatsapp.com/send/?phone=524441946502&text=%C2%A1Hola%21+Me+gustar%C3%ADa+obtener+m%C3%A1s+informaci%C3%B3n.&type=phone_number&app_absent=0" target="_blank">{{ 'HERO.BTN_CONTACT' | translate }}</a>
               </div>
             </div>
 
@@ -51,6 +52,13 @@
                     <h3>{{ 'HERO.STORE_TITLE_PRAXIS' | translate }}</h3>
                     <p>{{ 'HERO.STORE_DESC' | translate }}</p>
                     <div class="store-platforms">
+                      <a routerLink="/tienda" class="platform-btn platform-btn--primary">
+                        <span>COMPRAR AHORA</span>
+                        <svg width="16" height="16" viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg">
+                          <path d="M4 10h12m0 0l-4-4m4 4l-4 4" stroke="currentColor" stroke-width="2"
+                            stroke-linecap="round" stroke-linejoin="round" />
+                        </svg>
+                      </a>
                       <a href="https://www.mercadolibre.com.mx/tienda/praxis" target="_blank" class="platform-btn">
                         <span>Mercado Libre</span>
                         <svg width="16" height="16" viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg">
@@ -72,13 +80,15 @@
 
                 <div class="floating-product badge-top-left">
                   <div class="product-mini">
-                    <img src="assets/images/praxis-logo-white.png" alt="Praxis" width="100" height="30"
-                      style="height: 30px; width: auto;">
+                    <img src="assets/images/praxis-logo-white.webp" alt="Praxis" width="100" height="30"
+                      style="height: 30px; width: auto;" loading="lazy">
                   </div>
                 </div>
                 <div class="floating-product badge-bottom">
                   <div class="product-mini">
-                    <div class="product-icon">🚚</div>
+                    <div class="product-icon">
+                      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="1" y="3" width="15" height="13"></rect><polygon points="16 8 20 8 23 11 23 16 16 16 16 8"></polygon><circle cx="5.5" cy="18.5" r="2.5"></circle><circle cx="18.5" cy="18.5" r="2.5"></circle></svg>
+                    </div>
                     <span>{{ 'HERO.FLOATING_SHIPPING' | translate }}</span>
                   </div>
                 </div>
@@ -93,7 +103,10 @@
         <div class="carousel-slide slide-banner"
              [class.slide-clickable]="!!slide.ctaUrl"
              (click)="onSlideClick(slide)">
-          <img [src]="slide.imageUrl" [alt]="slide.ctaLabel || 'Campaign'" class="banner-full-img" loading="eager">
+          <!-- Only the first visible slide loads eagerly; others are lazy to avoid massive initial payload -->
+          <img [src]="slide.imageUrl" [alt]="slide.ctaLabel || 'Campaign'" class="banner-full-img"
+               [attr.loading]="slide.index === 0 ? 'eager' : 'lazy'"
+               [attr.fetchpriority]="slide.index === 0 ? 'high' : 'low'">
           <div class="banner-overlay"></div>
           @if (slide.ctaUrl) {
             <div class="banner-cta-hint">{{ slide.ctaLabel || 'Ver más →' }}</div>

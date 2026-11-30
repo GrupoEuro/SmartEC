@@ -105,7 +105,7 @@ export class BlogDetailComponent implements OnInit, OnDestroy {
                 'url': domain,
                 'logo': {
                     '@type': 'ImageObject',
-                    'url': `${domain}/assets/images/euro-logo-new.png`
+                    'url': `${domain}/assets/images/euro-logo-new.webp`
                 }
             },
             'mainEntityOfPage': {
@@ -117,5 +117,28 @@ export class BlogDetailComponent implements OnInit, OnDestroy {
 
     ngOnDestroy(): void {
         this.metaService.removeStructuredData();
+    }
+
+    shareArticle(platform: 'facebook' | 'twitter' | 'whatsapp', post: BlogPost): void {
+        const shareUrl = typeof window !== 'undefined'
+            ? window.location.href
+            : `https://importadoraeuro.com/blog/${(post as any).slug || ''}`;
+        const text = `${post.title} — Importadora Euro`;
+
+        let targetUrl = '';
+        switch (platform) {
+            case 'facebook':
+                targetUrl = `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(shareUrl)}`;
+                break;
+            case 'twitter':
+                targetUrl = `https://twitter.com/intent/tweet?url=${encodeURIComponent(shareUrl)}&text=${encodeURIComponent(text)}`;
+                break;
+            case 'whatsapp':
+                targetUrl = `https://api.whatsapp.com/send?text=${encodeURIComponent(text + ' ' + shareUrl)}`;
+                break;
+        }
+        if (targetUrl && typeof window !== 'undefined') {
+            window.open(targetUrl, '_blank', 'noopener,noreferrer');
+        }
     }
 }

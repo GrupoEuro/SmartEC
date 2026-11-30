@@ -1,0 +1,205 @@
+<div class="email-hub-container p-6 max-w-7xl mx-auto space-y-6 text-zinc-100">
+    <!-- Header & Navigation -->
+    <div class="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 bg-zinc-900/60 p-6 rounded-2xl border border-zinc-800/80 backdrop-blur-xl shadow-xl">
+        <div class="space-y-1">
+            <div class="flex items-center gap-3">
+                <a routerLink="/admin/integrations" class="p-2 rounded-lg bg-zinc-800/80 hover:bg-zinc-700 text-zinc-400 hover:text-white transition-colors">
+                    <app-icon name="arrow-left" [size]="18"></app-icon>
+                </a>
+                <h1 class="text-xl font-bold text-white flex items-center gap-2">
+                    <app-icon name="mail" [size]="22" class="text-blue-400"></app-icon>
+                    Hub de Comunicaciones & Email Marketing
+                </h1>
+            </div>
+            <p class="text-xs text-zinc-400 pl-11">Crea, personaliza y envía campañas de correo transaccionales y de marketing con variables dinámicas.</p>
+        </div>
+
+        <div class="flex items-center gap-3">
+            <div *ngIf="isConfigured()" class="flex items-center gap-2 px-3 py-1.5 rounded-full bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 text-xs font-bold">
+                <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+                API Resend Activa
+            </div>
+            <div *ngIf="!isConfigured()" class="flex items-center gap-2 px-3 py-1.5 rounded-full bg-amber-500/10 border border-amber-500/30 text-amber-400 text-xs font-bold">
+                <span class="w-2 h-2 rounded-full bg-amber-400"></span>
+                API Key No Configurada
+                <a routerLink="/admin/integrations" class="underline ml-1">Configurar</a>
+            </div>
+        </div>
+    </div>
+
+    <!-- MAIN 2-COLUMN LAYOUT -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+
+        <!-- LEFT COLUMN: EDITOR & AUDIENCE SELECTOR (5 Cols) -->
+        <div class="lg:col-span-6 space-y-6">
+            
+            <!-- Template & Audience Configuration Card -->
+            <div class="bg-zinc-900/60 p-6 rounded-2xl border border-zinc-800/80 space-y-5">
+                <h2 class="text-sm font-bold uppercase tracking-wider text-zinc-400 flex items-center gap-2">
+                    <app-icon name="sliders" [size]="16" class="text-blue-400"></app-icon>
+                    Configuración de Plantilla & Audiencia
+                </h2>
+
+                <!-- Template Selector -->
+                <div class="space-y-1.5">
+                    <label class="text-xs font-semibold text-zinc-300">Seleccionar Plantilla Prediseñada</label>
+                    <select [ngModel]="selectedTemplateId()" (ngModelChange)="selectTemplate($event)"
+                        class="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-blue-500 transition-colors">
+                        <option *ngFor="let tmpl of templates()" [value]="tmpl.id">{{ tmpl.name }}</option>
+                    </select>
+                </div>
+
+                <!-- Target Audience Segment Selector -->
+                <div class="space-y-2">
+                    <label class="text-xs font-semibold text-zinc-300">Segmento de Audiencia Destino</label>
+                    <div class="grid grid-cols-2 gap-2">
+                        <button (click)="targetAudience.set('all')"
+                            [ngClass]="targetAudience() === 'all' ? 'bg-blue-600/20 border-blue-500 text-blue-400 font-bold' : 'bg-zinc-950 border-zinc-800/80 text-zinc-400 hover:border-zinc-700'"
+                            class="p-3 rounded-xl border text-xs text-left transition-all flex flex-col gap-1 cursor-pointer">
+                            <span class="font-semibold text-white">👥 Todos los Clientes</span>
+                            <span class="text-[10px] opacity-75">{{ customers().length }} clientes registrados</span>
+                        </button>
+
+                        <button (click)="targetAudience.set('vip')"
+                            [ngClass]="targetAudience() === 'vip' ? 'bg-emerald-600/20 border-emerald-500 text-emerald-400 font-bold' : 'bg-zinc-950 border-zinc-800/80 text-zinc-400 hover:border-zinc-700'"
+                            class="p-3 rounded-xl border text-xs text-left transition-all flex flex-col gap-1 cursor-pointer">
+                            <span class="font-semibold text-white">💎 Clientes VIP</span>
+                            <span class="text-[10px] opacity-75">Gasto acumulado > $15k MXN</span>
+                        </button>
+
+                        <button (click)="targetAudience.set('inactive')"
+                            [ngClass]="targetAudience() === 'inactive' ? 'bg-amber-600/20 border-amber-500 text-amber-400 font-bold' : 'bg-zinc-950 border-zinc-800/80 text-zinc-400 hover:border-zinc-700'"
+                            class="p-3 rounded-xl border text-xs text-left transition-all flex flex-col gap-1 cursor-pointer">
+                            <span class="font-semibold text-white">⚡ Reactivación</span>
+                            <span class="text-[10px] opacity-75">Sin compras > 60 días</span>
+                        </button>
+
+                        <button (click)="targetAudience.set('new')"
+                            [ngClass]="targetAudience() === 'new' ? 'bg-indigo-600/20 border-indigo-500 text-indigo-400 font-bold' : 'bg-zinc-950 border-zinc-800/80 text-zinc-400 hover:border-zinc-700'"
+                            class="p-3 rounded-xl border text-xs text-left transition-all flex flex-col gap-1 cursor-pointer">
+                            <span class="font-semibold text-white">🆕 Nuevos Registros</span>
+                            <span class="text-[10px] opacity-75">Últimos 30 días</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Promo Code -->
+                <div class="space-y-1.5">
+                    <label class="text-xs font-semibold text-zinc-300">Código Promocional Dinámico ({{ '{{' }}promo.couponCode{{ '}}' }})</label>
+                    <input type="text" [ngModel]="promoCodeInput()" (ngModelChange)="promoCodeInput.set($event)" placeholder="EURO10"
+                        class="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3.5 py-2 text-sm text-white font-mono uppercase focus:outline-none focus:border-blue-500">
+                </div>
+            </div>
+
+            <!-- Merge Tag Insertion Toolbar -->
+            <div class="bg-zinc-900/60 p-6 rounded-2xl border border-zinc-800/80 space-y-3">
+                <h2 class="text-sm font-bold uppercase tracking-wider text-zinc-400 flex items-center gap-2">
+                    <app-icon name="code" [size]="16" class="text-emerald-400"></app-icon>
+                    Variables de Personalización Disponibles
+                </h2>
+                <p class="text-xs text-zinc-400">Haz clic en cualquier etiqueta para insertarla automáticamente en tu plantilla HTML:</p>
+                <div class="flex flex-wrap gap-2">
+                    <button *ngFor="let tag of availableMergeTags" (click)="insertTag(tag.tag)"
+                        class="px-2.5 py-1.5 rounded-lg bg-zinc-950 hover:bg-zinc-800 border border-zinc-800 text-xs font-mono text-blue-400 hover:text-blue-300 transition-colors flex items-center gap-1.5 cursor-pointer">
+                        <span>{{ tag.tag }}</span>
+                        <span class="text-[10px] text-zinc-500">({{ tag.label }})</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Subject & Content Editor -->
+            <div class="bg-zinc-900/60 p-6 rounded-2xl border border-zinc-800/80 space-y-4">
+                <h2 class="text-sm font-bold uppercase tracking-wider text-zinc-400 flex items-center gap-2">
+                    <app-icon name="edit-3" [size]="16" class="text-indigo-400"></app-icon>
+                    Editor de Asunto & Código HTML
+                </h2>
+
+                <div class="space-y-1.5">
+                    <label class="text-xs font-semibold text-zinc-300">Asunto del Correo</label>
+                    <input type="text" [ngModel]="subjectInput()" (ngModelChange)="subjectInput.set($event)"
+                        class="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-blue-500 font-medium">
+                </div>
+
+                <div class="space-y-1.5">
+                    <label class="text-xs font-semibold text-zinc-300">Cuerpo del Mensaje (HTML)</label>
+                    <textarea [ngModel]="htmlContentInput()" (ngModelChange)="htmlContentInput.set($event)" rows="12"
+                        class="w-full bg-zinc-950 border border-zinc-800 rounded-xl p-3.5 text-xs text-zinc-300 font-mono focus:outline-none focus:border-blue-500 leading-relaxed"></textarea>
+                </div>
+            </div>
+        </div>
+
+        <!-- RIGHT COLUMN: LIVE PREVIEW & SENDER RUNNER (7 Cols) -->
+        <div class="lg:col-span-6 space-y-6">
+            
+            <!-- Live Preview Window -->
+            <div class="bg-zinc-900/60 p-6 rounded-2xl border border-zinc-800/80 space-y-4 flex flex-col h-full">
+                <div class="flex items-center justify-between border-b border-zinc-800/80 pb-4">
+                    <div class="flex items-center gap-2">
+                        <app-icon name="eye" [size]="16" class="text-purple-400"></app-icon>
+                        <h2 class="text-sm font-bold uppercase tracking-wider text-zinc-300">Vista Previa en Tiempo Real</h2>
+                    </div>
+                    <span class="text-xs text-zinc-500">Muestra de datos real: <strong class="text-white">{{ sampleCustomer.displayName }}</strong></span>
+                </div>
+
+                <!-- Preview Subject Banner -->
+                <div class="bg-zinc-950 p-3 rounded-xl border border-zinc-800/80 flex items-center gap-2 text-xs">
+                    <span class="font-bold text-zinc-500 uppercase">Asunto:</span>
+                    <span class="text-white font-medium truncate">{{ renderedPreviewSubject() }}</span>
+                </div>
+
+                <!-- Preview HTML Container -->
+                <div class="bg-zinc-950 p-4 rounded-xl border border-zinc-800/80 overflow-y-auto max-h-[500px]">
+                    <div [innerHTML]="renderedPreviewHtml()"></div>
+                </div>
+
+                <!-- Test Email Action Bar -->
+                <div class="bg-zinc-950 p-4 rounded-xl border border-zinc-800/80 space-y-3">
+                    <h3 class="text-xs font-bold text-zinc-400 uppercase tracking-wider flex items-center gap-1.5">
+                        <app-icon name="send" [size]="14" class="text-blue-400"></app-icon>
+                        Enviar Correo de Prueba Individual
+                    </h3>
+                    <div class="flex gap-2">
+                        <input type="email" [ngModel]="testRecipientEmail()" (ngModelChange)="testRecipientEmail.set($event)" placeholder="tu-correo@ejemplo.com"
+                            class="flex-1 bg-zinc-900 border border-zinc-800 rounded-xl px-3.5 py-2 text-xs text-white font-mono focus:outline-none focus:border-blue-500">
+                        <button (click)="sendTestEmail()" [disabled]="isSendingTest()"
+                            class="px-4 py-2 bg-blue-600 hover:bg-blue-500 text-white rounded-xl text-xs font-bold transition-all shadow-md cursor-pointer flex items-center gap-1.5">
+                            <app-icon name="send" [size]="14"></app-icon>
+                            <span>{{ isSendingTest() ? 'Enviando...' : 'Enviar Prueba' }}</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Campaign Broadcast Bar -->
+                <div class="bg-gradient-to-r from-blue-900/40 via-indigo-900/40 to-purple-900/40 p-5 rounded-2xl border border-blue-500/30 space-y-4">
+                    <div class="flex items-center justify-between">
+                        <div>
+                            <h3 class="text-sm font-bold text-white">Lanzamiento de Campaña Masiva</h3>
+                            <p class="text-xs text-zinc-400">Se enviarán correos personalizados a <strong class="text-blue-400">{{ targetedCustomers().length }} destinatarios</strong>.</p>
+                        </div>
+                        <span class="text-xs px-3 py-1 bg-blue-500/20 text-blue-300 border border-blue-500/30 rounded-full font-bold">
+                            {{ targetedCustomers().length }} Seleccionados
+                        </span>
+                    </div>
+
+                    <!-- Progress bar when sending -->
+                    <div *ngIf="isSendingCampaign()" class="space-y-2">
+                        <div class="flex justify-between text-xs text-zinc-300 font-mono">
+                            <span>Enviando: {{ campaignProgress().currentCustomer }}</span>
+                            <span>{{ campaignProgress().sent }} / {{ campaignProgress().total }}</span>
+                        </div>
+                        <div class="w-full bg-zinc-900 rounded-full h-2 overflow-hidden border border-zinc-700">
+                            <div class="bg-gradient-to-r from-blue-500 to-indigo-500 h-full transition-all duration-300"
+                                [style.width.%]="(campaignProgress().sent / campaignProgress().total) * 100"></div>
+                        </div>
+                    </div>
+
+                    <button (click)="startCampaignBroadcast()" [disabled]="isSendingCampaign() || targetedCustomers().length === 0 || !isConfigured()"
+                        class="w-full py-3.5 px-4 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 disabled:opacity-50 text-white font-bold text-sm rounded-xl transition-all shadow-lg shadow-blue-600/20 flex items-center justify-center gap-2 cursor-pointer border border-blue-500/30">
+                        <app-icon name="rocket" [size]="18"></app-icon>
+                        <span>{{ isSendingCampaign() ? 'Enviando Campaña...' : 'Iniciar Envío Masivo a (' + targetedCustomers().length + ') Clientes' }}</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>

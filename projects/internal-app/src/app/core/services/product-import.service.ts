@@ -43,7 +43,11 @@ export class ProductImportService {
 
         // Load reference data for validation
         const categories = await firstValueFrom(this.categoryService.getCategories());
-        const validCategoryNames = new Set(categories.map(c => c.name.en.toLowerCase()));
+        const validCategoryNames = new Set([
+            ...categories.map(c => c.name?.en?.toLowerCase()).filter(Boolean),
+            ...categories.map(c => c.name?.es?.toLowerCase()).filter(Boolean),
+            ...categories.map(c => c.slug?.toLowerCase()).filter(Boolean)
+        ]);
         const validCategoryIds = new Set(categories.map(c => c.id));
 
         const brands = await firstValueFrom(this.brandService.getBrands());
@@ -285,12 +289,30 @@ export class ProductImportService {
     }
 
     private mapRowToProduct(row: any, categories: any[], existingProduct: Product | null): Partial<Product> {
-        // Find category ID by name
+        // Find category ID by name or slug
         let categoryId = 'uncategorized';
         if (row.Category) {
             const catName = row.Category.toString().toLowerCase();
-            const cat = categories.find(c => c.name.en.toLowerCase() === catName || c.id === row.Category);
+            const cat = categories.find(c => 
+                c.name?.en?.toLowerCase() === catName || 
+                c.name?.es?.toLowerCase() === catName || 
+                c.slug?.toLowerCase() === catName || 
+                c.id === row.Category
+            );
             if (cat) categoryId = cat.id;
+        }
+
+        // Subcategory resolution if provided
+        let subcategoryId = existingProduct?.subcategoryId;
+        if (row.Subcategory) {
+            const subName = row.Subcategory.toString().toLowerCase();
+            const sub = categories.find(c => 
+                c.name?.en?.toLowerCase() === subName || 
+                c.name?.es?.toLowerCase() === subName || 
+                c.slug?.toLowerCase() === subName || 
+                c.id === row.Subcategory
+            );
+            if (sub) subcategoryId = sub.id;
         }
 
         const nameEn = row['Name En'] || row['Name'] || existingProduct?.name.en || '';
@@ -302,6 +324,17 @@ export class ProductImportService {
         if (!slug && (nameEn || nameEs)) {
             slug = this.generateSlug(nameEn || nameEs, brand);
         }
+
+        // Build specifications
+        const specifications: { [key: string]: string | number | boolean } = {
+            ...(existingProduct?.specifications || {})
+        };
+        if (row.Ancho || row['Width']) specifications['width'] = (row.Ancho || row['Width']).toString();
+        if (row['Rodada / Rin'] || row['Diameter']) specifications['diameter'] = (row['Rodada / Rin'] || row['Diameter']).toString();
+        if (row.Tubeless !== undefined && row.Tubeless !== null && row.Tubeless !== '') {
+            specifications['tubeless'] = row.Tubeless.toString().toLowerCase().includes('s') || row.Tubeless === true;
+        }
+        if (row.EAN) specifications['ean'] = row.EAN.toString();
 
         // Map fields
         const product: Partial<Product> = {
@@ -316,6 +349,8 @@ export class ProductImportService {
             inStock: Number(row.Stock) > 0,
             brand: brand,
             categoryId: categoryId,
+            ...(subcategoryId ? { subcategoryId } : {}),
+            specifications: Object.keys(specifications).length > 0 ? specifications : {},
             description: {
                 en: row['Description En'] || existingProduct?.description.en || '',
                 es: row['Description Es'] || existingProduct?.description.es || ''
@@ -330,7 +365,7 @@ export class ProductImportService {
         if (row['Image URL']) {
             product.images = {
                 main: row['Image URL'],
-                gallery: []
+                gallery: existingProduct?.images?.gallery || []
             };
         } else if (existingProduct) {
             // Keep existing images

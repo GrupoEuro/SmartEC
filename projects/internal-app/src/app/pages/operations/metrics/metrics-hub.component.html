@@ -702,6 +702,125 @@
         }
       </div>
 
+      <!-- ── Top 20 SKUs Section ──────────────────────────────────────────── -->
+      <div class="mhub-section mhub-top20-section">
+        <div class="mhub-top20-header">
+          <div>
+            <h2 class="mhub-section-title">
+              <span class="mhub-title-icon">🏆</span>
+              Top 20 SKUs con Mayores Ventas
+            </h2>
+            <p class="mhub-section-sub">
+              Listado de productos líderes por ingresos en el período seleccionado ({{ selectedRange().label }})
+            </p>
+          </div>
+          <div class="mhub-top20-actions">
+            <button class="mhub-excel-btn" (click)="exportTop20ToExcel()" [disabled]="isExporting() || top20Skus().length === 0">
+              @if (isExporting()) {
+                <span class="mhub-spinner-sm"></span> Exportando…
+              } @else {
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="14" height="14">
+                  <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+                  <polyline points="14 2 14 8 20 8"/>
+                  <line x1="12" y1="18" x2="12" y2="12"/>
+                  <polyline points="9 15 12 18 15 15"/>
+                </svg>
+                Exportar Top 20 a Excel
+              }
+            </button>
+            <a routerLink="/operations/metrics/products" class="mhub-link-btn">
+              Ver todos los SKUs →
+            </a>
+          </div>
+        </div>
+
+        @if (top20Skus().length > 0) {
+          <div class="mhub-table-card">
+            <div class="mhub-table-scroll">
+              <table class="mhub-top20-table">
+                <thead>
+                  <tr>
+                    <th class="th-rank">#</th>
+                    <th>SKU</th>
+                    <th>Producto / Descripción</th>
+                    <th class="th-num">Ingresos (MXN)</th>
+                    <th class="th-num">Unidades</th>
+                    <th class="th-num">Órdenes</th>
+                    <th class="th-num">P.U. Prom.</th>
+                    <th class="th-num">% Share</th>
+                    <th>Canales Destacados</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (sku of top20Skus(); track sku.sku; let i = $index) {
+                    <tr class="top20-row">
+                      <td class="td-rank">
+                        <span class="rank-badge" [class.rank-gold]="i === 0" [class.rank-silver]="i === 1" [class.rank-bronze]="i === 2">
+                          @if (i === 0) { 🥇 1 }
+                          @else if (i === 1) { 🥈 2 }
+                          @else if (i === 2) { 🥉 3 }
+                          @else { {{ i + 1 }} }
+                        </span>
+                      </td>
+                      <td>
+                        <code class="top20-sku-code">{{ sku.sku || '—' }}</code>
+                      </td>
+                      <td>
+                        <div class="top20-prod-name" [title]="sku.product_name">{{ sku.product_name || '—' }}</div>
+                        @if (sku.brand) {
+                          <span class="top20-brand-badge">{{ sku.brand }}</span>
+                        }
+                      </td>
+                      <td class="td-num">
+                        <span class="top20-revenue">{{ sku.total_revenue | currency:'MXN':'symbol-narrow':'1.0-0' }}</span>
+                      </td>
+                      <td class="td-num font-mono fw-600">{{ sku.total_units | number }} u</td>
+                      <td class="td-num text-muted">{{ sku.total_orders | number }}</td>
+                      <td class="td-num text-muted">{{ sku.avg_unit_price | currency:'MXN':'symbol-narrow':'1.0-0' }}</td>
+                      <td class="td-num">
+                        <div class="top20-share-wrap">
+                          <span class="top20-share-text">{{ ((sku.total_revenue / totalPeriodRev()) * 100) | number:'1.1-1' }}%</span>
+                          <div class="top20-share-bar" [style.width.%]="calcShareBarWidth(sku.total_revenue)"></div>
+                        </div>
+                      </td>
+                      <td>
+                        <div class="top20-ch-tags">
+                          @if (skuChannelRev(sku.sku, 'MELI_CLASSIC') > 0) {
+                            <span class="ch-tag ch-tag-classic" [title]="'MeLi Clásica: ' + (skuChannelRev(sku.sku, 'MELI_CLASSIC') | currency:'MXN':'symbol-narrow':'1.0-0') + ' (' + skuChannelUnits(sku.sku, 'MELI_CLASSIC') + 'u)'">
+                              🏷️ ML Clásica ({{ skuChannelUnits(sku.sku, 'MELI_CLASSIC') }}u)
+                            </span>
+                          }
+                          @if (skuChannelRev(sku.sku, 'MELI_FULL') > 0) {
+                            <span class="ch-tag ch-tag-full" [title]="'MeLi Full: ' + (skuChannelRev(sku.sku, 'MELI_FULL') | currency:'MXN':'symbol-narrow':'1.0-0') + ' (' + skuChannelUnits(sku.sku, 'MELI_FULL') + 'u)'">
+                              📦 ML Full ({{ skuChannelUnits(sku.sku, 'MELI_FULL') }}u)
+                            </span>
+                          }
+                          @if (skuChannelRev(sku.sku, 'WEB') > 0) {
+                            <span class="ch-tag ch-tag-web" [title]="'Web: ' + (skuChannelRev(sku.sku, 'WEB') | currency:'MXN':'symbol-narrow':'1.0-0')">
+                              🌐 Web ({{ skuChannelUnits(sku.sku, 'WEB') }}u)
+                            </span>
+                          }
+                          @if (skuChannelRev(sku.sku, 'POS') > 0) {
+                            <span class="ch-tag ch-tag-pos" [title]="'POS: ' + (skuChannelRev(sku.sku, 'POS') | currency:'MXN':'symbol-narrow':'1.0-0')">
+                              🏪 POS ({{ skuChannelUnits(sku.sku, 'POS') }}u)
+                            </span>
+                          }
+                        </div>
+                      </td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          </div>
+        } @else {
+          <div class="mhub-empty-state">
+            <span>📦</span>
+            <p>No se encontraron SKUs vendidas para el período seleccionado. Ejecuta el backfill si los datos son antiguos.</p>
+          </div>
+        }
+      </div>
+
       <!-- ── Multi-Channel Heatmap ──────────────────────────────────────────── -->
       <div class="mhub-section">
         <h2 class="mhub-section-title">

@@ -2,6 +2,7 @@ import { Injectable, inject } from '@angular/core';
 import {
     Firestore,
     collection,
+    collectionData,
     doc,
     addDoc,
     updateDoc,
@@ -31,33 +32,25 @@ export class KitService {
     }
 
     /**
-     * Get all kits
+     * Get all kits as a LIVE real-time stream.
      */
     getAllKits(): Observable<ProductKit[]> {
         const q = query(this.kitsCollection, orderBy('createdAt', 'desc'));
-        return from(getDocs(q)).pipe(
-            map(snapshot => snapshot.docs.map(doc => ({
-                id: doc.id,
-                ...doc.data()
-            } as ProductKit)))
-        );
+        return collectionData(q, { idField: 'id' }) as Observable<ProductKit[]>;
     }
 
     /**
-     * Get active kits only (for public catalog)
+     * Get active kits — LIVE stream.
+     * Pure equality filter — no composite index needed. Client-side sort.
      */
     getActiveKits(): Observable<ProductKit[]> {
-        const q = query(
-            this.kitsCollection,
-            where('active', '==', true),
-            where('publishStatus', '==', 'published'),
-            orderBy('createdAt', 'desc')
-        );
-        return from(getDocs(q)).pipe(
-            map(snapshot => snapshot.docs.map(doc => ({
-                id: doc.id,
-                ...doc.data()
-            } as ProductKit)))
+        const q = query(this.kitsCollection, where('active', '==', true));
+        return (collectionData(q, { idField: 'id' }) as Observable<ProductKit[]>).pipe(
+            map(kits => kits.sort((a, b) => {
+                const aTime = (a.createdAt as any)?.toDate?.()?.getTime?.() ?? 0;
+                const bTime = (b.createdAt as any)?.toDate?.()?.getTime?.() ?? 0;
+                return bTime - aTime;
+            }))
         );
     }
 

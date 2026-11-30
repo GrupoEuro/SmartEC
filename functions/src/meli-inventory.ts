@@ -7,7 +7,14 @@
 import * as functions from 'firebase-functions';
 import * as admin from 'firebase-admin';
 import { db } from './shared';
-import { getValidMeliToken, getAppLevelToken, parseAndSaveMeliOrder, processAndSaveMeliOrderFromData } from './meli-shared'; // parseAndSaveMeliOrder also needed
+import {
+    getValidMeliToken,
+    getAppLevelToken,
+    parseAndSaveMeliOrder,
+    processAndSaveMeliOrderFromData,
+    extractPdfFromMeliBuffer,
+    extractZplFromMeliBuffer,
+} from './meli-shared';
 
 export const testMeliApi = functions.runWith({ timeoutSeconds: 120 }).https.onRequest(async (req, res) => {
     try {
@@ -46,14 +53,59 @@ export const testMeliApi = functions.runWith({ timeoutSeconds: 120 }).https.onRe
     }
 });
 // 8. Get Meli Shipping Label (Callable)
-// MercadoLibre only allows getting labels for Meli Classic (merchant fulfilled) orders.
+// Serves prefetched Guías from Firebase Storage (`meli_labels/{shipmentId}.pdf` / `.zpl`)
+// in <100ms (even after the shipment transitions to `shipped` or `delivered`!),
+// or fetches live from MercadoLibre API with write-through caching + self-healing status sync.
 export const meliGetShippingLabel = functions.runWith({ timeoutSeconds: 60 }).https.onCall(async (data, context) => {
     if (!context.auth) throw new functions.https.HttpsError('unauthenticated', 'Must be logged in.');
 
-    const shippingId = data.shippingId;
-    if (!shippingId) throw new functions.https.HttpsError('invalid-argument', 'shippingId is required');
+    const shippingIdsRaw = data.shippingIds || data.shippingId;
+    if (!shippingIdsRaw) throw new functions.https.HttpsError('invalid-argument', 'shippingId or shippingIds is required');
+
+    const shippingIdList: string[] = (Array.isArray(shippingIdsRaw) ? shippingIdsRaw : String(shippingIdsRaw).split(','))
+        .map((s: any) => String(s).trim())
+        .filter(Boolean);
+
+    if (shippingIdList.length === 0) {
+        throw new functions.https.HttpsError('invalid-argument', 'No valid shippingId provided');
+    }
+
+    const shippingIds = shippingIdList.join(',');
+    const responseType = data.responseType === 'zpl2' ? 'zpl2' : 'pdf';
+    const isSingle = shippingIdList.length === 1;
+    const singleShipId = shippingIdList[0];
+    const bucket = admin.storage().bucket();
 
     try {
+        // ── STEP 1: Serve from Firebase Storage Cache if available (Instant & Permanent) ──
+        if (isSingle && !data.forceRefresh) {
+            const ext = responseType === 'zpl2' ? 'zpl' : 'pdf';
+            const storagePath = `meli_labels/${singleShipId}.${ext}`;
+            const cachedFile = bucket.file(storagePath);
+            const [exists] = await cachedFile.exists();
+
+            if (exists) {
+                console.log(`[Meli Label] ⚡ Cache HIT in Firebase Storage: ${storagePath}`);
+                const [contents] = await cachedFile.download();
+                if (responseType === 'zpl2') {
+                    return {
+                        success: true,
+                        format: 'zpl2',
+                        zplText: contents.toString('utf-8'),
+                        fromCache: true,
+                    };
+                } else {
+                    return {
+                        success: true,
+                        format: 'pdf',
+                        pdfBase64: contents.toString('base64'),
+                        fromCache: true,
+                    };
+                }
+            }
+        }
+
+        // ── STEP 2: Fetch Live from MercadoLibre API ───────────────────────────
         const configDoc = await db.collection('config').doc('integrations').get();
         const meliConfig = configDoc.data()?.meli;
 
@@ -61,19 +113,152 @@ export const meliGetShippingLabel = functions.runWith({ timeoutSeconds: 60 }).ht
             throw new Error('MercadoLibre is not connected or missing tokens.');
         }
 
-        const url = `https://api.mercadolibre.com/shipment_labels?shipment_ids=${shippingId}&response_type=pdf`;
-        const res = await fetch(url, { headers: { 'Authorization': `Bearer ${meliConfig.accessToken}` } });
+        const headers = { 'Authorization': `Bearer ${meliConfig.accessToken}` };
+        const url = `https://api.mercadolibre.com/shipment_labels?shipment_ids=${shippingIds}&response_type=${responseType}`;
+        console.log(`[Meli Label] Fetching live from MeLi: ${url}`);
+        let res = await fetch(url, { headers });
 
+        const contentType = res.headers.get('content-type') || '';
+        console.log(`[Meli Label] Response status=${res.status} content-type="${contentType}"`);
+
+        // ── STEP 3: Self-Healing Status Sync & Batch Recovery when MeLi returns !res.ok ──
         if (!res.ok) {
-            const errJson = await res.json() as any;
-            throw new Error(errJson.message || 'Failed to fetch shipping label from MercadoLibre.');
+            let errMessage = 'Failed to fetch shipping label from MercadoLibre.';
+            try {
+                const errJson = await res.json() as any;
+                errMessage = errJson.message || errJson.error || JSON.stringify(errJson);
+            } catch {
+                errMessage = await res.text();
+            }
+            console.warn(`[Meli Label] MeLi API error (${res.status}): ${errMessage}`);
+
+            // Sync real-time shipment status for all requested shippingIds so stale 'ready_to_ship'
+            // orders in Firestore immediately update to 'shipped' / 'delivered' / 'cancelled'.
+            const readyIds: string[] = [];
+            const shippedIds: string[] = [];
+            const handlingIds: string[] = [];
+
+            for (const sId of shippingIdList) {
+                try {
+                    const sRes = await fetch(`https://api.mercadolibre.com/shipments/${sId}`, {
+                        headers: { ...headers, 'x-format-new': 'true' }
+                    });
+                    if (sRes.ok) {
+                        const sData = await sRes.json() as any;
+                        const realShipStatus: string = sData.status ?? null;
+                        const realSubstatus: string | null = sData.substatus ?? null;
+                        const isPickedUpOrShipped =
+                            realShipStatus === 'shipped' ||
+                            realShipStatus === 'delivered' ||
+                            realSubstatus === 'picked_up' ||
+                            realSubstatus === 'in_hub';
+
+                        if (isPickedUpOrShipped) shippedIds.push(sId);
+                        else if (realShipStatus === 'ready_to_ship') readyIds.push(sId);
+                        else if (realShipStatus === 'handling' || realShipStatus === 'pending') handlingIds.push(sId);
+
+                        let mappedStatus: string | null = null;
+                        if (realShipStatus === 'handling' || realShipStatus === 'ready_to_ship') mappedStatus = 'processing';
+                        if (realShipStatus === 'shipped' || realSubstatus === 'picked_up' || realSubstatus === 'in_hub') mappedStatus = 'shipped';
+                        if (realShipStatus === 'delivered') mappedStatus = 'delivered';
+                        if (realShipStatus === 'not_delivered' || realSubstatus === 'returning_to_sender') mappedStatus = 'not_delivered';
+                        if (realShipStatus === 'cancelled') mappedStatus = 'cancelled';
+
+                        const qSnap = await db.collection('orders').where('shippingId', '==', sId).limit(1).get();
+                        if (!qSnap.empty) {
+                            const patch: Record<string, any> = {
+                                meliShipStatus: realShipStatus,
+                                meliSubstatus: realSubstatus,
+                                updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+                            };
+                            if (mappedStatus) patch.status = mappedStatus;
+                            if (sData.tracking_number) patch.meliTrackingNumber = sData.tracking_number;
+                            await qSnap.docs[0].ref.set(patch, { merge: true });
+                            console.log(`[Meli Label] 🔄 Self-healed order ${qSnap.docs[0].id} (shipment ${sId}) → status=${mappedStatus} (${realShipStatus}/${realSubstatus})`);
+                        }
+                    }
+                } catch (syncErr: any) {
+                    console.warn(`[Meli Label] Self-heal check failed for ${sId}:`, syncErr?.message);
+                }
+            }
+
+            // If this was a bulk request (>1 shipment) and at least one shipment IS ready_to_ship,
+            // retry with only the ready_to_ship IDs so one already-shipped order doesn't break the whole batch!
+            if (!isSingle && readyIds.length > 0) {
+                const retryUrl = `https://api.mercadolibre.com/shipment_labels?shipment_ids=${readyIds.join(',')}&response_type=${responseType}`;
+                console.log(`[Meli Label] Retrying bulk label fetch with valid ready_to_ship IDs (${readyIds.join(',')}): ${retryUrl}`);
+                const retryRes = await fetch(retryUrl, { headers });
+                if (retryRes.ok) {
+                    res = retryRes;
+                }
+            }
+
+            if (!res.ok) {
+                const lowerErr = errMessage.toLowerCase();
+                if (lowerErr.includes('invoice') || lowerErr.includes('billing')) {
+                    throw new Error('GUIA_BLOQUEADA_CFDI: La guía requiere cargar la factura CFDI primero en Mercado Libre.');
+                }
+                if (lowerErr.includes('status is shipped') || lowerErr.includes('status is delivered') || shippedIds.length > 0) {
+                    throw new Error('GUIA_YA_ENVIADA: Este pedido ya fue despachado/entregado al transportista en Mercado Libre y su estado se ha actualizado automáticamente a ENVIADO.');
+                }
+                if (lowerErr.includes('status is handling') || lowerErr.includes('status is pending') || handlingIds.length > 0) {
+                    throw new Error('GUIA_EN_PREPARACION: Mercado Libre aún está generando o liberando la guía para este envío (estado: EN PREPARACIÓN).');
+                }
+                throw new Error(errMessage);
+            }
         }
 
-        const arrayBuffer = await res.arrayBuffer();
-        const buffer = Buffer.from(arrayBuffer);
-        const base64Pdf = buffer.toString('base64');
+        // ── STEP 4: Extract PDF / ZPL2 and Write-Through to Firebase Storage Cache ──
+        if (responseType === 'zpl2') {
+            const buffer = Buffer.from(await res.arrayBuffer());
+            const zplText = extractZplFromMeliBuffer(buffer);
 
-        return { success: true, pdfBase64: base64Pdf };
+            if (isSingle && zplText.length > 10) {
+                const zplPath = `meli_labels/${singleShipId}.zpl`;
+                bucket.file(zplPath).save(Buffer.from(zplText, 'utf-8'), {
+                    contentType: 'text/plain; charset=utf-8',
+                    resumable: false,
+                }).catch(e => console.warn('[Meli Label] Write-through ZPL cache warning:', e?.message));
+
+                db.collection('orders').where('shippingId', '==', singleShipId).limit(1).get().then(snap => {
+                    if (!snap.empty) {
+                        snap.docs[0].ref.set({
+                            meliLabelCached: true,
+                            meliLabelStoragePathZpl: zplPath,
+                            labelAutoFetchedAt: admin.firestore.FieldValue.serverTimestamp(),
+                        }, { merge: true }).catch(() => {});
+                    }
+                }).catch(() => {});
+            }
+
+            return { success: true, format: 'zpl2', zplText, fromCache: false };
+        } else {
+            const buffer = Buffer.from(await res.arrayBuffer());
+            const pdfBuffer = extractPdfFromMeliBuffer(buffer);
+            const pdfHeader = pdfBuffer.slice(0, 4).toString('ascii');
+            console.log(`[Meli Label] Final buffer header: "${pdfHeader}" (${pdfBuffer.length} bytes)`);
+
+            if (isSingle && pdfHeader.startsWith('%PDF')) {
+                const pdfPath = `meli_labels/${singleShipId}.pdf`;
+                bucket.file(pdfPath).save(pdfBuffer, {
+                    contentType: 'application/pdf',
+                    resumable: false,
+                }).catch(e => console.warn('[Meli Label] Write-through PDF cache warning:', e?.message));
+
+                db.collection('orders').where('shippingId', '==', singleShipId).limit(1).get().then(snap => {
+                    if (!snap.empty) {
+                        snap.docs[0].ref.set({
+                            meliLabelCached: true,
+                            meliLabelStoragePathPdf: pdfPath,
+                            labelAutoFetchedAt: admin.firestore.FieldValue.serverTimestamp(),
+                        }, { merge: true }).catch(() => {});
+                    }
+                }).catch(() => {});
+            }
+
+            const base64Pdf = pdfBuffer.toString('base64');
+            return { success: true, format: 'pdf', pdfBase64: base64Pdf, fromCache: false };
+        }
     } catch (err: any) {
         console.error('[Meli Label] Failed:', err);
         throw new functions.https.HttpsError('internal', err.message);
@@ -81,6 +266,7 @@ export const meliGetShippingLabel = functions.runWith({ timeoutSeconds: 60 }).ht
 });
 
 // ─── MercadoLibre Full Inventory Sync ───────────────────────────────────────
+
 
 export const meliSyncFullInventory = functions.runWith({ timeoutSeconds: 300, memory: '512MB' }).https.onCall(async (data, context) => {
     if (!context.auth) {

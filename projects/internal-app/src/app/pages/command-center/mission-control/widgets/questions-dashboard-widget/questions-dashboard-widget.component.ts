@@ -50,7 +50,7 @@ import { MeliQuestion } from '../../../../../core/models/meli-question.model';
                             class="flex-1 bg-slate-900 border border-slate-700 rounded px-2 py-1 text-xs text-white focus:border-blue-500 outline-none">
                         <button (click)="sendAnswer(q)" [disabled]="!replyText[q.id]"
                             class="bg-blue-600 hover:bg-blue-500 text-white px-3 py-1 rounded text-xs font-bold transition">
-                            Values
+                            Responder
                         </button>
                     </div>
                 </div>

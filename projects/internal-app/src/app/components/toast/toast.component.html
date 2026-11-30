@@ -1,7 +1,8 @@
 @if (toastService.toasts().length > 0) {
 <div class="toast-container">
     @for (toast of toastService.toasts(); track toast.id) {
-    <div class="toast" [class]="toast.type" (click)="toastService.remove(toast.id)">
+    <div class="toast" [class]="toast.type" [class.toast--persistent]="!toast.duration">
+        <!-- Icon -->
         <div class="toast-icon">
             @switch (toast.type) {
             @case ('success') { ✅ }
@@ -10,8 +11,18 @@
             @default { ℹ️ }
             }
         </div>
+
+        <!-- Message -->
         <div class="toast-message">{{ toast.message }}</div>
-        <button class="toast-close">×</button>
+
+        <!-- Close button (always present, mandatory for persistent toasts) -->
+        <button class="toast-close" (click)="toastService.remove(toast.id)" [title]="'Cerrar'"
+                [attr.aria-label]="'Cerrar notificación'">×</button>
+
+        <!-- Progress bar: only rendered for timed toasts -->
+        @if (toast.duration && toast.duration > 0) {
+        <div class="toast-progress" [style.animation-duration.ms]="toast.duration"></div>
+        }
     </div>
     }
 </div>

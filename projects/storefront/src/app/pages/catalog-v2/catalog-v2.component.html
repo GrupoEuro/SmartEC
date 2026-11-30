@@ -1,7 +1,236 @@
 <div class="catalog-wrapper">
 
-    <!-- SEO Page Heading -->
-    <h1 class="catalog-page-title">Llantas Praxis para Motocicleta</h1>
+    <!-- ── COMMERCIAL PROMO BANNER (MEDIA PANTALLA CON CARRUSEL) ────────── -->
+    <section class="catalog-hero-banner" (mouseenter)="stopBannerAutoPlay()" (mouseleave)="startBannerAutoPlay()">
+        <!-- Dynamic Banners from Admin/Firestore -->
+        <ng-container *ngIf="banners.length > 0; else defaultBanner">
+            <div class="banner-slide-item" *ngFor="let b of banners; let idx = index" [class.active]="currentBannerIndex === idx">
+                <div class="banner-bg-img" [style.background-image]="'url(' + b.imageUrl + ')'"></div>
+                <div class="banner-overlay"></div>
+
+                <div class="banner-content">
+                    <div class="banner-pill" *ngIf="b.badge">
+                        <span class="pill-dot"></span>
+                        <span>{{ b.badge }}</span>
+                    </div>
+
+                    <h1 class="catalog-hero-title">
+                        {{ b.title }}
+                        <span class="text-gradient" *ngIf="b.highlight"> {{ b.highlight }}</span>
+                    </h1>
+
+                    <p class="catalog-hero-subtitle" *ngIf="b.subtitle">
+                        {{ b.subtitle }}
+                    </p>
+
+                    <div class="banner-cta-line">
+                        <ng-container *ngIf="b.link">
+                            <a *ngIf="!b.link.startsWith('http')" [routerLink]="b.link" class="catalog-btn-buy">
+                                <span>{{ b.ctaText || 'COMPRAR AHORA' }}</span>
+                                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                                    <path d="M19 14l-7 7m0 0l-7-7m7 7V3"></path>
+                                </svg>
+                            </a>
+                            <a *ngIf="b.link.startsWith('http')" [href]="b.link" target="_blank" rel="noopener noreferrer" class="catalog-btn-buy">
+                                <span>{{ b.ctaText || 'COMPRAR AHORA' }}</span>
+                                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                                    <path d="M19 14l-7 7m0 0l-7-7m7 7V3"></path>
+                                </svg>
+                            </a>
+                        </ng-container>
+                        <button *ngIf="!b.link" (click)="scrollToProducts()" class="catalog-btn-buy">
+                            <span>{{ b.ctaText || 'COMPRAR AHORA' }}</span>
+                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                                <path d="M19 14l-7 7m0 0l-7-7m7 7V3"></path>
+                            </svg>
+                        </button>
+                        <a href="https://www.mercadolibre.com.mx/tienda/praxis" target="_blank" rel="noopener noreferrer" class="catalog-btn-marketplace meli-btn" title="Tienda Oficial Mercado Libre">
+                            <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
+                                <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 14.5h-2v-2h2v2zm0-4h-2V7h2v5.5z"/>
+                            </svg>
+                            <span>Mercado Libre</span>
+                        </a>
+                        <a href="https://www.amazon.com.mx/s?me=AYIVREVB9HQHB" target="_blank" rel="noopener noreferrer" class="catalog-btn-marketplace amazon-btn" title="Tienda Oficial Amazon">
+                            <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
+                                <path d="M15.93 17.09c-2.68 1.98-6.57 3.03-9.92 1.94-1.2-.39-2.31-.99-3.26-1.76-.23-.19-.04-.45.22-.32 3.12 1.55 6.84 1.76 10.15.54.49-.18.97-.4 1.42-.65.34-.19.64.21.39.45v-.2zm1.26-1.39c-.33-.42-2.19-.2-3.03-.1-.26.03-.3-.19-.07-.35 1.48-1.04 3.91-.74 4.19-.38.28.36-.08 2.82-1.49 4-.22.18-.43.09-.33-.14.33-.76.99-2.45.73-3.03z"/>
+                            </svg>
+                            <span>Amazon</span>
+                        </a>
+                    </div>
+
+                    <!-- Trust Badges with Crisp SVGs -->
+                    <div class="banner-badges">
+                        <div class="badge-item">
+                            <span class="badge-icon">
+                                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                    <rect x="1" y="3" width="15" height="13"></rect>
+                                    <polygon points="16 8 20 8 23 11 23 16 16 16 16 16 8"></polygon>
+                                    <circle cx="5.5" cy="18.5" r="2.5"></circle>
+                                    <circle cx="18.5" cy="18.5" r="2.5"></circle>
+                                </svg>
+                            </span>
+                            <span>Envíos 3 a 5 días</span>
+                        </div>
+                        <div class="badge-item">
+                            <span class="badge-icon">
+                                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                    <rect x="1" y="4" width="22" height="16" rx="2" ry="2"></rect>
+                                    <line x1="1" y1="10" x2="23" y2="10"></line>
+                                </svg>
+                            </span>
+                            <span>Hasta 6 MSI MercadoPago</span>
+                        </div>
+                        <div class="badge-item">
+                            <span class="badge-icon">
+                                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                    <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
+                                    <polyline points="9 12 11 14 15 10"></polyline>
+                                </svg>
+                            </span>
+                            <span>Garantía Directa 1 Año</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Carousel Navigation Arrows (visible if > 1 banner) -->
+            <button *ngIf="banners.length > 1" class="catalog-banner-arrow prev" (click)="prevBanner()" aria-label="Banner anterior">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                    <polyline points="15 18 9 12 15 6"></polyline>
+                </svg>
+            </button>
+            <button *ngIf="banners.length > 1" class="catalog-banner-arrow next" (click)="nextBanner()" aria-label="Siguiente banner">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                    <polyline points="9 18 15 12 9 6"></polyline>
+                </svg>
+            </button>
+
+            <!-- Carousel Indicator Dots (visible if > 1 banner) -->
+            <div *ngIf="banners.length > 1" class="catalog-banner-dots">
+                <button *ngFor="let b of banners; let idx = index"
+                        class="banner-dot" [class.active]="currentBannerIndex === idx"
+                        (click)="setBanner(idx)" [attr.aria-label]="'Ir al banner ' + (idx + 1)">
+                </button>
+            </div>
+        </ng-container>
+
+        <!-- Default Static Banner (Fallback when no banners configured) -->
+        <ng-template #defaultBanner>
+            <div class="banner-bg-img" style="background-image: url('assets/images/banners/hero-carousel-praxis.webp');"></div>
+            <div class="banner-overlay"></div>
+
+            <div class="banner-content">
+                <div class="banner-pill">
+                    <span class="pill-dot"></span>
+                    <span>DISTRIBUIDOR OFICIAL PRAXIS EN MÉXICO</span>
+                </div>
+
+                <h1 class="catalog-hero-title">
+                    Llantas Praxis para Motocicleta con
+                    <span class="text-gradient">Disponibilidad Inmediata</span>
+                </h1>
+
+                <p class="catalog-hero-subtitle">
+                    Catálogo oficial Praxis con más de 150 medidas para motoneta, trabajo urbano, pista deportiva y doble propósito. Garantía directa de 1 año y entrega en 3 a 5 días hábiles a todo México.
+                </p>
+
+                <div class="banner-cta-line">
+                    <button (click)="scrollToProducts()" class="catalog-btn-buy">
+                        <span>COMPRAR AHORA</span>
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                            <path d="M19 14l-7 7m0 0l-7-7m7 7V3"></path>
+                        </svg>
+                    </button>
+                    <a href="https://www.mercadolibre.com.mx/tienda/praxis" target="_blank" rel="noopener noreferrer" class="catalog-btn-marketplace meli-btn" title="Tienda Oficial Mercado Libre">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
+                            <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 14.5h-2v-2h2v2zm0-4h-2V7h2v5.5z"/>
+                        </svg>
+                        <span>Mercado Libre</span>
+                    </a>
+                    <a href="https://www.amazon.com.mx/s?me=AYIVREVB9HQHB" target="_blank" rel="noopener noreferrer" class="catalog-btn-marketplace amazon-btn" title="Tienda Oficial Amazon">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
+                            <path d="M15.93 17.09c-2.68 1.98-6.57 3.03-9.92 1.94-1.2-.39-2.31-.99-3.26-1.76-.23-.19-.04-.45.22-.32 3.12 1.55 6.84 1.76 10.15.54.49-.18.97-.4 1.42-.65.34-.19.64.21.39.45v-.2zm1.26-1.39c-.33-.42-2.19-.2-3.03-.1-.26.03-.3-.19-.07-.35 1.48-1.04 3.91-.74 4.19-.38.28.36-.08 2.82-1.49 4-.22.18-.43.09-.33-.14.33-.76.99-2.45.73-3.03z"/>
+                        </svg>
+                        <span>Amazon</span>
+                    </a>
+                </div>
+
+                <!-- Trust Badges with Crisp SVGs -->
+                <div class="banner-badges">
+                    <div class="badge-item">
+                        <span class="badge-icon">
+                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <rect x="1" y="3" width="15" height="13"></rect>
+                                <polygon points="16 8 20 8 23 11 23 16 16 16 16 8"></polygon>
+                                <circle cx="5.5" cy="18.5" r="2.5"></circle>
+                                <circle cx="18.5" cy="18.5" r="2.5"></circle>
+                            </svg>
+                        </span>
+                        <span>Envíos 3 a 5 días</span>
+                    </div>
+                    <div class="badge-item">
+                        <span class="badge-icon">
+                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <rect x="1" y="4" width="22" height="16" rx="2" ry="2"></rect>
+                                <line x1="1" y1="10" x2="23" y2="10"></line>
+                            </svg>
+                        </span>
+                        <span>Hasta 6 MSI MercadoPago</span>
+                    </div>
+                    <div class="badge-item">
+                        <span class="badge-icon">
+                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
+                                <polyline points="9 12 11 14 15 10"></polyline>
+                            </svg>
+                        </span>
+                        <span>Garantía Directa 1 Año</span>
+                    </div>
+                </div>
+            </div>
+        </ng-template>
+    </section>
+
+    <!-- Quick Category Bar -->
+    <section class="quick-category-bar">
+        <div class="quick-category-scroll">
+            <button class="quick-cat-btn" [class.active]="!filters.categoryId && (!filters.brands || filters.brands.length === 0)"
+                    (click)="clearFilters()">
+                <span class="cat-pill-icon">✨</span>
+                <span>Todo el Catálogo</span>
+            </button>
+            <button class="quick-cat-btn" [class.active]="isBrandSelected('Praxis') && !filters.categoryId"
+                    (click)="clearFilters(); toggleBrand('Praxis')">
+                <span class="cat-pill-icon">🏍️</span>
+                <span>Llantas de Moto (Praxis)</span>
+            </button>
+            <button class="quick-cat-btn" [class.active]="filters.categoryId === 'cat_bicicleta' || isBicycleSubcategory(filters.categoryId) || isBrandSelected('Michelin')"
+                    (click)="onCategorySelect('cat_bicicleta')">
+                <span class="cat-pill-icon">🚲</span>
+                <span>Ciclismo (Michelin)</span>
+            </button>
+            <button class="quick-cat-btn" [class.active]="filters.categoryId === 'cat_bici_mtb_am' || filters.categoryId === 'cat_bici_enduro' || filters.categoryId === 'cat_bici_xc'"
+                    (click)="onCategorySelect('cat_bici_mtb_am')">
+                <span class="cat-pill-icon">🚵</span>
+                <span>MTB / Montaña</span>
+            </button>
+            <button class="quick-cat-btn" [class.active]="filters.categoryId === 'cat_bici_ruta' || filters.categoryId === 'cat_bici_tubular'"
+                    (click)="onCategorySelect('cat_bici_ruta')">
+                <span class="cat-pill-icon">🚴</span>
+                <span>Ruta / Carretera</span>
+            </button>
+            <button class="quick-cat-btn" [class.active]="filters.categoryId === 'cat_bici_gravel'"
+                    (click)="onCategorySelect('cat_bici_gravel')">
+                <span class="cat-pill-icon">🌾</span>
+                <span>Gravel</span>
+            </button>
+            <button class="quick-cat-btn" [class.active]="filters.categoryId === 'cat_bici_camara'"
+                    (click)="onCategorySelect('cat_bici_camara')">
+                <span class="cat-pill-icon">⚪</span>
+                <span>Cámaras Airstop</span>
+            </button>
+        </div>
+    </section>
 
     <!-- Mobile Header (Hidden on Desktop via CSS) -->
     <div class="mobile-header">
@@ -16,12 +245,14 @@
         </button>
     </div>
 
-    <div class="catalog-layout">
+    <div class="catalog-layout" id="catalog-products-section">
         <!-- Sidebar -->
         <aside class="catalog-sidebar" [class.open]="isSidebarOpen">
             <div class="sidebar-header">
                 <h3>{{ 'ADMIN.CATALOG.FILTERS' | translate }}</h3>
-                <button class="close-btn" (click)="toggleSidebar()">✕</button>
+                <button class="close-btn" (click)="toggleSidebar()" aria-label="Cerrar filtros">
+                    <app-icon name="x" [size]="20"></app-icon>
+                </button>
             </div>
 
             <div class="sidebar-content">
@@ -34,20 +265,48 @@
 
                 <!-- Categories -->
                 <div class="filter-section">
-                    <label class="filter-label">{{ 'ADMIN.CATALOG.CATEGORIES' | translate }}</label>
+                    <label class="filter-label">Categoría</label>
                     <div class="category-list">
                         <button class="category-item" [class.active]="!filters.categoryId"
                             (click)="onCategorySelect('')">
-                            {{ 'ADMIN.CATALOG.ALL_CATEGORIES' | translate }}
+                            Todas las categorías
                         </button>
-                        <button *ngFor="let cat of categories$ | async" class="category-item"
-                            [class.active]="filters.categoryId === cat.id" (click)="onCategorySelect(cat.id!)">
-                            {{ cat.name[languageService.currentLang() === 'en' ? 'en' : 'es'] }}
-                        </button>
+                        <ng-container *ngFor="let cat of (categories$ | async)">
+                            <button *ngIf="!cat.parentId" class="category-item"
+                                [class.active]="filters.categoryId === cat.id" (click)="onCategorySelect(cat.id!)">
+                                <span *ngIf="cat.icon" style="margin-right: 6px;">{{ cat.icon }}</span>
+                                {{ cat.name[languageService.currentLang() === 'en' ? 'en' : 'es'] || cat.name.es }}
+                            </button>
+                        </ng-container>
+                    </div>
+
+                    <!-- Subcategories for Bicicleta -->
+                    <div class="subcategory-sublist" *ngIf="filters.categoryId === 'cat_bicicleta' || isBicycleSubcategory(filters.categoryId)" style="padding-left: 0.75rem; margin-top: 0.5rem; border-left: 2px solid var(--theme-border, rgba(255,255,255,0.1));">
+                        <ng-container *ngFor="let sub of (categories$ | async)">
+                            <button *ngIf="sub.parentId === 'cat_bicicleta'" class="category-item subcategory-item"
+                                style="font-size: 0.85rem; padding: 0.35rem 0.5rem;"
+                                [class.active]="filters.categoryId === sub.id" (click)="onCategorySelect(sub.id!)">
+                                <span *ngIf="sub.icon" style="margin-right: 4px;">{{ sub.icon }}</span>
+                                {{ sub.name[languageService.currentLang() === 'en' ? 'en' : 'es'] || sub.name.es }}
+                            </button>
+                        </ng-container>
                     </div>
                 </div>
 
-                <!-- Price Range (Smart Slider) -->
+                <!-- Brands -->
+                <div class="filter-section" *ngIf="brands.length > 1">
+                    <label class="filter-label">Marca</label>
+                    <div class="checkbox-list">
+                        <label *ngFor="let brand of brands" class="checkbox-label" [class.active]="isBrandSelected(brand)">
+                            <input type="checkbox" [checked]="isBrandSelected(brand)" (change)="toggleBrand(brand)">
+                            <span class="checkbox-custom"></span>
+                            <span class="label-text">{{ brand }}</span>
+                            <span class="count-badge" style="margin-left: auto; font-size: 0.75rem; color: var(--theme-text-muted);">({{ getBrandCount(brand) }})</span>
+                        </label>
+                    </div>
+                </div>
+
+                <!-- Price Range (Native Dual Range Slider — no Angular Material dependency) -->
                 <div class="filter-section">
                     <div style="display: flex; justify-content: space-between; align-items: baseline;">
                         <label class="filter-label">{{ 'ADMIN.CATALOG.PRICE_RANGE' | translate }}</label>
@@ -55,25 +314,15 @@
                             ${{selectedPriceRange.min}} – ${{selectedPriceRange.max}}
                         </span>
                     </div>
-
-                    <mat-slider min="0" [max]="PRICE_MAX" step="100" discrete [displayWith]="formatLabel">
-                        <input matSliderStartThumb [(ngModel)]="selectedPriceRange.min"
-                            (dragEnd)="onPriceRangeChange()">
-                        <input matSliderEndThumb [(ngModel)]="selectedPriceRange.max" (dragEnd)="onPriceRangeChange()">
-                    </mat-slider>
-                </div>
-
-                <!-- Brands (Only show if more than 1 brand) -->
-                <div class="filter-section" *ngIf="brands.length > 1">
-                    <label class="filter-label">{{ 'ADMIN.CATALOG.BRANDS' | translate }}</label>
-                    <div class="checkbox-list">
-                        <label *ngFor="let brand of brands" class="checkbox-label"
-                            [class.disabled]="getBrandCount(brand) === 0">
-                            <input type="checkbox" [checked]="isBrandSelected(brand)" (change)="toggleBrand(brand)"
-                                [disabled]="getBrandCount(brand) === 0">
-                            <span class="checkbox-custom"></span>
-                            <span class="label-text">{{ brand }} <span class="count-badge">({{ getBrandCount(brand) }})</span></span>
-                        </label>
+                    <div class="dual-range-wrapper">
+                        <input type="range" class="range-min" min="0" [max]="PRICE_MAX" step="100"
+                               [value]="selectedPriceRange.min"
+                               (input)="onRangeMinInput($event)"
+                               (change)="onPriceRangeChange()">
+                        <input type="range" class="range-max" min="0" [max]="PRICE_MAX" step="100"
+                               [value]="selectedPriceRange.max"
+                               (input)="onRangeMaxInput($event)"
+                               (change)="onPriceRangeChange()">
                     </div>
                 </div>
 
@@ -180,7 +429,9 @@
                 <div class="filter-chip" *ngFor="let item of activeFiltersList">
                     <span class="chip-type">{{ item.type }}</span>
                     <span class="chip-label">{{ item.label }}</span>
-                    <button class="chip-remove" (click)="removeFilter(item)" aria-label="Quitar filtro">✕</button>
+                    <button class="chip-remove" (click)="removeFilter(item)" aria-label="Quitar filtro">
+                        <app-icon name="x" [size]="12"></app-icon>
+                    </button>
                 </div>
                 <button class="clear-all-link" (click)="clearFilters()">{{ 'ADMIN.CATALOG.CLEAR_FILTERS' | translate }}</button>
             </div>
@@ -192,9 +443,12 @@
                 <!-- Main Data Subscription -->
                 <ng-container *ngIf="filteredProducts$ | async as products; else loadingState">
 
+
                     <!-- Empty State -->
                     <div *ngIf="products.length === 0" class="empty-state">
-                        <div class="empty-icon">🔍</div>
+                        <div class="empty-icon">
+                            <app-icon name="search" [size]="48"></app-icon>
+                        </div>
                         <h3>{{ 'ADMIN.CATALOG.NO_PRODUCTS' | translate }}</h3>
                         <p>{{ 'ADMIN.CATALOG.TRY_ADJUSTING_FILTERS' | translate }}</p>
                         <button class="btn-primary" (click)="clearFilters()">{{ 'ADMIN.CATALOG.CLEAR_FILTERS' |
@@ -209,10 +463,10 @@
                         </div>
 
                         <div class="product-image">
-                            <img [src]="product.images.main || 'assets/images/euro-logo-new.png'"
+                            <img [src]="product.images.main || 'assets/images/euro-logo-new.webp'"
                                 [alt]="(product.name.es || product.name.en) + ' — ' + product.brand"
                                 width="400" height="400" loading="lazy"
-                                (error)="product.images.main = 'assets/images/euro-logo-new.png'">
+                                (error)="onProductImageError(product, $event)">
 
                             <!-- Wishlist heart button -->
                             <button class="btn-wishlist-card"
@@ -239,9 +493,8 @@
                             <div class="product-brand">{{ product.brand }}</div>
                             <h3 class="product-name">{{ product.name[languageService.currentLang() === 'en' ? 'en' :
                                 'es'] }}</h3>
-                            <p class="product-size">
-                                {{ product.specifications['width'] }}/{{ product.specifications['aspectRatio'] }}-{{
-                                product.specifications['diameter'] }}
+                            <p class="product-size" *ngIf="getProductSizeText(product)">
+                                {{ getProductSizeText(product) }}
                             </p>
 
                             <div class="product-price">
@@ -258,20 +511,26 @@
                             </div>
 
                             <div class="product-stock">
-                                <span *ngIf="product.inStock" class="in-stock">✓ {{ 'PRODUCT_DETAIL.IN_STOCK' |
-                                    translate }}</span>
-                                <span *ngIf="!product.inStock" class="out-of-stock">✕ {{ 'PRODUCT_DETAIL.OUT_OF_STOCK'
-                                    | translate }}</span>
+                                <span *ngIf="product.inStock" class="in-stock">
+                                    <app-icon name="check" [size]="13"></app-icon>
+                                    {{ 'PRODUCT_DETAIL.IN_STOCK' | translate }}
+                                </span>
+                                <span *ngIf="!product.inStock" class="out-of-stock">
+                                    <app-icon name="x-circle" [size]="13"></app-icon>
+                                    {{ 'PRODUCT_DETAIL.OUT_OF_STOCK' | translate }}
+                                </span>
                             </div>
 
-                            <button class="btn-add-cart-card" (click)="addToCart(product, $event)">
-                                {{ 'ADMIN.CATALOG.ADD_TO_CART' | translate }}
-                            </button>
-
-                            <a [routerLink]="['/product', product.slug]" class="btn-view-details-card"
-                                (click)="$event.stopPropagation()">
-                                {{ 'ADMIN.CATALOG.VIEW_DETAILS' | translate }}
-                            </a>
+                            <div class="card-cta-row">
+                                <button class="btn-add-cart-card" (click)="addToCart(product, $event)">
+                                    <app-icon name="cart" [size]="16"></app-icon>
+                                    {{ 'ADMIN.CATALOG.ADD_TO_CART' | translate }}
+                                </button>
+                                <button class="btn-buy-now-card" (click)="buyNow(product, $event)">
+                                    <app-icon name="zap" [size]="15"></app-icon>
+                                    Comprar ahora
+                                </button>
+                            </div>
                         </div>
                     </div>
                 </ng-container>
@@ -282,75 +541,6 @@
                 </ng-template>
 
             </div>
-
-            <!-- ===== COMBOS SECTION ===== -->
-            <div class="combos-section" *ngIf="showCombos">
-                <div class="combos-header">
-                    <div class="combos-title-group">
-                        <span class="combos-icon">🎁</span>
-                        <div>
-                            <h2 class="combos-title">{{ 'ADMIN.CATALOG.COMBOS_TITLE' | translate }}</h2>
-                            <p class="combos-subtitle">{{ 'ADMIN.CATALOG.COMBO_SUBTITLE' | translate }}</p>
-                        </div>
-                    </div>
-                </div>
-
-                <ng-container *ngIf="activeKits$ | async as kits">
-                    <div class="combos-grid">
-                        <div *ngFor="let kit of kits" class="product-card combo-card">
-                            <!-- Badges -->
-                            <div class="product-badges">
-                                <span class="badge badge-kit">KIT</span>
-                                <span class="badge badge-savings" *ngIf="getKitSavings(kit) > 0">
-                                    −{{ getKitSavings(kit) }}%
-                                </span>
-                            </div>
-
-                            <!-- Image -->
-                            <div class="product-image">
-                                <img [src]="kit.image || 'assets/images/euro-logo-new.png'"
-                                    [alt]="kit.name.es" width="400" height="400" loading="lazy"
-                                    (error)="$any($event.target).src='assets/images/euro-logo-new.png'">
-                            </div>
-
-                            <!-- Info -->
-                            <div class="product-info">
-                                <div class="product-brand">{{ 'ADMIN.CATALOG.COMBO_LABEL' | translate }}</div>
-                                <h3 class="product-name">
-                                    {{ languageService.currentLang() === 'en' ? kit.name.en : kit.name.es }}
-                                </h3>
-                                <p class="combo-items-count">🧩 {{ kit.components.length }} {{ 'ADMIN.CATALOG.PRODUCTS_INCLUDED' | translate }}</p>
-
-                                <div class="product-price">
-                                    <span *ngIf="kit.compareAtPrice && kit.compareAtPrice > kit.price" class="original-price">
-                                        {{ kit.compareAtPrice | currency:'MXN':'symbol-narrow':'1.2-2' }}
-                                    </span>
-                                    <div class="price-row">
-                                        <span class="current-price">{{ kit.price | currency:'MXN':'symbol-narrow':'1.2-2' }}</span>
-                                        <span class="price-suffix">MXN</span>
-                                    </div>
-                                    <span class="tax-info">{{ 'ADMIN.CATALOG.IVA_INCLUDED' | translate }}</span>
-                                </div>
-
-                                <div class="combo-includes" *ngIf="kit.components.length > 0">
-                                    <div class="combo-includes-label">{{ 'ADMIN.CATALOG.COMBO_INCLUDES' | translate }}:</div>
-                                    <div class="combo-includes-list">
-                                        <span *ngFor="let comp of kit.components.slice(0, 3)" class="combo-item-chip">
-                                            {{ comp.quantity }}× {{ comp.productName | slice:0:22 }}{{ (comp.productName?.length || 0) > 22 ? '...' : '' }}
-                                        </span>
-                                        <span *ngIf="kit.components.length > 3" class="combo-item-chip more">
-                                            +{{ kit.components.length - 3 }} {{ 'ADMIN.CATALOG.MORE' | translate }}
-                                        </span>
-                                    </div>
-                                </div>
-
-                                <button class="btn-add-cart-card">{{ 'ADMIN.CATALOG.COMBO_VIEW_BTN' | translate }}</button>
-                            </div>
-                        </div>
-                    </div>
-                </ng-container>
-            </div>
-
 
             <!-- ── Pagination ──────────────────────────────────────────────── -->
             <div class="cat-pagination-wrap" [class.hidden-single]="totalPages <= 1">
@@ -430,4 +620,88 @@
     <!-- Quick View Modal -->
     <app-quick-view-modal *ngIf="selectedProduct" [product]="selectedProduct" (close)="closeQuickView()">
     </app-quick-view-modal>
+
+    <!-- ── MATERIAL DESCARGABLE PRAXIS 2026 (REQUERIMIENTO CLIENTE) ──────── -->
+    <section class="catalog-downloads-section">
+        <div class="downloads-container">
+            <div class="downloads-header">
+                <span class="downloads-badge">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="margin-right: 5px; vertical-align: -2px;">
+                        <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                        <polyline points="14 2 14 8 20 8"></polyline>
+                        <line x1="16" y1="13" x2="8" y2="13"></line>
+                        <line x1="16" y1="17" x2="8" y2="17"></line>
+                    </svg>
+                    DESCARGAS OFICIALES
+                </span>
+                <h2 class="downloads-title">Catálogos y Material Técnico Praxis 2026</h2>
+                <p class="downloads-desc">Documentación oficial para talleres mecánicos, refaccionarias, distribuidores y usuarios finales.</p>
+            </div>
+
+            <div class="downloads-grid">
+                <div *ngFor="let item of downloadableMaterials; let idx = index" class="download-card">
+                    <div class="card-number">0{{ idx + 1 }}</div>
+                    <div class="card-icon">
+                        <ng-container [ngSwitch]="item.iconId">
+                            <!-- Catalog icon -->
+                            <svg *ngSwitchCase="'catalog'" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path>
+                                <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path>
+                            </svg>
+                            <!-- Specs / Moto application icon -->
+                            <svg *ngSwitchCase="'specs'" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <circle cx="12" cy="12" r="10"></circle>
+                                <polyline points="12 6 12 12 14 14"></polyline>
+                                <path d="M16.2 7.8l2-2"></path>
+                                <path d="M7.8 7.8l-2-2"></path>
+                            </svg>
+                            <!-- Price tag icon -->
+                            <svg *ngSwitchCase="'prices'" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <line x1="12" y1="1" x2="12" y2="23"></line>
+                                <path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"></path>
+                            </svg>
+                            <!-- Marketing / Promo folder icon -->
+                            <svg *ngSwitchDefault width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path>
+                                <polyline points="3.27 6.96 12 12.01 20.73 6.96"></polyline>
+                                <line x1="12" y1="22.08" x2="12" y2="12"></line>
+                            </svg>
+                        </ng-container>
+                    </div>
+                    <h3 class="card-title">{{ item.title }}</h3>
+                    <p class="card-desc">{{ item.description }}</p>
+                    <div class="card-footer">
+                        <span class="card-tag">PDF • {{ item.badge }}</span>
+                        <a [href]="item.fileUrl"
+                           [download]="item.fileName"
+                           target="_blank"
+                           rel="noopener noreferrer"
+                           class="btn-download">
+                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                                <polyline points="7 10 12 15 17 10"></polyline>
+                                <line x1="12" y1="15" x2="12" y2="3"></line>
+                            </svg>
+                            <span>Descargar</span>
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Floating WhatsApp CTA Button (Oficial Praxis 444-194-65-02) -->
+    <a [href]="whatsappUrl"
+       target="_blank"
+       rel="noopener noreferrer"
+       class="catalog-floating-whatsapp"
+       aria-label="Atención por WhatsApp Praxis Oficial"
+       title="¿Dudas sobre llantas? Chatea con un asesor Praxis (444 194 65 02)">
+        <div class="whatsapp-pulse"></div>
+        <svg class="whatsapp-icon" width="28" height="28" viewBox="0 0 24 24" fill="currentColor">
+            <path d="M12.031 6.172c-3.181 0-5.767 2.586-5.768 5.766-.001 1.298.38 2.27 1.019 3.287l-.711 2.598 2.669-.699c.983.538 1.834.814 2.79.814 3.18 0 5.766-2.586 5.767-5.766.001-3.18-2.585-5.766-5.766-5.766zm9.969 5.766c0 5.508-4.467 9.975-9.975 9.975-1.745 0-3.385-.45-4.819-1.239l-5.206 1.365 1.391-5.077c-.879-1.488-1.391-3.23-1.391-5.093 0-5.509 4.467-9.975 9.975-9.975s9.975 4.466 9.975 9.975z"/>
+        </svg>
+        <span class="whatsapp-label">{{ whatsappFloatingLabel }}</span>
+    </a>
+
 </div>

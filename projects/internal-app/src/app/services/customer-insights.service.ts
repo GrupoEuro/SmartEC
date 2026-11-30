@@ -43,43 +43,65 @@ export interface InsightsData {
 })
 export class CustomerInsightsService {
     private firestore = inject(Firestore);
+    private cachedInsights: InsightsData | null = null;
+    private lastFetchTime = 0;
+    private readonly CACHE_TTL_MS = 5 * 60 * 1000; // 5 minute TTL cache
 
-    getInsights(): Observable<InsightsData> {
-        return from(this.calculateInsights());
+    getInsights(forceRefresh = false, daysBack = 180): Observable<InsightsData> {
+        if (!forceRefresh && this.cachedInsights && (Date.now() - this.lastFetchTime < this.CACHE_TTL_MS)) {
+            return from(Promise.resolve(this.cachedInsights));
+        }
+        return from(this.calculateInsights(daysBack));
     }
 
-    private async calculateInsights(): Promise<InsightsData> {
-        // 1. Fetch ALL completed orders
-        // Note: In a real massive scale app, this would be a BigQuery job. 
-        // For now, Firestore client-side aggregation is acceptable for < 10k orders.
+    invalidateCache(): void {
+        this.cachedInsights = null;
+        this.lastFetchTime = 0;
+    }
+
+    private async calculateInsights(daysBack = 180): Promise<InsightsData> {
+        // Date-bounded query (default last 180 days) to prevent full-collection scans
+        const cutoffDate = new Date();
+        cutoffDate.setDate(cutoffDate.getDate() - daysBack);
+        cutoffDate.setHours(0, 0, 0, 0);
+
         const ordersRef = collection(this.firestore, 'orders');
-        const q = query(ordersRef, where('status', 'in', ['processing', 'shipped', 'delivered', 'completed']));
+        const q = query(
+            ordersRef,
+            where('createdAt', '>=', Timestamp.fromDate(cutoffDate))
+        );
         const snapshot = await getDocs(q);
 
         const customerMap = new Map<string, {
             orders: any[],
             name: string,
-            email: string
+            email: string,
+            acquisitionChannel?: any
         }>();
 
         // 2. Group by Customer
         snapshot.docs.forEach(doc => {
             const data = doc.data();
-            const uid = data['userId'] || data['customer']?.email || 'anonymous';
+            if (data['status'] === 'cancelled') return;
+
+            const email = data['customer']?.email || data['userEmail'] || data['buyer']?.email;
+            const phone = data['customer']?.phone || data['customerPhone'] || data['buyer']?.phone;
+            const uid = data['userId'] || email || phone || (data['buyer']?.id ? `meli:${data['buyer'].id}` : 'anonymous');
 
             // Skip anonymous/guest for deep CRM if they don't have tracking
-            if (uid === 'anonymous' && !data['customer']?.email) return;
+            if (uid === 'anonymous' && !email && !phone) return;
 
             const entry = customerMap.get(uid) || {
                 orders: [] as any[],
-                name: data['customer']?.name || 'Unknown',
-                email: data['customer']?.email || 'No Email',
-                acquisitionChannel: data['customer']?.acquisitionChannel || 'UNKNOWN'
+                name: data['customer']?.name || data['userName'] || data['customerName'] || data['buyer']?.nickname || email || 'Cliente',
+                email: email || phone || 'Sin correo',
+                acquisitionChannel: data['customer']?.acquisitionChannel || data['sourceChannel']?.toUpperCase() || 'UNKNOWN'
             };
 
+            const rawCreated = data['createdAt'];
             entry.orders.push({
                 ...data,
-                createdAt: data['createdAt']?.toDate() || new Date()
+                createdAt: rawCreated?.toDate ? rawCreated.toDate() : new Date(rawCreated || Date.now())
             });
 
             customerMap.set(uid, entry);
@@ -159,14 +181,19 @@ export class CustomerInsightsService {
         const totalCLV = profiles.reduce((sum, p) => sum + p.totalSpent, 0);
         const atRiskValue = profiles.filter(p => p.segment === 'At Risk').reduce((sum, p) => sum + (p.averageOrderValue * 2), 0); // Projected loss
 
-        return {
+        const result: InsightsData = {
             profiles: profiles.sort((a, b) => b.totalSpent - a.totalSpent),
             cohorts: cohorts.sort((a, b) => a.month.localeCompare(b.month)),
             totalCLV,
             avgCLV: profiles.length ? totalCLV / profiles.length : 0,
-            churnRate: (profiles.filter(p => p.segment === 'Lost').length / profiles.length) * 100,
+            churnRate: profiles.length ? (profiles.filter(p => p.segment === 'Lost').length / profiles.length) * 100 : 0,
             atRiskValue
         };
+
+        this.cachedInsights = result;
+        this.lastFetchTime = Date.now();
+
+        return result;
     }
 
     private buildCohorts(profiles: CustomerProfile[], customerMap: Map<string, any>): Cohort[] {

@@ -1,17 +1,24 @@
 .order-priority-card {
-    background: #27272a;
-    border-radius: 12px;
-    box-shadow: 0 4px 6px rgba(0, 0, 0, 0.3);
-    overflow: hidden;
-    border: 1px solid #3f3f46;
+    background: rgba(17, 24, 39, 0.75) !important;
+    backdrop-filter: blur(12px) !important;
+    border-radius: 16px !important;
+    box-shadow: 0 8px 30px rgba(0, 0, 0, 0.25) !important;
+    overflow: hidden !important;
+    border: 1px solid rgba(255, 255, 255, 0.08) !important;
+    transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1) !important;
+    height: 100% !important;
+}
+
+.order-priority-card:hover {
+    border-color: rgba(255, 255, 255, 0.15) !important;
+    box-shadow: 0 12px 35px rgba(0, 0, 0, 0.35) !important;
 }
 
 .card-header {
-    background: linear-gradient(135deg, rgba(250, 112, 154, 0.8) 0%, rgba(254, 225, 64, 0.8) 100%);
-    backdrop-filter: blur(10px);
-    color: #1f2937;
-    padding: 1rem 1.25rem;
-    border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+    background: rgba(245, 158, 11, 0.12) !important;
+    border-bottom: 1px solid rgba(245, 158, 11, 0.2) !important;
+    color: #f8fafc !important;
+    padding: 1rem 1.25rem !important;
 }
 
 .header-content {
@@ -21,18 +28,17 @@
 }
 
 .card-title {
-    margin: 0;
-    font-size: 1.125rem;
-    font-weight: 600;
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
-    color: white;
-    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
+    margin: 0 !important;
+    font-size: 1rem !important;
+    font-weight: 700 !important;
+    display: flex !important;
+    align-items: center !important;
+    gap: 0.5rem !important;
+    color: #fef3c7 !important;
 }
 
 .card-body {
-    padding: 1.25rem;
+    padding: 1.25rem !important;
 }
 
 /* Loading State */
@@ -51,10 +57,10 @@
 
 /* Priority Form */
 .priority-form {
-    background: #18181b;
-    border-radius: 8px;
+    background: rgba(15, 23, 42, 0.5);
+    border-radius: 12px;
     padding: 1rem;
-    border: 2px dashed #3f3f46;
+    border: 1px dashed rgba(255, 255, 255, 0.1);
 }
 
 .form-group {
@@ -63,34 +69,34 @@
 
 .form-group label {
     display: block;
-    margin-bottom: 0.5rem;
+    margin-bottom: 0.4rem;
     font-weight: 600;
-    color: #d4d4d8;
-    font-size: 0.875rem;
+    color: #cbd5e1;
+    font-size: 0.8rem;
 }
 
 .form-control {
     width: 100%;
     padding: 0.6rem 0.75rem;
     font-size: 0.875rem;
-    background-color: #27272a;
-    border: 1px solid #3f3f46;
-    color: #e4e4e7;
-    border-radius: 6px;
+    background: rgba(15, 23, 42, 0.6) !important;
+    border: 1px solid rgba(255, 255, 255, 0.12) !important;
+    color: #f8fafc !important;
+    border-radius: 10px !important;
     transition: all 0.2s ease;
 }
 
 .form-control:focus {
-    border-color: #fa709a;
+    border-color: #f59e0b !important;
     outline: 0;
-    box-shadow: 0 0 0 2px rgba(250, 112, 154, 0.25);
+    box-shadow: 0 0 0 2px rgba(245, 158, 11, 0.25) !important;
 }
 
 /* Priority Display */
 .priority-display {
     display: flex;
     flex-direction: column;
-    gap: 1.5rem;
+    gap: 1.25rem;
 }
 
 /* Priority Badge */

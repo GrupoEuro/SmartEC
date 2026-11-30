@@ -20,7 +20,7 @@ import {
     DocumentData
 } from '@angular/fire/firestore';
 import { Storage, ref, uploadBytes, getDownloadURL, deleteObject } from '@angular/fire/storage';
-import { Observable, map, from } from 'rxjs';
+import { Observable, map, from, firstValueFrom } from 'rxjs';
 import { Product, ProductFilters, ProductSortBy } from '../models/catalog.model';
 
 @Injectable({
@@ -204,62 +204,76 @@ export class ProductService {
     }
 
     /**
-     * Legacy getProducts - Kept for Admin compatibility but redirects to optimized query if possible
-     * @deprecated Use getProductsPage for extensive lists
+     * Get all products as a LIVE real-time stream.
+     * Uses collectionData (wraps onSnapshot) so Firestore pushes updates automatically —
+     * no page refresh needed when products are created, updated or deactivated.
+     *
+     * @deprecated Use getProductsPage for paginated server-side queries in the admin.
      */
     getProducts(filters?: ProductFilters, sortBy: ProductSortBy = 'featured', limitCount?: number): Observable<Product[]> {
-        // If we have simple filters, we can try to optimize even this observable call
-        // But for full backward compatibility, we'll keep the "fetch all" behavior 
-        // ONLY if no specific optimization constraints are passed.
+        const constraints: QueryConstraint[] = [];
 
-        // For Admin use-cases (no filters usually), we still fetch all.
-        // But we should really warn about this.
+        if (limitCount) {
+            constraints.push(limit(limitCount));
+        }
 
-        return new Observable(observer => {
-            let q = query(this.productsCollection);
+        const q = constraints.length > 0
+            ? query(this.productsCollection, ...constraints)
+            : query(this.productsCollection);
 
-            // Apply basic limits if provided to prevent full DB dump
-            if (limitCount) {
-                q = query(this.productsCollection, limit(limitCount));
-            }
+        return collectionData(q, { idField: 'id' }).pipe(
+            map((rawProducts: any[]) => {
+                let products = rawProducts.map(p => this.mapProduct(p['id'], p));
 
-            getDocs(q).then(snapshot => {
-                const products: Product[] = [];
-                snapshot.forEach(doc => {
-                    products.push(this.mapProduct(doc.id, doc.data()));
-                });
+                // Always exclude explicitly deactivated products.
+                // Products without an 'active' field (legacy) are treated as active.
+                products = products.filter(p => p.active !== false);
 
-                // Client-side filtering logic
-                let filtered = products;
+                // Apply optional client-side filters
                 if (filters) {
-                    // Only show active products
-                    filtered = filtered.filter(p => p.active !== false);
-                    if (filters.categoryId) filtered = filtered.filter(p => p.categoryId === filters.categoryId);
-                    if (filters.brands) filtered = filtered.filter(p => filters.brands!.includes(p.brand));
-                    if (filters.minPrice) filtered = filtered.filter(p => p.price >= filters.minPrice!);
-                    if (filters.maxPrice) filtered = filtered.filter(p => p.price <= filters.maxPrice!);
+                    if (filters.categoryId)
+                        products = products.filter(p => p.categoryId === filters.categoryId);
+                    if (filters.brands?.length)
+                        products = products.filter(p => filters.brands!.includes(p.brand));
+                    if (filters.minPrice !== undefined && filters.minPrice > 0)
+                        products = products.filter(p => p.price >= filters.minPrice!);
+                    if (filters.maxPrice !== undefined && filters.maxPrice < 100000)
+                        products = products.filter(p => p.price <= filters.maxPrice!);
+                    if (filters.inStock)
+                        products = products.filter(p => p.inStock === true);
+                    if (filters.featured)
+                        products = products.filter(p => p.featured === true);
+                    if (filters.newArrival)
+                        products = products.filter(p => p.newArrival === true);
+                    if (filters.bestSeller)
+                        products = products.filter(p => p.bestSeller === true);
                     if (filters.searchQuery) {
-                        const q = filters.searchQuery.toLowerCase();
-                        filtered = filtered.filter(p =>
-                            p.name.en.toLowerCase().includes(q) ||
-                            p.brand.toLowerCase().includes(q)
+                        const sq = filters.searchQuery.toLowerCase();
+                        products = products.filter(p =>
+                            p.name.en.toLowerCase().includes(sq) ||
+                            p.name.es.toLowerCase().includes(sq) ||
+                            p.sku.toLowerCase().includes(sq) ||
+                            p.brand.toLowerCase().includes(sq)
                         );
                     }
                 }
 
-                // Sort
+                // Client-side sort
                 switch (sortBy) {
-                    case 'price-asc': filtered.sort((a, b) => a.price - b.price); break;
-                    case 'price-desc': filtered.sort((a, b) => b.price - a.price); break;
-                    case 'newest': filtered.sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime()); break;
-                    default: filtered.sort((a, b) => (b.featured ? 1 : -1) || b.createdAt.getTime() - a.createdAt.getTime());
+                    case 'price-asc':  products.sort((a, b) => a.price - b.price); break;
+                    case 'price-desc': products.sort((a, b) => b.price - a.price); break;
+                    case 'newest':     products.sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime()); break;
+                    default:           products.sort((a, b) =>
+                        (b.featured ? 1 : 0) - (a.featured ? 1 : 0) ||
+                        b.createdAt.getTime() - a.createdAt.getTime()
+                    );
                 }
 
-                observer.next(filtered);
-                observer.complete();
-            });
-        });
+                return products;
+            })
+        );
     }
+
 
     /**
      * Get active products only
@@ -404,9 +418,11 @@ export class ProductService {
                 updatedAt: Timestamp.now()
             };
 
-            // Deep cleanup: Remove undefined and null values recursively
+            // Deep cleanup: Remove both undefined and null values recursively.
+            // Null values add noise to Firestore docs and cause subtle rendering differences
+            // vs absent fields. Aligns with updateProduct's cleanData behavior.
             const cleanData = (obj: any): any => {
-                if (obj === undefined) return undefined; // Keep null, remove undefined
+                if (obj === null || obj === undefined) return undefined;
                 if (Array.isArray(obj)) return obj.map(item => cleanData(item)).filter(item => item !== undefined);
                 if (typeof obj === 'object' && obj !== null && obj.constructor === Object) {
                     const cleaned: any = {};
@@ -521,7 +537,7 @@ export class ProductService {
             updateData = cleanData(updateData) || {};
 
             // Get current product for image cleanup
-            const currentProduct = await this.getProductById(id).pipe(map(p => p)).toPromise();
+            const currentProduct = await firstValueFrom(this.getProductById(id));
 
             // Update main image if provided
             if (mainImage && currentProduct) {
@@ -564,7 +580,7 @@ export class ProductService {
     async deleteProduct(id: string): Promise<void> {
         try {
             // Get product to delete its images
-            const product = await this.getProductById(id).pipe(map(p => p)).toPromise();
+            const product = await firstValueFrom(this.getProductById(id));
 
             if (product) {
                 // Delete main image

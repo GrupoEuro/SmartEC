@@ -24,14 +24,14 @@
     <div class="login-right">
       <div class="right-inner">
         <h1>Admin Portal</h1>
-        <p class="subtitle">Secure access for staff and administrators.</p>
+        <p class="subtitle">Acceso seguro para personal y administradores.</p>
 
         <form [formGroup]="loginForm" (ngSubmit)="loginWithEmail()">
           <div class="form-group">
-            <input type="email" formControlName="email" placeholder="Email address">
+            <input type="email" formControlName="email" placeholder="Correo electrónico">
           </div>
           <div class="form-group pos-rel">
-            <input [type]="showPassword ? 'text' : 'password'" formControlName="password" placeholder="Enter your password">
+            <input [type]="showPassword ? 'text' : 'password'" formControlName="password" placeholder="Contraseña">
             <span class="material-icons toggle-pwd" (click)="togglePassword()">
               {{ showPassword ? 'visibility_off' : 'visibility' }}
             </span>
@@ -41,12 +41,12 @@
             <label class="checkbox-container">
               <input type="checkbox" checked>
               <span class="checkmark"></span>
-              Remember me
+              Recordarme
             </label>
-            <a href="#" class="forgot-link">Forgot password?</a>
+            <a href="#" class="forgot-link" (click)="handleForgotPassword($event)">¿Olvidaste tu contraseña?</a>
           </div>
 
-          <button type="submit" class="submit-btn" [disabled]="loginForm.invalid">Sign In</button>
+          <button type="submit" class="submit-btn" [disabled]="loginForm.invalid">Iniciar Sesión</button>
         </form>
 
         <div class="divider">

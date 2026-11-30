@@ -1,11 +1,8 @@
-/* Core Angular Material Theme (Required for MDC Structural Geometry) */
-@import '@angular/material/prebuilt-themes/indigo-pink.css';
-
-/* Angular Material Custom theme variables */
-@import 'styles/themes.css';
-
 /* Tailwind: utilities only — base & components removed to reduce initial CSS */
 @tailwind utilities;
+
+/* Theme variables */
+@import 'styles/themes.css';
 
 /* Global Styles & Variables */
 :root {

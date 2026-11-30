@@ -255,7 +255,7 @@ export class ProductFormComponent implements OnInit, CanComponentDeactivate {
             focusKeywords: [''],
 
             // Status & Publishing
-            publishStatus: ['draft'],
+            publishStatus: ['published'],
             visibility: ['public'],
             active: [true],
             enableScheduledPublish: [false],
@@ -266,6 +266,29 @@ export class ProductFormComponent implements OnInit, CanComponentDeactivate {
         this.productForm.get('productType')?.valueChanges.subscribe(type => {
             this.onProductTypeChange(type as ProductType);
         });
+
+        // ── Slug auto-generation ──────────────────────────────────────────────
+        // Auto-fills slug from Spanish name while user types (create mode only).
+        // Strips accents, lowercases and replaces non-alphanumeric chars with dashes.
+        // Once the user manually edits the slug field, auto-gen stops.
+        let slugManuallyEdited = false;
+        this.productForm.get('slug')?.valueChanges.subscribe(() => {
+            // Any programmatic setValue uses { emitEvent: false }, so this fires
+            // only on real user keystrokes — mark as manually edited.
+            slugManuallyEdited = true;
+        });
+        this.productForm.get('nameEs')?.valueChanges.subscribe((name: string) => {
+            if (!this.isEditing && !slugManuallyEdited && name) {
+                const slug = name
+                    .toLowerCase()
+                    .normalize('NFD')
+                    .replace(/[\u0300-\u036f]/g, '') // strip accents
+                    .replace(/[^a-z0-9]+/g, '-')     // non-alphanumeric → dash
+                    .replace(/^-|-$/g, '');           // trim leading/trailing dashes
+                this.productForm.get('slug')?.setValue(slug, { emitEvent: false });
+            }
+        });
+        // ──────────────────────────────────────────────────────────────────────
 
         // Initialize specifications for default product type
         this.buildSpecificationFields(this.selectedProductType);
@@ -723,17 +746,15 @@ export class ProductFormComponent implements OnInit, CanComponentDeactivate {
                 }
             } else {
                 const mainImage = this.productImages[0];
-                if (mainImage?.file) {
-                    const galleryImages = this.productImages.slice(1);
-                    await this.productService.createProduct(
-                        productData as any,
-                        mainImage.file,
-                        galleryImages.length > 0 ? galleryImages.map(img => img.file!).filter(f => f) : []
-                    );
-                } else {
-                    // No file to upload, use existing image URL
-                    // this.toast.success('Product created successfully!');
-                }
+                const galleryImages = this.productImages.slice(1);
+                const fileToUpload = mainImage?.file ? mainImage.file : undefined;
+                const galleryFiles = galleryImages.map(img => img.file!).filter(f => !!f);
+
+                await this.productService.createProduct(
+                    productData as any,
+                    fileToUpload,
+                    galleryFiles
+                );
                 this.toast.success('Product created successfully!');
             }
 

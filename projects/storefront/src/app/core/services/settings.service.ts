@@ -1,4 +1,5 @@
 import { Injectable, inject, Injector } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { Firestore, doc, getDoc, setDoc } from '@angular/fire/firestore';
 import { Observable, from, of } from 'rxjs';
 import { map, shareReplay, catchError } from 'rxjs/operators';
@@ -51,44 +52,59 @@ export interface WebsiteSettings {
         showPromoBanner: boolean;
         promoText: string;
         enableChatWidget: boolean;
+        whatsappFloatingLabel?: string;
+        whatsappDefaultMessage?: string;
+        whatsappProductMessage?: string;
+        whatsappCartMessage?: string;
+        institutionalVideoUrl?: string;
     };
     seo: {
         metaTitle: string;
         metaDescription: string;
         ogImage: string;
     };
+    returns?: {
+        enabled: boolean;
+        returnWindowDays: number;
+        cancellationWindowHours: number;
+        restockFeePercentage: number;
+        requirePhotoEvidence: boolean;
+        allowStoreDropoff: boolean;
+        warrantyWindowMonths: number;
+        policySummaryEs: string;
+    };
 }
 
 const DEFAULT_SETTINGS: WebsiteSettings = {
     general: {
         companyName: 'Importadora Euro',
-        phone: '+52 444 824 0757',
+        phone: '+52 444 194 6502',
         whatsapp: '+52 444 194 6502',
-        email: 'ventas@importadoraeuro.com',
-        address: 'San Luis Potosí, México',
+        email: 'hola@importadoraeuro.com',
+        address: 'Av. Salvador Nava Martínez No. 704-1, Col. Nuevo Paseo, C.P. 78328, San Luis Potosí, S.L.P.',
         logo: '',
         favicon: ''
     },
     social: {
-        facebook: 'https://facebook.com',
-        instagram: 'https://instagram.com',
-        linkedin: 'https://linkedin.com',
+        facebook: 'https://facebook.com/importadoraeuromx',
+        instagram: 'https://instagram.com/importadoraeuromx',
+        linkedin: '',
         twitter: '',
         youtube: '',
-        tiktok: '',
+        tiktok: 'https://www.tiktok.com/@importadoraeuromx',
         showFacebook: true,
         showInstagram: true,
-        showLinkedin: true,
+        showLinkedin: false,
         showTwitter: false,
         showYoutube: false,
-        showTiktok: false
+        showTiktok: true
     },
     businessHours: {
-        monday: { open: '09:00', close: '19:00', closed: false },
-        tuesday: { open: '09:00', close: '19:00', closed: false },
-        wednesday: { open: '09:00', close: '19:00', closed: false },
-        thursday: { open: '09:00', close: '19:00', closed: false },
-        friday: { open: '09:00', close: '19:00', closed: false },
+        monday: { open: '09:00', close: '18:00', closed: false },
+        tuesday: { open: '09:00', close: '18:00', closed: false },
+        wednesday: { open: '09:00', close: '18:00', closed: false },
+        thursday: { open: '09:00', close: '18:00', closed: false },
+        friday: { open: '09:00', close: '18:00', closed: false },
         saturday: { open: '09:00', close: '14:00', closed: false },
         sunday: { open: '00:00', close: '00:00', closed: true }
     },
@@ -96,12 +112,26 @@ const DEFAULT_SETTINGS: WebsiteSettings = {
         maintenanceMode: false,
         showPromoBanner: false,
         promoText: '',
-        enableChatWidget: true
+        enableChatWidget: true,
+        whatsappFloatingLabel: '¿Dudas? Escríbenos',
+        whatsappDefaultMessage: '¡Hola! Vi sus productos Praxis en la página web y me interesa conocer modelos y precios.',
+        whatsappProductMessage: '¡Hola! Estoy viendo el producto {{product}} y tengo una pregunta.',
+        whatsappCartMessage: '¡Hola! Tengo {{count}} producto(s) en mi carrito ({{items}}) y necesito ayuda.'
     },
     seo: {
-        metaTitle: '{{page_title}} | Importadora Eurollantas',
-        metaDescription: 'Importadora Euro: Distribuidor líder de llantas de motocicleta (Michelin, Praxis) y refacciones en México. Envíos nacionales y excelente servicio garantizado.',
+        metaTitle: '{{page_title}} | Importadora Euro',
+        metaDescription: 'Importadora Euro: Distribuidor oficial de llantas para motocicleta Praxis en México. Tecnología de alta resistencia 6PR, durabilidad superior y envíos a todo el país.',
         ogImage: 'https://tiendapraxis.web.app/assets/social-share.jpg'
+    },
+    returns: {
+        enabled: true,
+        returnWindowDays: 30,
+        cancellationWindowHours: 24,
+        restockFeePercentage: 10,
+        requirePhotoEvidence: true,
+        allowStoreDropoff: true,
+        warrantyWindowMonths: 12,
+        policySummaryEs: 'Aceptamos devoluciones dentro de los 30 días naturales posteriores a la entrega para llantas sin rodar ni montar. Para garantías por defecto de fábrica, se requiere código DOT e inspección técnica.'
     }
 };
 
@@ -133,7 +163,8 @@ export class SettingsService {
                     social: { ...DEFAULT_SETTINGS.social, ...data['social'] },
                     businessHours: { ...DEFAULT_SETTINGS.businessHours, ...data['businessHours'] },
                     features: { ...DEFAULT_SETTINGS.features, ...data['features'] },
-                    seo: { ...DEFAULT_SETTINGS.seo, ...data['seo'] }
+                    seo: { ...DEFAULT_SETTINGS.seo, ...data['seo'] },
+                    returns: { ...DEFAULT_SETTINGS.returns, ...(data['returns'] || {}) }
                 });
             } else {
                 observer.next(DEFAULT_SETTINGS);
@@ -145,6 +176,34 @@ export class SettingsService {
             observer.complete();
         });
     }).pipe(shareReplay(1));
+
+    readonly settings = toSignal(this.settings$, { initialValue: DEFAULT_SETTINGS });
+
+    /** Returns the normalized wa.me phone digits from live settings */
+    get whatsappPhone(): string {
+        return toWaPhone(this.settings().general.whatsapp) || '524441946502';
+    }
+
+    /** Returns the configured default WhatsApp prefilled message */
+    get whatsappDefaultMessage(): string {
+        return this.settings().features.whatsappDefaultMessage
+            || DEFAULT_SETTINGS.features.whatsappDefaultMessage!;
+    }
+
+    /** Returns the configured floating button label */
+    get whatsappFloatingLabel(): string {
+        return this.settings().features.whatsappFloatingLabel
+            || DEFAULT_SETTINGS.features.whatsappFloatingLabel!;
+    }
+
+    /** Returns the full wa.me URL using the configured number and default (or custom) message */
+    buildWhatsAppUrl(customMessage?: string): string {
+        const phone = this.whatsappPhone;
+        const msg   = (customMessage ?? this.whatsappDefaultMessage).trim();
+        return msg
+            ? `https://wa.me/${phone}?text=${encodeURIComponent(msg)}`
+            : `https://wa.me/${phone}`;
+    }
 
     async updateSettings(settings: Partial<WebsiteSettings>): Promise<void> {
         return setDoc(this.configDocRef, settings, { merge: true });

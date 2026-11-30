@@ -1,5 +1,13 @@
-import { Component, inject, OnInit, OnDestroy, signal } from '@angular/core';
+import { Component, inject, OnInit, OnDestroy, signal, computed } from '@angular/core';
 import { CommonModule } from '@angular/common';
+import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
+
+import { NgxExtendedPdfViewerModule, NgxExtendedPdfViewerService, pdfDefaultOptions } from 'ngx-extended-pdf-viewer';
+
+// Configure pdfjs to find its assets at the correct same-origin path.
+// angular.json copies ngx-extended-pdf-viewer assets to /assets/pdfjs/
+// This must be set BEFORE the viewer component initializes.
+pdfDefaultOptions.assetsFolder = 'assets/pdfjs';
 import { RouterModule, ActivatedRoute, Router } from '@angular/router';
 import { FormBuilder, ReactiveFormsModule, FormsModule } from '@angular/forms';
 import { TranslateModule } from '@ngx-translate/core';
@@ -17,8 +25,9 @@ import { AdminPageHeaderComponent } from '../../admin/shared/admin-page-header/a
 import { ConfirmDialogService } from '../../../core/services/confirm-dialog.service';
 import { ToastService } from '../../../core/services/toast.service';
 import { AuthService } from '../../../core/services/auth.service';
-import { Firestore, collection, query, where, getDocs } from '@angular/fire/firestore';
+import { Firestore, collection, query, where, getDocs, doc, updateDoc, serverTimestamp, arrayUnion } from '@angular/fire/firestore';
 import { PdfGenerationService } from '../../../core/services/pdf-generation.service';
+import { MeliSyncService } from '../../../core/services/meli-sync.service';
 
 import { TableDataSource } from '../../../core/utils/table-data-source';
 import { HelpContextButtonComponent } from '../../../shared/components/help-context-button/help-context-button.component';
@@ -33,7 +42,7 @@ type SortDirection = 'asc' | 'desc';
 @Component({
     selector: 'app-order-queue',
     standalone: true,
-    imports: [CommonModule, RouterModule, ReactiveFormsModule, FormsModule, TranslateModule, PaginationComponent, AdminPageHeaderComponent, HelpContextButtonComponent, AppIconComponent],
+    imports: [CommonModule, RouterModule, ReactiveFormsModule, FormsModule, TranslateModule, PaginationComponent, AdminPageHeaderComponent, HelpContextButtonComponent, AppIconComponent, NgxExtendedPdfViewerModule],
     templateUrl: './order-queue.component.html',
     styleUrls: ['./order-queue.component.css']
 })
@@ -50,8 +59,11 @@ export class OrderQueueComponent implements OnInit, OnDestroy {
     private toast = inject(ToastService);
     private firestore = inject(Firestore);
     private pdfService = inject(PdfGenerationService);
+    private meliSync = inject(MeliSyncService);
     private analyticsSvc = inject(MetricsAnalyticsService);
     private tf = inject(MetricsTimeframeService);
+    private pdfViewerService = inject(NgxExtendedPdfViewerService);
+    private sanitizer = inject(DomSanitizer);
 
     readonly dateRanges = DATE_RANGES;
     readonly selectedRange = this.tf.selected;
@@ -62,12 +74,13 @@ export class OrderQueueComponent implements OnInit, OnDestroy {
     isLoading = signal(true);
     selectedOrders = signal<Set<string>>(new Set());
     selectAll = false;
+    isPrintingBulkLabels = signal(false);
 
     // Table Data Source
     dataSource = new TableDataSource<Order>([], 10);
 
     // Filter state
-    statusFilter = signal<OrderStatus | 'all' | 'ghost'>('all');
+    statusFilter = signal<OrderStatus | 'all' | 'ghost' | 'paid' | 'refund_pending'>('all');
     searchControl = this.fb.control('');
     selectedPaymentStatus = '';
     selectedFulfillmentStatus = '';
@@ -91,12 +104,184 @@ export class OrderQueueComponent implements OnInit, OnDestroy {
     orderAssignments = signal<Map<string, OrderAssignment>>(new Map());
     showMyOrdersOnly = signal(false);
 
+    // ── Fulfillment Pipeline ──────────────────────────────────────────────────
+    // Pipeline tab that sits ABOVE the order table
+    // 'queue'   = normal operations order queue (existing table)
+    // 'envios'  = Almacén view — ALL orders ready to pack & ship
+    pipelineTab = signal<'queue' | 'envios'>('queue');
+
+    /**
+     * Returns true when a given order physically needs to be packed/shipped BY US.
+     * Covers all channels. EXCLUDES platform-fulfilled (MeLi Full, Amazon FBA).
+     *
+     * MeLi Status Reference (from meli-shared.ts / meli-webhook.ts):
+     *   meliShipStatus: 'pending' | 'handling' | 'ready_to_ship' | 'shipped' | 'delivered' | 'not_delivered' | 'cancelled'
+     *   meliSubstatus:  'ready_to_print' | 'printed' | 'in_hub' | 'out_for_delivery' | 'returning_to_sender' | 'back_in_stock'
+     *
+     *   MeLi maps:
+     *     handling / ready_to_ship  → internal 'processing' (WE still have the package)
+     *     shipped (carrier picked up) → internal 'shipped' (carrier has it, NOT our problem)
+     *     BUT: status='shipped' with meliShipStatus='ready_to_ship' = label printed, NOT dropped off yet
+     */
+    private getEnvioNeedsAction(o: Order): boolean {
+        const meliShipStatus = (o as any).meliShipStatus as string | null;
+        const payStatus = (o as any).paymentStatus as string;
+
+        // ― Skip platform-fulfilled (MeLi Full / Amazon FBA) — carrier/warehouse handles these
+        if (o.fulfillmentType === 'platform') return false;
+        // ― Skip terminal statuses
+        if (['delivered', 'cancelled', 'refunded', 'returned', 'not_delivered',
+             'pending_payment', 'payment_failed'].includes(o.status)) return false;
+
+        switch (o.sourceChannel) {
+            // ―― MeLi Classic (merchant-fulfilled) ──────────────────────────────
+            case 'mercadolibre':
+                if (o.fulfillmentType !== 'merchant') return false;
+                // status=processing → any meliShipStatus (pending | handling | ready_to_ship)
+                if (o.status === 'processing' || o.status === 'pending') return true;
+                // status=shipped BUT meliShipStatus=ready_to_ship|ready_for_pickup → label printed,
+                // carrier has NOT picked it up yet — still in our hands
+                if (o.status === 'shipped' &&
+                    (meliShipStatus === 'ready_to_ship' || meliShipStatus === 'ready_for_pickup')) return true;
+                return false;
+
+            // ―― Web / Storefront ───────────────────────────────────────────
+            // Web checkout: paid → needs picking/packing/shipping
+            //               processing → already moving, still needs physical shipment
+            case 'storefront':
+                return o.status === 'paid' || o.status === 'processing';
+
+            // ―― On Behalf (phone / WhatsApp / walk-in / B2B) ───────────────────
+            case 'on_behalf':
+                // processing = confirmed & ready to pick/pack/ship
+                if (o.status === 'processing') return true;
+                // pending with payment confirmed = needs to be moved to processing but still actionable
+                if (o.status === 'pending' && (payStatus === 'paid' || payStatus === 'approved')) return true;
+                return false;
+
+            // ―― Amazon MFN (merchant-fulfilled, WE ship) ─────────────────────
+            case 'amazon':
+                if (o.fulfillmentType !== 'merchant') return false;  // FBA = skip
+                return o.status === 'processing' || o.status === 'pending';
+
+            // ―― POS (walk-in, already delivered in-store) ──────────────────
+            case 'pos':
+                return false; // POS = handed to customer at counter, no shipping
+
+            default:
+                // Unknown channel: include if in actionable status
+                return o.status === 'processing' || o.status === 'paid';
+        }
+    }
+
+    /**
+     * Groups an envio order by channel for section headers in the Envíos Pendientes view.
+     * Returns a canonical group key.
+     */
+    getEnvioChannelGroup(o: Order): 'MELI_CLASSIC' | 'WEB' | 'ON_BEHALF' | 'AMAZON_MFN' | 'OTHER' {
+        if (o.sourceChannel === 'mercadolibre' && o.fulfillmentType === 'merchant') return 'MELI_CLASSIC';
+        if (o.sourceChannel === 'storefront') return 'WEB';
+        if (o.sourceChannel === 'on_behalf') return 'ON_BEHALF';
+        if (o.sourceChannel === 'amazon' && o.fulfillmentType === 'merchant') return 'AMAZON_MFN';
+        return 'OTHER';
+    }
+
+    /**
+     * All orders that physically need to be packed and shipped by our team.
+     * Sorted: overdue first, then by nativeSla / createdAt.
+     */
+    pendingShipments = computed(() =>
+        this.orders()
+            .filter(o => !this.GHOST_STATUSES.includes(o.status) && this.getEnvioNeedsAction(o))
+            .sort((a, b) => {
+                // Overdue always floats to top
+                if (a.isOverdue && !b.isOverdue) return -1;
+                if (!a.isOverdue && b.isOverdue) return 1;
+                // Then sort by SLA / createdAt
+                const aDate = (a as any).nativeSla
+                    ? new Date((a as any).nativeSla).getTime()
+                    : this.getJsDate(a.createdAt).getTime();
+                const bDate = (b as any).nativeSla
+                    ? new Date((b as any).nativeSla).getTime()
+                    : this.getJsDate(b.createdAt).getTime();
+                return aDate - bDate;
+            })
+    );
+
+    /** Per-channel breakdown counts for the summary bar in Envíos Pendientes. */
+    channelGroupCounts = computed(() => {
+        const all = this.pendingShipments();
+        return {
+            MELI_CLASSIC: all.filter(o => this.getEnvioChannelGroup(o) === 'MELI_CLASSIC').length,
+            WEB:          all.filter(o => this.getEnvioChannelGroup(o) === 'WEB').length,
+            ON_BEHALF:    all.filter(o => this.getEnvioChannelGroup(o) === 'ON_BEHALF').length,
+            AMAZON_MFN:   all.filter(o => this.getEnvioChannelGroup(o) === 'AMAZON_MFN').length,
+        };
+    });
+
+    /** Returns a human-readable label for the raw meliShipStatus field. */
+    getMeliShipStatusLabel(meliShipStatus: string | null | undefined): string {
+        const map: Record<string, string> = {
+            'pending':          'Pendiente MeLi',
+            'handling':         'En Preparación',
+            'ready_to_ship':    'Guía Lista — Drop Off',
+            'ready_for_pickup': 'Listo para Recolección',
+            'shipped':          'Recogido por Carrier',
+            'delivered':        'Entregado',
+            'not_delivered':    'No Entregado',
+            'cancelled':        'Cancelado MeLi',
+        };
+        return meliShipStatus ? (map[meliShipStatus] || meliShipStatus) : '—';
+    }
+
+    /** Tracks which orders are currently being confirmed (loading state) */
+    isConfirmingDispatch = signal<Set<string>>(new Set());
+
+    /** Mark a MeLi Classic order as shipped — called by Almacén after physical drop-off */
+    async confirmDispatch(order: Order) {
+        if (!order.id) return;
+
+        // Set loading state
+        const loading = new Set(this.isConfirmingDispatch());
+        loading.add(order.id);
+        this.isConfirmingDispatch.set(loading);
+
+        try {
+            const orderRef = doc(this.firestore, 'orders', order.id);
+            await updateDoc(orderRef, {
+                status: 'shipped',
+                shippedAt: serverTimestamp(),
+                updatedAt: serverTimestamp(),
+                history: arrayUnion({
+                    status: 'shipped',
+                    timestamp: new Date(),
+                    note: 'Entregado en punto de envío — confirmado por almacén',
+                    updatedBy: this.currentUserName() || 'Almacén',
+                    action: 'status_change'
+                })
+            });
+            this.toast.success(`✅ Orden ${order.orderNumber} marcada como enviada`);
+        } catch (err: any) {
+            console.error('[confirmDispatch] Error:', err);
+            this.toast.error(`Error al confirmar envío: ${err.message || err}`);
+        } finally {
+            const done = new Set(this.isConfirmingDispatch());
+            done.delete(order.id!);
+            this.isConfirmingDispatch.set(done);
+        }
+    }
+
+    isDispatchConfirming(orderId: string): boolean {
+        return this.isConfirmingDispatch().has(orderId);
+    }
+
     // Status tabs with counts
     statusTabs = signal([
         { id: 'all' as const,            label: 'OPERATIONS.ORDERS.STATUS.ALL',              icon: 'clipboard-list', count: 0 },
         { id: 'my-orders' as const,      label: 'OPERATIONS.ORDERS.MY_ORDERS',               icon: 'user',           count: 0 },
         { id: 'unassigned' as const,     label: 'OPERATIONS.ORDERS.UNASSIGNED',              icon: 'pin',            count: 0 }
     ]);
+
 
     /** Ghost statuses excluded from queue by default (abandoned checkouts & failed payments) */
     readonly GHOST_STATUSES: OrderStatus[] = ['pending_payment', 'payment_failed'];
@@ -133,7 +318,7 @@ export class OrderQueueComponent implements OnInit, OnDestroy {
         this.route.queryParams.subscribe((params: any) => {
             if (params['status']) {
                 const status = params['status'].toLowerCase();
-                if (['pending', 'processing', 'shipped', 'delivered', 'cancelled', 'refunded', 'returned', 'all'].includes(status)) {
+                if (['pending', 'processing', 'shipped', 'delivered', 'cancelled', 'refunded', 'returned', 'paid', 'refund_pending', 'not_delivered', 'all'].includes(status)) {
                     this.statusFilter.set(status as any);
                 } else if (['my-orders', 'unassigned'].includes(status)) {
                     this.setFilter(status as any);
@@ -397,32 +582,47 @@ export class OrderQueueComponent implements OnInit, OnDestroy {
         const selected = Array.from(this.selectedOrders());
         if (selected.length === 0) return;
 
+        const selectedOrders = this.orders().filter(o => o.id && selected.includes(o.id));
+        if (selectedOrders.length === 0) {
+            this.toast.error('No se encontraron pedidos seleccionados');
+            return;
+        }
+
+        // Check if any selected orders are MercadoLibre orders with a shippingId
+        const selectedMeliOrders = selectedOrders.filter(o =>
+            o.sourceChannel === 'mercadolibre' &&
+            o.fulfillmentType !== 'platform' &&
+            ((o as any).shippingId || (o as any).meliShipmentId || (o as any).shipmentId || (o as any).shipping?.id)
+        );
+
+        // If the selection consists of MercadoLibre Classic orders (or includes them), open the official MeLi Guía viewer!
+        if (selectedMeliOrders.length > 0) {
+            this.printBulkMeliLabels();
+            return;
+        }
+
+        // If a single non-MeLi order is selected and already has a shippingLabelUrl (e.g. SkyDropX), open it directly
+        if (selectedOrders.length === 1 && selectedOrders[0].shippingLabelUrl) {
+            window.open(selectedOrders[0].shippingLabelUrl, '_blank');
+            return;
+        }
+
         const confirmed = await this.confirmDialog.confirm({
-            title: `Print packing slips for ${selected.length} orders?`,
-            message: 'This will open a print dialog with all selected packing slips.',
-            confirmText: 'Print',
+            title: `¿Imprimir hojas de empaque para ${selectedOrders.length} pedido(s)?`,
+            message: 'Se abrirá el diálogo de impresión con las hojas de empaque seleccionadas.',
+            confirmText: 'Imprimir',
             type: 'info'
         });
 
         if (!confirmed) return;
 
         try {
-            // Get full order objects for selected IDs
-            const selectedOrders = this.orders().filter(o => o.id && selected.includes(o.id));
-
-            if (selectedOrders.length === 0) {
-                this.toast.error('No orders found to print');
-                return;
-            }
-
-            // Generate bulk PDF
             const pdf = this.pdfService.generateBulkPackingSlips(selectedOrders);
             this.pdfService.printPdf(pdf);
-
-            this.toast.success(`Printing ${selectedOrders.length} packing slips`);
+            this.toast.success(`Imprimiendo ${selectedOrders.length} hoja(s) de empaque`);
         } catch (error) {
             console.error('Error printing packing slips:', error);
-            this.toast.error('Failed to generate packing slips');
+            this.toast.error('Error al generar las hojas de empaque');
         }
     }
 
@@ -567,10 +767,434 @@ export class OrderQueueComponent implements OnInit, OnDestroy {
         // Navigation handled by routerLink
     }
 
+    // Modal state for embedded Shipping Label viewer
+    activeLabelModal = signal<{
+        orderNumber: string;
+        orderNumbers?: string[];
+        shippingId: string;
+        shippingIds?: string[];
+        base64Src: string | null;
+        blobUrl: string | null;
+        safeBlobUrl: SafeResourceUrl | null;
+        zplText: string | null;
+        format: 'pdf' | 'zpl2';
+        fromCache?: boolean;
+    } | null>(null);
+    isLoadingModalLabel = signal<boolean>(false);
+
+    private createPdfBlobUrls(base64: string): { blobUrl: string; safeBlobUrl: SafeResourceUrl } {
+        const bytes = atob(base64);
+        const arr = new Uint8Array(bytes.length);
+        for (let i = 0; i < bytes.length; i++) {
+            arr[i] = bytes.charCodeAt(i);
+        }
+        const blob = new Blob([arr], { type: 'application/pdf' });
+        const blobUrl = URL.createObjectURL(blob);
+        const safeBlobUrl = this.sanitizer.bypassSecurityTrustResourceUrl(blobUrl);
+        return { blobUrl, safeBlobUrl };
+    }
+
+    // ── Activity Timeline (Historial de Eventos) ──────────────────────────────
+    /** Which order card has its event history expanded */
+    expandedOrderId = signal<string | null>(null);
+
+    toggleOrderHistory(orderId: string) {
+        this.expandedOrderId.update(current => current === orderId ? null : orderId);
+    }
+
+    /** Returns statusHistory sorted newest-first for display */
+    getSortedHistory(order: any): any[] {
+        const history: any[] = order?.statusHistory ?? [];
+        return [...history].sort((a, b) => {
+            const tsA = a.ts?.toMillis?.() ?? (a.ts instanceof Date ? a.ts.getTime() : 0);
+            const tsB = b.ts?.toMillis?.() ?? (b.ts instanceof Date ? b.ts.getTime() : 0);
+            return tsB - tsA; // newest first
+        });
+    }
+
+    /** True if this event represents a label printed directly on the MeLi platform */
+    isExternalPrintEvent(event: any): boolean {
+        return event?.actor === 'meli_platform' &&
+               event?.meliSubstatus === 'printed' &&
+               (event?.note as string)?.includes('plataforma MeLi');
+    }
+
+    /** Maps an event to a Lucide icon name */
+    getEventIcon(event: any): string {
+        if (this.isExternalPrintEvent(event)) return 'alert-triangle';
+        const topic: string = event?.topic ?? '';
+        const source: string = event?.source ?? '';
+        if (topic === 'label_download' || topic === 'label_print') return 'printer';
+        if (topic === 'acknowledged') return 'user-check';
+        if (topic === 'orders_v2') return 'shopping-bag';
+        if (event?.meliShipStatus === 'delivered') return 'check-circle';
+        if (event?.meliShipStatus === 'shipped') return 'truck';
+        if (event?.meliShipStatus === 'not_delivered') return 'x-circle';
+        if (source === 'meli_api_poll') return 'refresh-cw';
+        return 'activity';
+    }
+
+    /** Returns a human-readable label for the event source badge */
+    getEventSourceLabel(source: string, isExternal: boolean): string {
+        if (isExternal) return '⚠ MeLi Platform';
+        const map: Record<string, string> = {
+            'meli_webhook':  'MeLi Webhook',
+            'internal_app':  'App Interna',
+            'meli_api_poll': 'Poll 15min',
+            'manual':        'Manual',
+        };
+        return map[source] ?? source;
+    }
+
+    /** Formats a Firestore Timestamp or Date to a localized date/time string */
+    formatEventTs(ts: any): string {
+        if (!ts) return '—';
+        const date: Date = ts?.toDate?.() ?? (ts instanceof Date ? ts : new Date(ts));
+        if (isNaN(date.getTime())) return '—';
+        return date.toLocaleString('es-MX', {
+            day: '2-digit', month: 'short',
+            hour: '2-digit', minute: '2-digit',
+            hour12: true,
+        });
+    }
+
+    // ── ZPL2 Preview (via Labelary API — ZPL → PNG) ───────────────────────────
+    zplPreviewBase64 = signal<string | null>(null);
+    isLoadingZplPreview = signal(false);
+    zplPreviewError = signal<string | null>(null);
+
+    /** Convert ZPL2 text to a PNG image via the meliRenderZplPreview Cloud Function
+     *  (server-side Labelary proxy — avoids browser CSP/CORS restrictions entirely). */
+    async renderZplPreview(zplText: string) {
+        this.isLoadingZplPreview.set(true);
+        this.zplPreviewBase64.set(null);
+        this.zplPreviewError.set(null);
+        try {
+            const base64Png = await this.meliSync.renderZplPreview(zplText);
+            this.zplPreviewBase64.set(base64Png);
+        } catch (err: any) {
+            console.warn('[ZPL Preview] Cloud Function error:', err?.message ?? err);
+            this.zplPreviewError.set(err?.message ?? 'Error al renderizar vista previa');
+        } finally {
+            this.isLoadingZplPreview.set(false);
+        }
+    }
+
+
+    // Debug info shown in the modal to diagnose PDF rendering issues
+    pdfDebugInfo = signal<{
+        b64Length: number;
+        headerHex: string;
+        headerAscii: string;
+        isValidPdf: boolean;
+        pdfEvent: string;
+        pdfError: string;
+        workerUrl: string;
+        workerFetch: string;
+    } | null>(null);
+
+    useNativePdfIframe = signal<boolean>(false);
+
+    onPdfLoaded(event: any) {
+        console.log('[PDF Debug] pdfLoaded event:', event);
+        this.pdfDebugInfo.update(d => d ? { ...d, pdfEvent: 'LOADED ✔ — PDF rendered successfully!' } : d);
+    }
+
+    onPdfLoadingFailed(error: any) {
+        const msg = error?.message || error?.name || JSON.stringify(error) || 'Unknown error';
+        console.error('[PDF Debug] pdfLoadingFailed, switching to native iframe fallback:', error);
+        this.useNativePdfIframe.set(true);
+        this.pdfDebugInfo.update(d => d ? { ...d, pdfEvent: 'FAILED ✘', pdfError: msg } : d);
+    }
+
+
+    /** Open MercadoLibre shipping label in embedded Modal dialog */
+    openMeliLabelModal(order: Order, format: 'pdf' | 'zpl2' = 'pdf') {
+        const shippingId = (order as any)?.shippingId || (order as any)?.meliShipmentId || (order as any)?.shipmentId || (order as any)?.shipping?.id;
+        if (!shippingId) {
+            this.toast.error('No hay ID de envío disponible para esta orden.');
+            return;
+        }
+
+        // Revoke previous blobUrl if any
+        const prev = this.activeLabelModal()?.blobUrl;
+        if (prev) URL.revokeObjectURL(prev);
+        this.useNativePdfIframe.set(false);
+
+        const isCachedInStorage = !!((order as any)?.meliLabelCached || (order as any)?.labelAutoFetchedAt);
+
+        // Show modal immediately with loading state
+        this.activeLabelModal.set({
+            orderNumber: order.orderNumber,
+            orderNumbers: [order.orderNumber],
+            shippingId: String(shippingId),
+            shippingIds: [String(shippingId)],
+            base64Src: null,
+            blobUrl: null,
+            safeBlobUrl: null,
+            zplText: null,
+            format: format,
+            fromCache: isCachedInStorage
+        });
+        this.isLoadingModalLabel.set(true);
+
+        this.meliSync.getShippingLabel(String(shippingId), format).subscribe({
+            next: (res) => {
+                let blobUrl: string | null = null;
+                let safeBlobUrl: SafeResourceUrl | null = null;
+                if (format === 'pdf' && res.pdfBase64) {
+                    try {
+                        const urls = this.createPdfBlobUrls(res.pdfBase64);
+                        blobUrl = urls.blobUrl;
+                        safeBlobUrl = urls.safeBlobUrl;
+                    } catch (e) {
+                        console.error('[openMeliLabelModal] Error creating blob URL:', e);
+                    }
+                }
+
+                this.activeLabelModal.set({
+                    orderNumber: order.orderNumber,
+                    orderNumbers: [order.orderNumber],
+                    shippingId: String(shippingId),
+                    shippingIds: [String(shippingId)],
+                    base64Src: res.pdfBase64 || null,
+                    blobUrl,
+                    safeBlobUrl,
+                    zplText: res.zplText || null,
+                    format: format,
+                    fromCache: res.fromCache ?? isCachedInStorage
+                });
+                this.isLoadingModalLabel.set(false);
+
+                if (format === 'zpl2' && res.zplText) {
+                    this.renderZplPreview(res.zplText);
+                }
+
+                if (order.id && this.currentUserId()) {
+                    this.meliSync.stampLabelDownloaded(order.id, this.currentUserId()!).catch(() => {});
+                }
+            },
+            error: (err) => {
+                this.isLoadingModalLabel.set(false);
+                this.closeLabelModal();
+                console.error('Single MeLi label error:', err);
+                const msg = err?.message || '';
+                const isAlreadyDelivered = order.status === 'delivered' || (order as any)?.meliShipStatus === 'delivered' || msg.includes('status is delivered');
+                if (msg.includes('GUIA_BLOQUEADA_CFDI')) {
+                    this.toast.error('⚠️ Guía bloqueada: Mercado Libre requiere cargar la factura CFDI primero.');
+                } else if (isAlreadyDelivered) {
+                    this.toast.warning('📦 Este pedido ya fue ENTREGADO anteriormente y Mercado Libre cerró la descarga de la guía (pedido previo al sistema de archivo automático).');
+                    this.loadOrders();
+                } else if (msg.includes('GUIA_YA_ENVIADA') || msg.includes('status is shipped')) {
+                    this.toast.warning('🚚 Este pedido ya fue entregado al transportista en Mercado Libre. Estado actualizado automáticamente a ENVIADO.');
+                    this.loadOrders();
+                } else if (msg.includes('GUIA_EN_PREPARACION') || msg.includes('status is handling') || msg.includes('status is pending')) {
+                    this.toast.warning('⏳ Mercado Libre aún está generando o liberando la guía para este envío (En preparación).');
+                } else {
+                    this.toast.error('Error al obtener la guía de Mercado Libre: ' + msg);
+                }
+            }
+        });
+    }
+
+    openPdfInNewTab() {
+        const current = this.activeLabelModal();
+        if (!current) return;
+
+        if (current.blobUrl) {
+            const win = window.open(current.blobUrl, '_blank');
+            if (!win) {
+                this.toast.error('El navegador bloqueó la ventana emergente. Permite popups para este sitio.');
+            }
+            return;
+        }
+
+        if (!current.base64Src) return;
+        const { blobUrl } = this.createPdfBlobUrls(current.base64Src);
+        window.open(blobUrl, '_blank');
+    }
+
+    switchModalFormat(format: 'pdf' | 'zpl2') {
+        const current = this.activeLabelModal();
+        if (!current) return;
+
+        if (format === 'zpl2') {
+            this.zplPreviewBase64.set(null);
+            this.zplPreviewError.set(null);
+        }
+
+        const shippingIds = current.shippingIds && current.shippingIds.length > 0
+            ? current.shippingIds
+            : [current.shippingId];
+
+        this.activeLabelModal.update(m => m ? { ...m, format } : m);
+        this.isLoadingModalLabel.set(true);
+
+        this.meliSync.getShippingLabel(shippingIds, format).subscribe({
+            next: (res) => {
+                let blobUrl: string | null = null;
+                let safeBlobUrl: SafeResourceUrl | null = null;
+                if (format === 'pdf' && res.pdfBase64) {
+                    try {
+                        const urls = this.createPdfBlobUrls(res.pdfBase64);
+                        blobUrl = urls.blobUrl;
+                        safeBlobUrl = urls.safeBlobUrl;
+                    } catch (e) {
+                        console.error('[switchModalFormat] Error creating blob URL:', e);
+                    }
+                }
+
+                this.activeLabelModal.set({
+                    orderNumber: current.orderNumber,
+                    orderNumbers: current.orderNumbers,
+                    shippingId: current.shippingId,
+                    shippingIds,
+                    base64Src: res.pdfBase64 || null,
+                    blobUrl,
+                    safeBlobUrl,
+                    zplText: res.zplText || null,
+                    format,
+                    fromCache: res.fromCache ?? current.fromCache,
+                });
+                this.isLoadingModalLabel.set(false);
+
+                if (format === 'zpl2' && res.zplText) {
+                    this.renderZplPreview(res.zplText);
+                }
+            },
+            error: (err) => {
+                this.isLoadingModalLabel.set(false);
+                console.error('[switchModalFormat] label fetch error:', err);
+                this.toast.error('Error al cambiar formato de guía');
+            }
+        });
+    }
+
+    /** Copy ZPL2 code to clipboard so it can be sent to a Zebra thermal printer */
+    async copyZplToClipboard() {
+        const zpl = this.activeLabelModal()?.zplText;
+        if (!zpl) return;
+        try {
+            await navigator.clipboard.writeText(zpl);
+            this.toast.success('📋 Código ZPL2 copiado al portapapeles');
+        } catch (err) {
+            console.error('[copyZpl] Clipboard error:', err);
+            this.toast.error('No se pudo copiar al portapapeles. Verifica los permisos del navegador.');
+        }
+    }
+
+    printModalPdf() {
+        const current = this.activeLabelModal();
+        if (!current?.base64Src && !current?.blobUrl) {
+            this.toast.error('No hay documento PDF disponible para imprimir');
+            return;
+        }
+
+        // First try printing directly from the embedded native PDF iframe
+        try {
+            const iframeEl = document.getElementById('meli-label-pdf-iframe') as HTMLIFrameElement | null;
+            if (iframeEl?.contentWindow) {
+                iframeEl.contentWindow.focus();
+                iframeEl.contentWindow.print();
+                this.toast.success('🖨 Diálogo de impresión enviado');
+                return;
+            }
+        } catch (err) {
+            console.warn('[Print] Direct iframe print fallback:', err);
+        }
+
+        // Fallback: open blobUrl in a new tab synchronously and print
+        if (current.blobUrl) {
+            const win = window.open(current.blobUrl, '_blank');
+            if (win) {
+                win.onload = () => win.print();
+                return;
+            }
+        }
+
+        try {
+            this.pdfViewerService.print();
+            this.toast.success('🖨 Diálogo de impresión enviado');
+        } catch (e: any) {
+            console.error('[Print] NgxExtendedPdfViewerService.print() failed:', e);
+            this.toast.error('Error al imprimir. Usa el botón de impresión dentro del visor de PDF.');
+        }
+    }
+
+    /** Builds the download filename prefixed with the sale folio (orderNumber) */
+    getModalDownloadFilename(ext: 'pdf' | 'zpl' = 'pdf'): string {
+        const current = this.activeLabelModal();
+        if (!current) return `guia_embarque.${ext}`;
+
+        const sanitize = (s: string) => String(s || '').trim().replace(/[^a-zA-Z0-9_-]/g, '_');
+
+        if (current.orderNumbers && current.orderNumbers.length > 1) {
+            const cleanFolios = current.orderNumbers.map(sanitize).filter(Boolean);
+            if (cleanFolios.length <= 3) {
+                return `${cleanFolios.join('_')}_guias.${ext}`;
+            }
+            return `${cleanFolios[0]}_y_${cleanFolios.length - 1}_mas_guias.${ext}`;
+        }
+
+        const folio = sanitize(current.orderNumbers?.[0] || current.orderNumber || current.shippingId);
+        return `${folio}_guia.${ext}`;
+    }
+
+    downloadModalFile() {
+        const current = this.activeLabelModal();
+        if (!current) return;
+
+        const base64 = current.base64Src;
+        if (current.format === 'pdf' && base64) {
+            const url = current.blobUrl || this.createPdfBlobUrls(base64).blobUrl;
+            const filename = this.getModalDownloadFilename('pdf');
+            const link = document.createElement('a');
+            link.href = url;
+            link.download = filename;
+            link.click();
+            this.toast.success(`📄 Guía descargada: ${filename}`);
+        } else if (current.format === 'zpl2' && current.zplText) {
+            const filename = this.getModalDownloadFilename('zpl');
+            const blob = new Blob([current.zplText], { type: 'text/plain;charset=utf-8' });
+            const link = document.createElement('a');
+            link.href = URL.createObjectURL(blob);
+            link.download = filename;
+            link.click();
+            this.toast.success(`📄 Guía descargada: ${filename}`);
+        }
+    }
+
+    closeLabelModal() {
+        const prev = this.activeLabelModal()?.blobUrl;
+        if (prev) URL.revokeObjectURL(prev);
+        this.useNativePdfIframe.set(false);
+        this.activeLabelModal.set(null);
+        this.isLoadingModalLabel.set(false);
+    }
+
+    getChannelBadgeConfig(channel: string): { label: string, icon: string, class: string } {
+        const configs: Record<string, { label: string, icon: string, class: string }> = {
+            'WEB':          { label: 'WEB', icon: 'globe', class: 'channel-web' },
+            'POS':          { label: 'POS', icon: 'credit-card', class: 'channel-pos' },
+            'ON_BEHALF':    { label: 'VENTA ASISTIDA', icon: 'phone', class: 'channel-on-behalf' },
+            'AMAZON_MFN':   { label: 'AMAZON MFN', icon: 'package', class: 'channel-amazon' },
+            'MELI_CLASSIC': { label: 'MELI CLASSIC', icon: 'truck', class: 'channel-meli-classic' },
+            'AMAZON_FBA':   { label: 'AMAZON FBA', icon: 'box', class: 'channel-amazon' },
+            'MELI_FULL':    { label: 'MELI FULL', icon: 'zap', class: 'channel-meli-full' }
+        };
+        return configs[channel] || { label: channel, icon: 'help-circle', class: 'channel-web' };
+    }
+
     printPackingSlip(orderId: string) {
         const order = this.orders().find(o => o.id === orderId);
         if (!order) {
             this.toast.error('Order not found');
+            return;
+        }
+
+        // If Mercado Libre merchant-fulfilled (Classic/Colecta), open official shipping label modal
+        if (order.sourceChannel === 'mercadolibre' && order.fulfillmentType !== 'platform') {
+            this.openMeliLabelModal(order, 'pdf');
             return;
         }
 
@@ -609,7 +1233,142 @@ export class OrderQueueComponent implements OnInit, OnDestroy {
         this.statusTabs.set(updatedTabs);
     }
 
-    // Utility
+    // ── Status Display Utilities ──────────────────────────────────────────────
+
+    /**
+     * Determina si el personal de almacén ya abrió o imprimió físicamente la etiqueta.
+     * Si la guía fue precargada en automático por el servidor, el subestado 'printed' en MeLi
+     * no significa que almacén ya la haya impreso, por lo que validamos labelDownloadedAt.
+     */
+    isMeliLabelHumanPrinted(order: any): boolean {
+        if (!order) return false;
+        if (order.labelDownloadedAt || order.labelPrintedExternallyAt) return true;
+        // Si la guía fue precargada por el servidor, el cambio a printed no fue hecho por almacén
+        if (order.meliLabelCached || order.labelAutoFetchedAt) return false;
+        return order.meliSubstatus === 'printed';
+    }
+
+    /**
+     * Indica si la guía de Mercado Libre Classic está disponible para consulta/impresión:
+     * - Siempre disponible si ya fue respaldada en Firebase Storage (meliLabelCached), incluso en pedidos enviados o entregados.
+     * - Para pedidos anteriores sin respaldo en Storage, solo mientras el envío siga activo (antes de entregado/enviado).
+     */
+    canConsultMeliGuia(order: any): boolean {
+        if (!order || order.sourceChannel !== 'mercadolibre' || order.fulfillmentType === 'platform') return false;
+        const hasShippingId = !!(order.shippingId || order.meliShipmentId || order.shipmentId || order.shipping?.id);
+        if (!hasShippingId) return false;
+        if (order.meliLabelCached || order.labelAutoFetchedAt) return true;
+        const s = (order.status || '').toLowerCase();
+        const ms = (order.meliShipStatus || '').toLowerCase();
+        const sub = (order.meliSubstatus || '').toLowerCase();
+        if (s === 'shipped' || s === 'delivered' || s === 'cancelled') return false;
+        if (ms === 'shipped' || ms === 'delivered' || ms === 'cancelled') return false;
+        if (sub === 'picked_up' || sub === 'in_hub' || sub === 'out_for_delivery') return false;
+        return true;
+    }
+
+    getHumanFulfillmentStatus(
+        status: string,
+        meliShipStatus?: string | null,
+        fulfillmentType?: string | null,
+        meliSubstatus?: string | null,
+        humanPrinted?: boolean
+    ): string {
+        if (!status) return 'Por Enviar';
+        const s = status.toLowerCase();
+        const isMeliFull = fulfillmentType === 'platform';
+
+        if (s === 'delivered' || s === 'completed' || meliShipStatus === 'delivered') return 'Entregado';
+        if (meliShipStatus === 'shipped' || meliSubstatus === 'picked_up' || meliSubstatus === 'in_hub') return 'En Ruta / Enviado';
+
+        if (s === 'shipped' || s === 'processing') {
+            if (meliShipStatus === 'ready_to_ship' || meliShipStatus === 'ready_for_pickup') {
+                if (isMeliFull) return 'Full — En Despacho';
+                // If humanPrinted is explicitly passed (from getDisplayStatus), use it to avoid prefetch whiplash
+                if (humanPrinted === false) return 'Imprimir Etiqueta';
+                if (humanPrinted === true) return 'Listo para Recolección';
+                // Fallback when called without order context
+                if (meliSubstatus === 'ready_to_print') return 'Imprimir Etiqueta';
+                return 'Listo para Recolección';
+            }
+            if (isMeliFull && meliShipStatus === 'handling') return 'Full — Preparando';
+            if (s === 'shipped') return 'En Ruta / Enviado';
+            return 'En Proceso';
+        }
+
+        if (s === 'in_transit') return 'En Ruta / Enviado';
+        if (s === 'pending' || s === 'unfulfilled') return 'Por Enviar';
+        if (s === 'not_delivered') return 'No Entregado';
+        if (s === 'cancelled') return 'Cancelado';
+        if (s === 'refunded') return 'Reembolsado';
+        if (s === 'returned') return 'Devuelto';
+        if (s === 'paid') return 'Pagado ✓';
+        if (s === 'pending_payment') return 'Esperando Pago';
+        if (s === 'payment_failed') return 'Pago Fallido';
+        if (s === 'refund_pending') return 'Reembolso Pendiente';
+        return status;
+    }
+
+    /** Convenience wrapper for template bindings — passes all fields including human-printed state. */
+    getDisplayStatus(order: Order): string {
+        return this.getHumanFulfillmentStatus(
+            order.status,
+            (order as any).meliShipStatus ?? null,
+            order.fulfillmentType ?? null,
+            (order as any).meliSubstatus ?? null,
+            this.isMeliLabelHumanPrinted(order)
+        );
+    }
+
+    /**
+     * Returns the CSS badge class for the queue table status column.
+     *
+     * MeLi Classic ready_to_ship:
+     *   - Not yet printed by warehouse staff → AMBER (action needed: print label first)
+     *   - Printed by warehouse staff → SKY/TEAL (drop off at carrier)
+     * MeLi Full ready_to_ship → INDIGO (informational, we do nothing)
+     */
+    getDisplayStatusClass(order: Order): string {
+        const meliShipStatus = (order as any).meliShipStatus as string | null;
+        const meliSubstatus = (order as any).meliSubstatus as string | null;
+        const s = order.status;
+        const isMeliFull = order.fulfillmentType === 'platform';
+
+        if (meliShipStatus === 'delivered') return this.getStatusBadgeClass('delivered');
+        if (meliShipStatus === 'shipped' || meliSubstatus === 'picked_up' || meliSubstatus === 'in_hub') {
+            return this.getStatusBadgeClass('shipped');
+        }
+
+        if (meliShipStatus === 'ready_to_ship' || meliShipStatus === 'ready_for_pickup') {
+            if (isMeliFull) return 'bg-indigo-900/30 text-indigo-300 border-indigo-700/50';
+            if (!this.isMeliLabelHumanPrinted(order)) {
+                return 'bg-amber-900/30 text-amber-300 border-amber-700/50';
+            }
+            return 'bg-sky-900/30 text-sky-300 border-sky-700/50';
+        }
+        return this.getStatusBadgeClass(s);
+    }
+
+
+    /**
+     * Determines which visual state an Envíos Pendientes card is in:
+     *  'overdue'     — past SLA deadline (show red)
+     *  'label_ready' — label is printed by warehouse staff (show sky/teal → just drop it off)
+     *  'needs_label' — still needs physical print / action (show amber)
+     */
+    getEnvioCardState(order: Order): 'needs_label' | 'label_ready' | 'overdue' {
+        if (order.isOverdue) return 'overdue';
+
+        if (order.sourceChannel === 'mercadolibre') {
+            if (this.isMeliLabelHumanPrinted(order)) return 'label_ready';
+            return 'needs_label';
+        }
+
+        // Web / On Behalf / Amazon MFN: if already has tracking number or shippingLabelUrl → ready
+        if (order.trackingNumber || order.shippingLabelUrl) return 'label_ready';
+        return 'needs_label';
+    }
+
     getStatusBadgeClass(status: OrderStatus): string {
         const classes: Record<OrderStatus, string> = {
             pending:         'bg-yellow-900/30 text-yellow-400 border-yellow-800/50',
@@ -619,6 +1378,7 @@ export class OrderQueueComponent implements OnInit, OnDestroy {
             cancelled:       'bg-red-900/30 text-red-400 border-red-800/50',
             refunded:        'bg-orange-900/30 text-orange-400 border-orange-800/50',
             returned:        'bg-red-900/30 text-red-400 border-red-800/50',
+            not_delivered:   'bg-rose-900/40 text-rose-300 border-rose-700/60',
             // Web checkout statuses
             pending_payment: 'bg-yellow-900/30 text-yellow-400 border-yellow-800/50',
             paid:            'bg-emerald-900/30 text-emerald-400 border-emerald-800/50',
@@ -628,24 +1388,75 @@ export class OrderQueueComponent implements OnInit, OnDestroy {
         return classes[status] || '';
     }
 
-    getChannelBadgeConfig(channel: string): { label: string, icon: string, class: string } {
-        const configs: Record<string, { label: string, icon: string, class: string }> = {
-            'WEB': { label: 'OPERATIONS.ORDERS.CHANNELS.WEB', icon: 'globe', class: 'channel-web' },
-            'POS': { label: 'OPERATIONS.ORDERS.CHANNELS.POS', icon: 'credit-card', class: 'channel-pos' },
-            'ON_BEHALF': { label: 'OPERATIONS.ORDERS.CHANNELS.PHONE', icon: 'phone', class: 'channel-on-behalf' },
-            'AMAZON_MFN': { label: 'OPERATIONS.ORDERS.CHANNELS.AMAZON_MFN', icon: 'package', class: 'channel-amazon' },
-            'MELI_CLASSIC': { label: 'OPERATIONS.ORDERS.CHANNELS.MELI_CLASSIC', icon: 'shopping-bag', class: 'channel-meli' },
-            'AMAZON_FBA': { label: 'OPERATIONS.ORDERS.CHANNELS.AMAZON_FBA', icon: 'box', class: 'channel-amazon' },
-            'MELI_FULL': { label: 'OPERATIONS.ORDERS.CHANNELS.MELI_FULL', icon: 'box', class: 'channel-meli' }
+    /**
+     * Returns a { label, cssClass } config for the MeLi Classic substatus micro-chip.
+     * Distinguishes between:
+     *  - Server-prefetched Guía waiting for human print ("⚡ Guía Lista · Por Imprimir")
+     *  - Human-printed Guía ready for carrier ("✓ Etiqueta OK")
+     */
+    getMeliSubstatusBadge(order: any): { label: string; cssClass: string } | null {
+        const sub: string | null = order?.meliSubstatus ?? null;
+        const shipStatus: string | null = order?.meliShipStatus ?? null;
+
+        // Only show for MeLi Classic orders (not Full)
+        if (order?.sourceChannel !== 'mercadolibre' || order?.fulfillmentType === 'platform') return null;
+
+        const isCached = !!(order?.meliLabelCached || order?.labelAutoFetchedAt);
+        const humanPrinted = this.isMeliLabelHumanPrinted(order);
+
+        if ((shipStatus === 'ready_to_ship' || shipStatus === 'ready_for_pickup') && sub !== 'picked_up' && sub !== 'in_hub') {
+            if (humanPrinted) {
+                return {
+                    label: isCached ? '⚡ Etiqueta OK' : 'Etiqueta OK',
+                    cssClass: 'bg-sky-500/15 text-sky-300 border-sky-500/30'
+                };
+            }
+            if (isCached) {
+                return {
+                    label: '⚡ Guía Lista · Por Imprimir',
+                    cssClass: 'bg-amber-500/15 text-amber-300 border-amber-500/30'
+                };
+            }
+            return {
+                label: 'Por Imprimir',
+                cssClass: 'bg-amber-500/15 text-amber-300 border-amber-500/30'
+            };
+        }
+
+        // shipped / in-transit / return phase
+        const map: Record<string, { label: string; cssClass: string }> = {
+            'picked_up':            { label: '🚚 Recolectado', cssClass: 'bg-purple-500/15 text-purple-300 border-purple-500/30' },
+            'in_hub':               { label: 'En Hub MeLi',   cssClass: 'bg-blue-500/15 text-blue-300 border-blue-500/30' },
+            'out_for_delivery':     { label: 'En Camino',     cssClass: 'bg-cyan-500/15 text-cyan-300 border-cyan-500/30' },
+            'returning_to_sender':  { label: '↩ Devolviendo', cssClass: 'bg-rose-500/20 text-rose-300 border-rose-500/40' },
+            'back_in_stock':        { label: '↩ Devuelto',    cssClass: 'bg-rose-500/20 text-rose-300 border-rose-500/40' },
         };
-        return configs[channel] || { label: channel, icon: 'help-circle', class: 'channel-web' };
+
+        if (sub && map[sub]) return map[sub];
+
+        if (shipStatus === 'handling') return { label: '⏳ Generando Guía', cssClass: 'bg-zinc-700/40 text-zinc-300 border-zinc-600/40' };
+        if (shipStatus === 'not_delivered') return { label: 'No Entregado', cssClass: 'bg-rose-500/20 text-rose-300 border-rose-500/40' };
+
+        return null;
     }
+
 
     formatDate(date: any): string {
         if (!date) return '';
         const d = this.getJsDate(date);
         return d.toLocaleDateString('es-MX', { year: 'numeric', month: 'short', day: 'numeric' });
     }
+
+    /** Returns date + time parts separately for two-line display in the table. */
+    formatDateTime(date: any): { date: string; time: string } {
+        if (!date) return { date: '—', time: '' };
+        const d = this.getJsDate(date);
+        return {
+            date: d.toLocaleDateString('es-MX', { day: '2-digit', month: 'short', year: 'numeric' }),
+            time: d.toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit', hour12: false })
+        };
+    }
+
 
     formatCurrency(amount: number): string {
         return new Intl.NumberFormat('es-MX', {
@@ -693,6 +1504,99 @@ export class OrderQueueComponent implements OnInit, OnDestroy {
             this.channelFilter() !== 'all' ||
             this.assignmentFilter() !== 'all'
         );
+    }
+
+    /** Bulk download PDF shipping labels for selected MercadoLibre orders */
+    printBulkMeliLabels() {
+        const selectedIds = Array.from(this.selectedOrders());
+        const selectedMeliOrders = this.orders().filter(o => 
+            selectedIds.includes(o.id!) && 
+            o.sourceChannel === 'mercadolibre' && 
+            ((o as any).shippingId || (o as any).meliShipmentId || (o as any).shipmentId || (o as any).shipping?.id)
+        );
+
+        if (selectedMeliOrders.length === 0) {
+            this.toast.warning('No hay órdenes de Mercado Libre seleccionadas que tengan guía disponible.');
+            return;
+        }
+
+        if (selectedMeliOrders.length === 1) {
+            this.openMeliLabelModal(selectedMeliOrders[0], 'pdf');
+            return;
+        }
+
+        const shippingIds = selectedMeliOrders.map(o => String((o as any).shippingId || (o as any).meliShipmentId || (o as any).shipmentId || (o as any).shipping?.id));
+        const orderNumbers = selectedMeliOrders.map(o => String(o.orderNumber || o.id || ''));
+        const labelTitle = `${selectedMeliOrders.length} Guías MeLi`;
+        const shippingSummary = shippingIds.join(', ');
+
+        const prev = this.activeLabelModal()?.blobUrl;
+        if (prev) URL.revokeObjectURL(prev);
+        this.useNativePdfIframe.set(false);
+
+        this.activeLabelModal.set({
+            orderNumber: labelTitle,
+            orderNumbers,
+            shippingId: shippingSummary,
+            shippingIds,
+            base64Src: null,
+            blobUrl: null,
+            safeBlobUrl: null,
+            zplText: null,
+            format: 'pdf'
+        });
+        this.isLoadingModalLabel.set(true);
+        this.isPrintingBulkLabels.set(true);
+
+        this.meliSync.getShippingLabel(shippingIds, 'pdf').subscribe({
+            next: (res) => {
+                let blobUrl: string | null = null;
+                let safeBlobUrl: SafeResourceUrl | null = null;
+                if (res.pdfBase64) {
+                    const urls = this.createPdfBlobUrls(res.pdfBase64);
+                    blobUrl = urls.blobUrl;
+                    safeBlobUrl = urls.safeBlobUrl;
+                }
+                this.activeLabelModal.set({
+                    orderNumber: labelTitle,
+                    orderNumbers,
+                    shippingId: shippingSummary,
+                    shippingIds,
+                    base64Src: res.pdfBase64 || null,
+                    blobUrl,
+                    safeBlobUrl,
+                    zplText: res.zplText || null,
+                    format: 'pdf'
+                });
+                this.isLoadingModalLabel.set(false);
+                this.toast.success(`📄 ${shippingIds.length} guías generadas listas para imprimir`);
+
+                if (this.currentUserId()) {
+                    for (const o of selectedMeliOrders) {
+                        if (o.id) {
+                            this.meliSync.stampLabelDownloaded(o.id, this.currentUserId()!).catch(() => {});
+                        }
+                    }
+                }
+            },
+            error: (err) => {
+                this.isLoadingModalLabel.set(false);
+                this.closeLabelModal();
+                console.error('Bulk MeLi label error:', err);
+                const msg = err?.message || '';
+                if (msg.includes('GUIA_BLOQUEADA_CFDI')) {
+                    this.toast.error('⚠️ Alguna de las guías está bloqueada requiriendo factura CFDI previa en Mercado Libre.');
+                } else if (msg.includes('GUIA_YA_ENVIADA') || msg.includes('status is shipped') || msg.includes('status is delivered')) {
+                    this.toast.warning('🚚 Los pedidos seleccionados ya fueron entregados al transportista en Mercado Libre. Estado actualizado automáticamente a ENVIADO.');
+                    this.loadOrders();
+                } else if (msg.includes('GUIA_EN_PREPARACION')) {
+                    this.toast.warning('⏳ Mercado Libre aún está generando o liberando la guía para estos envíos.');
+                } else {
+                    this.toast.error('Error al descargar lote de guías de MercadoLibre: ' + msg);
+                }
+            },
+            complete: () => this.isPrintingBulkLabels.set(false)
+        });
     }
 
 }

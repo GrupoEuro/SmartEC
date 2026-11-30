@@ -56,7 +56,7 @@ export class HomeComponent implements OnInit, OnDestroy {
       '@type': 'Organization',
       'name': 'Importadora Eurollantas',
       'url': 'https://importadoraeuro.com',
-      'logo': 'https://importadoraeuro.com/assets/images/euro-logo-new.png',
+      'logo': 'https://importadoraeuro.com/assets/images/euro-logo-new.webp',
       'description': 'Distribuidor líder de llantas Praxis para motocicleta en México. Envíos nacionales en 1-3 días hábiles.',
       'address': {
         '@type': 'PostalAddress',
@@ -72,8 +72,9 @@ export class HomeComponent implements OnInit, OnDestroy {
         'availableLanguage': 'Spanish'
       },
       'sameAs': [
-        'https://www.facebook.com/importadoraeuro',
-        'https://www.instagram.com/importadoraeuromx'
+        'https://facebook.com/importadoraeuromx',
+        'https://instagram.com/importadoraeuromx',
+        'https://www.tiktok.com/@importadoraeuromx'
       ]
     });
   }

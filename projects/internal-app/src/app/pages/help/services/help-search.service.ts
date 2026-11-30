@@ -21,32 +21,42 @@ export class HelpSearchService {
             this.glossaryService.getTerms()
         ]).pipe(
             map(([topics, terms]) => {
-                const q = (query || '').toLowerCase().trim();
+                const q = this.normalize(query);
 
-                if (!q) {
+                if (!q || q.length < 2) {
                     return { topics: [], terms: [] };
                 }
 
                 const filteredTopics = topics.filter(t =>
-                    t.title.toLowerCase().includes(q) ||
-                    t.description.toLowerCase().includes(q) ||
-                    t.category.toLowerCase().includes(q)
+                    this.normalize(t.title).includes(q) ||
+                    this.normalize(t.description).includes(q) ||
+                    this.normalize(t.categoryLabel).includes(q) ||
+                    (t.moduleNumber && this.normalize(t.moduleNumber).includes(q)) ||
+                    t.tags?.some(tag => this.normalize(tag).includes(q)) ||
+                    this.normalize(this.stripHtml(t.content)).includes(q)
                 );
 
                 const filteredTerms = terms.filter(t =>
-                    t.term.toLowerCase().includes(q) ||
-                    t.definition.toLowerCase().includes(q) ||
-                    t.tags?.some(tag => tag.toLowerCase().includes(q))
+                    this.normalize(t.term).includes(q) ||
+                    this.normalize(t.definition).includes(q) ||
+                    (t.acronym && this.normalize(t.acronym).includes(q)) ||
+                    t.tags?.some(tag => this.normalize(tag).includes(q))
                 );
-
-                // Zero-Result Tracking
-                if (filteredTopics.length === 0 && filteredTerms.length === 0) {
-                    // TODO: Connect to Analytics Service
-                    console.warn(`[Analytics] Search No-Results: "${q}"`);
-                }
 
                 return { topics: filteredTopics, terms: filteredTerms };
             })
         );
+    }
+
+    private normalize(text: string): string {
+        return (text || '')
+            .toLowerCase()
+            .normalize('NFD')
+            .replace(/[\u0300-\u036f]/g, '')
+            .trim();
+    }
+
+    private stripHtml(html: string): string {
+        return (html || '').replace(/<[^>]*>?/gm, ' ');
     }
 }

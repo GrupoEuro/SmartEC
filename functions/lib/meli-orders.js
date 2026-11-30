@@ -1,6 +1,6 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.meliGetShippingLabel = exports.testMeliApi = exports.meliSyncHistorical = exports.meliAnalyzeHistoricalSync = exports.meliBackfillShippingCosts = exports.meliSyncOrders = void 0;
+exports.meliRenderZplPreview = exports.meliGetShippingLabel = exports.testMeliApi = exports.meliSyncHistorical = exports.meliAnalyzeHistoricalSync = exports.meliBackfillShippingCosts = exports.meliSyncOrders = void 0;
 /**
  * meli-orders.ts
  * MercadoLibre order sync: meliSyncOrders, meliBackfillShippingCosts,
@@ -13,12 +13,106 @@ const meli_shared_1 = require("./meli-shared");
 // 4. Sync Orders (Callable)
 // Syncs orders from last sync date to now, using a date cursor for accuracy.
 exports.meliSyncOrders = functions.runWith({ timeoutSeconds: 120 }).https.onCall(async (data, context) => {
-    var _a, _b, _c, _d, _e;
+    var _a, _b, _c, _d, _e, _f, _g, _h, _j, _k, _l, _m, _o;
     if (!context.auth)
         throw new functions.https.HttpsError('unauthenticated', 'Must be logged in.');
+    // ── Fast-path: single order resync ────────────────────────────────────────
+    // Called from order detail "Re-sync MeLi" button with { firestoreOrderId: 'meli_...' }
+    const singleOrderId = (_a = data === null || data === void 0 ? void 0 : data.firestoreOrderId) !== null && _a !== void 0 ? _a : '';
+    if (singleOrderId) {
+        console.log(`[meliSyncOrders/resync] Single order fast-path for: ${singleOrderId}`);
+        try {
+            const fsRef = shared_1.db.collection('orders').doc(singleOrderId);
+            const fsSnap = await fsRef.get();
+            if (!fsSnap.exists) {
+                throw new functions.https.HttpsError('not-found', `Order "${singleOrderId}" not found`);
+            }
+            const fsData = fsSnap.data();
+            const meliOrderId = (_c = (_b = fsData.externalOrderId) !== null && _b !== void 0 ? _b : (fsData.orderNumber ? String(fsData.orderNumber).replace(/^ML-/i, '') : null)) !== null && _c !== void 0 ? _c : null;
+            if (!meliOrderId) {
+                throw new functions.https.HttpsError('failed-precondition', `No MeLi order ID on document "${singleOrderId}". Fields: externalOrderId=${fsData.externalOrderId}, orderNumber=${fsData.orderNumber}`);
+            }
+            console.log(`[meliSyncOrders/resync] MeLi order ID: ${meliOrderId}`);
+            const token = await (0, meli_shared_1.getValidMeliToken)();
+            const h = { 'Authorization': `Bearer ${token}`, 'Accept': 'application/json', 'x-format-new': 'true' };
+            // Fetch order
+            const oRes = await fetch(`https://api.mercadolibre.com/orders/${meliOrderId}`, { headers: h });
+            const mo = await oRes.json();
+            if (!oRes.ok || mo.error) {
+                throw new functions.https.HttpsError('unavailable', `MeLi orders/${meliOrderId} → ${oRes.status}: ${(_d = mo.message) !== null && _d !== void 0 ? _d : mo.error}`);
+            }
+            console.log(`[meliSyncOrders/resync] MeLi order.status=${mo.status}`);
+            // Fetch shipment
+            const shipId = ((_e = mo.shipping) === null || _e === void 0 ? void 0 : _e.id) ? String(mo.shipping.id) : null;
+            let ship = null;
+            if (shipId) {
+                const sRes = await fetch(`https://api.mercadolibre.com/shipments/${shipId}`, { headers: h });
+                if (sRes.ok) {
+                    ship = await sRes.json();
+                    console.log(`[meliSyncOrders/resync] ship.status=${ship.status} sub=${ship.substatus}`);
+                }
+                else {
+                    console.warn(`[meliSyncOrders/resync] shipment ${shipId} fetch → ${sRes.status}`);
+                }
+            }
+            // Map to internal status
+            const shipStatus = (_f = ship === null || ship === void 0 ? void 0 : ship.status) !== null && _f !== void 0 ? _f : null;
+            const shipSub = (_g = ship === null || ship === void 0 ? void 0 : ship.substatus) !== null && _g !== void 0 ? _g : null;
+            const MAP = {
+                delivered: 'delivered', shipped: 'shipped',
+                ready_to_ship: 'processing', ready_for_pickup: 'processing',
+                handling: 'processing', cancelled: 'cancelled',
+            };
+            let newStatus = fsData.status;
+            if (mo.status === 'cancelled')
+                newStatus = 'cancelled';
+            else if (shipStatus && MAP[shipStatus])
+                newStatus = MAP[shipStatus];
+            console.log(`[meliSyncOrders/resync] ${fsData.status} → ${newStatus}`);
+            // Patch Firestore
+            const patch = {
+                updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+                status: newStatus,
+                meliShipStatus: shipStatus,
+                meliSubstatus: shipSub,
+            };
+            if (newStatus === 'delivered' && !fsData.deliveredAt) {
+                patch.deliveredAt = admin.firestore.FieldValue.serverTimestamp();
+            }
+            if (ship === null || ship === void 0 ? void 0 : ship.tracking_number)
+                patch.trackingNumber = ship.tracking_number;
+            patch.statusHistory = admin.firestore.FieldValue.arrayUnion({
+                source: 'internal_app',
+                topic: 'manual_resync',
+                note: `Resync manual — MeLi: ${mo.status}, envío: ${shipStatus}/${shipSub}`,
+                actor: context.auth.uid,
+                meliShipStatus: shipStatus,
+                meliSubstatus: shipSub,
+                internalStatus: newStatus,
+            });
+            await fsRef.update(patch);
+            console.log(`[meliSyncOrders/resync] ✅ Done for ${singleOrderId}`);
+            return {
+                success: true,
+                previousStatus: fsData.status,
+                newStatus,
+                meliOrderStatus: mo.status,
+                shipStatus,
+                shipSubstatus: shipSub,
+            };
+        }
+        catch (err) {
+            if (err instanceof functions.https.HttpsError)
+                throw err;
+            const msg = (_h = err === null || err === void 0 ? void 0 : err.message) !== null && _h !== void 0 ? _h : String(err);
+            console.error(`[meliSyncOrders/resync] ❌ ${msg}`, err);
+            throw new functions.https.HttpsError('internal', `Resync error: ${msg}`);
+        }
+    }
+    // ── End fast-path ──────────────────────────────────────────────────────────
     try {
         const configDoc = await shared_1.db.collection('config').doc('integrations').get();
-        const meliConfig = (_a = configDoc.data()) === null || _a === void 0 ? void 0 : _a.meli;
+        const meliConfig = (_j = configDoc.data()) === null || _j === void 0 ? void 0 : _j.meli;
         if (!meliConfig || !meliConfig.userId) {
             throw new Error('MercadoLibre is not connected or missing tokens.');
         }
@@ -147,9 +241,9 @@ exports.meliSyncOrders = functions.runWith({ timeoutSeconds: 120 }).https.onCall
             catch (_) { /* skip */ }
         }));
         for (const mo of meliOrders) {
-            const shipData = ((_b = mo.shipping) === null || _b === void 0 ? void 0 : _b.id) ? shipmentsMap[mo.shipping.id] : null;
-            const shipCosts = ((_c = mo.shipping) === null || _c === void 0 ? void 0 : _c.id) ? shipmentCostsMap[mo.shipping.id] : null;
-            const mpPayment = (_d = mpPaymentMap[mo.id]) !== null && _d !== void 0 ? _d : null;
+            const shipData = ((_k = mo.shipping) === null || _k === void 0 ? void 0 : _k.id) ? shipmentsMap[mo.shipping.id] : null;
+            const shipCosts = ((_l = mo.shipping) === null || _l === void 0 ? void 0 : _l.id) ? shipmentCostsMap[mo.shipping.id] : null;
+            const mpPayment = (_m = mpPaymentMap[mo.id]) !== null && _m !== void 0 ? _m : null;
             await (0, meli_shared_1.processAndSaveMeliOrderFromData)(mo, accessToken, {
                 shipData,
                 billingData: billingMap[mo.id],
@@ -233,7 +327,7 @@ exports.meliSyncOrders = functions.runWith({ timeoutSeconds: 120 }).https.onCall
         }
         catch (aggErr) {
             // Non-fatal: don't fail the entire sync if aggregation fails
-            console.warn('[Meli] Avg shipping aggregation failed (non-fatal):', (_e = aggErr === null || aggErr === void 0 ? void 0 : aggErr.message) !== null && _e !== void 0 ? _e : aggErr);
+            console.warn('[Meli] Avg shipping aggregation failed (non-fatal):', (_o = aggErr === null || aggErr === void 0 ? void 0 : aggErr.message) !== null && _o !== void 0 ? _o : aggErr);
         }
         console.log(`[Meli] Successfully synced ${importedCount} orders since ${dateFrom}.`);
         return { success: true, imported: importedCount, totalProcessed: meliOrders.length, syncedFrom: dateFrom };
@@ -624,36 +718,180 @@ exports.testMeliApi = functions.runWith({ timeoutSeconds: 120 }).https.onRequest
         res.status(500).json({ error: err.message });
     }
 });
+// ─── ZPL Underscore-Hex Decoder ───────────────────────────────────────────────
+// MeLi encodes non-ASCII characters in ZPL ^FD fields using _XX notation
+// (underscore + 2 hex digits per byte) instead of standard %XX.
+// Multi-byte UTF-8 sequences appear as consecutive pairs: e.g. "í" → "_C3_AD".
+// We scan the full ZPL string, collect adjacent _XX runs, decode them as UTF-8
+// byte sequences, and replace each run with the correct Unicode character(s).
+//
+// Examples:
+//   "Potos_C3_ADí"    → "Potosí"    (original "Potosí" double-encoded — edge case)
+//   "San Luis_C3_B3n" → "San Luisón" (ó)
+//   "M_C3_A9xico"     → "México"    (é)
+//   "Quer_C3_A9taro"  → "Querétaro" (é)
+function decodeZplUnderscoreHex(zpl) {
+    // Match one or more consecutive _XX sequences (case-insensitive hex digits)
+    return zpl.replace(/(?:_[0-9A-Fa-f]{2})+/g, (match) => {
+        // Split into individual _XX tokens and parse each as a byte value
+        const bytes = (match.match(/_[0-9A-Fa-f]{2}/g) || [])
+            .map(token => parseInt(token.slice(1), 16));
+        // Decode the byte array as UTF-8 — handles single-byte and multi-byte chars
+        try {
+            return Buffer.from(bytes).toString('utf8');
+        }
+        catch (_a) {
+            // If decoding fails for any reason, leave the original encoded text
+            return match;
+        }
+    });
+}
 // 8. Get Meli Shipping Label (Callable)
 // MercadoLibre only allows getting labels for Meli Classic (merchant fulfilled) orders.
 exports.meliGetShippingLabel = functions.runWith({ timeoutSeconds: 60 }).https.onCall(async (data, context) => {
     var _a;
     if (!context.auth)
         throw new functions.https.HttpsError('unauthenticated', 'Must be logged in.');
-    const shippingId = data.shippingId;
-    if (!shippingId)
-        throw new functions.https.HttpsError('invalid-argument', 'shippingId is required');
+    const shippingIdsRaw = data.shippingIds || data.shippingId;
+    if (!shippingIdsRaw)
+        throw new functions.https.HttpsError('invalid-argument', 'shippingId or shippingIds is required');
+    const shippingIds = Array.isArray(shippingIdsRaw)
+        ? shippingIdsRaw.join(',')
+        : String(shippingIdsRaw);
+    const responseType = data.responseType === 'zpl2' ? 'zpl2' : 'pdf';
     try {
         const configDoc = await shared_1.db.collection('config').doc('integrations').get();
         const meliConfig = (_a = configDoc.data()) === null || _a === void 0 ? void 0 : _a.meli;
         if (!meliConfig || !meliConfig.accessToken) {
             throw new Error('MercadoLibre is not connected or missing tokens.');
         }
-        const url = `https://api.mercadolibre.com/shipment_labels?shipment_ids=${shippingId}&response_type=pdf`;
+        const url = `https://api.mercadolibre.com/shipment_labels?shipment_ids=${shippingIds}&response_type=${responseType}`;
         const res = await fetch(url, { headers: { 'Authorization': `Bearer ${meliConfig.accessToken}` } });
         if (!res.ok) {
-            const errJson = await res.json();
-            throw new Error(errJson.message || 'Failed to fetch shipping label from MercadoLibre.');
+            let errMessage = 'Failed to fetch shipping label from MercadoLibre.';
+            try {
+                const errJson = await res.json();
+                errMessage = errJson.message || errJson.error || JSON.stringify(errJson);
+            }
+            catch (_b) {
+                errMessage = await res.text();
+            }
+            if (errMessage.toLowerCase().includes('invoice') || errMessage.toLowerCase().includes('billing')) {
+                throw new Error('GUIA_BLOQUEADA_CFDI: La guía requiere cargar la factura CFDI primero en Mercado Libre.');
+            }
+            throw new Error(errMessage);
         }
-        const arrayBuffer = await res.arrayBuffer();
-        const buffer = Buffer.from(arrayBuffer);
-        const base64Pdf = buffer.toString('base64');
-        return { success: true, pdfBase64: base64Pdf };
+        if (responseType === 'zpl2') {
+            const arrayBuffer = await res.arrayBuffer();
+            const buffer = Buffer.from(arrayBuffer);
+            console.log(`[Meli Label ZPL] Raw size: ${buffer.length} bytes, first 4 hex: ${buffer.slice(0, 4).toString('hex')}`);
+            // MeLi wraps the ZPL text file inside a ZIP (PK magic bytes)
+            const isZip = buffer.length > 4 && buffer[0] === 0x50 && buffer[1] === 0x4b && buffer[2] === 0x03 && buffer[3] === 0x04;
+            let zplText;
+            if (isZip) {
+                // eslint-disable-next-line @typescript-eslint/no-var-requires
+                const AdmZip = require('adm-zip');
+                const zip = new AdmZip(buffer);
+                const entries = zip.getEntries();
+                console.log(`[Meli Label ZPL] ZIP entries: ${entries.map((e) => e.entryName).join(', ')}`);
+                // Find .zpl or .txt entry ("Etiqueta de envio.txt")
+                const zplEntry = entries.find((e) => !e.isDirectory && (e.entryName.toLowerCase().endsWith('.zpl') || e.entryName.toLowerCase().endsWith('.txt'))) || entries.find((e) => !e.isDirectory);
+                if (!zplEntry)
+                    throw new Error('ZIP from MeLi contains no ZPL/text entry.');
+                zplText = zip.readFile(zplEntry).toString('utf-8');
+                console.log(`[Meli Label ZPL] Extracted "${zplEntry.entryName}", ${zplText.length} chars. Starts: ${zplText.slice(0, 30).replace(/\n/g, ' ')}`);
+            }
+            else {
+                // Raw ZPL text (not wrapped)
+                zplText = buffer.toString('utf-8');
+            }
+            // ── Decode MeLi's ZPL underscore-hex encoding back to UTF-8 ──────────
+            // MeLi percent-encodes non-ASCII characters in ZPL ^FD fields using _XX
+            // notation instead of %XX (e.g. "Potos_C3_ADí" for "Potosí").
+            // We collect consecutive _XX bytes, decode them as a UTF-8 byte sequence,
+            // then replace the original encoded run with the correct Unicode character(s).
+            zplText = decodeZplUnderscoreHex(zplText);
+            console.log(`[Meli Label ZPL] After decode, starts: ${zplText.slice(0, 60).replace(/\n/g, ' ')}`);
+            return { success: true, format: 'zpl2', zplText };
+        }
+        else {
+            const arrayBuffer = await res.arrayBuffer();
+            const buffer = Buffer.from(arrayBuffer);
+            const base64Pdf = buffer.toString('base64');
+            return { success: true, format: 'pdf', pdfBase64: base64Pdf };
+        }
     }
     catch (err) {
         console.error('[Meli Label] Failed:', err);
         throw new functions.https.HttpsError('internal', err.message);
     }
 });
+// ─── Labelary ZPL→PNG Proxy ───────────────────────────────────────────────────
+// Called from the browser to avoid CSP/CORS restrictions. Forwards the ZPL
+// to the free Labelary API and returns a base64 PNG string.
+//
+// CRITICAL: Labelary ONLY accepts multipart/form-data with a field named "file".
+//   curl -F "file=<ZPL>"  → 200 ✅
+//   raw body + x-www-form-urlencoded → 404 ❌
+//   raw body + text/plain → 415 ❌
+//
+// We build the multipart body manually with Node's built-in https module to
+// guarantee compatibility in all Cloud Functions runtimes (Gen 1, Gen 2).
+exports.meliRenderZplPreview = functions.runWith({ timeoutSeconds: 30 }).https.onCall(async (data, context) => {
+    if (!context.auth)
+        throw new functions.https.HttpsError('unauthenticated', 'Must be logged in.');
+    const zplText = data.zplText || '';
+    if (!zplText.trim())
+        throw new functions.https.HttpsError('invalid-argument', 'zplText is required.');
+    try {
+        const base64Png = await renderZplViaLabelary(zplText);
+        console.log(`[Labelary] Rendered ZPL to PNG, ${base64Png.length} base64 chars.`);
+        return { success: true, base64Png };
+    }
+    catch (err) {
+        console.error('[Labelary] Error:', err);
+        throw new functions.https.HttpsError('internal', `Labelary error: ${err.message}`);
+    }
+});
+/** POST ZPL to Labelary via a manually-constructed multipart/form-data body.
+ *  Uses Node's built-in `https` module — no external dependencies, works in
+ *  every Cloud Functions runtime regardless of fetch/FormData availability. */
+function renderZplViaLabelary(zplText) {
+    return new Promise((resolve, reject) => {
+        const https = require('https');
+        const boundary = `----ZplBoundary${Date.now()}`;
+        const zplBuf = Buffer.from(zplText, 'utf8');
+        // Build the multipart body exactly as curl -F "file=<ZPL>" would
+        const head = Buffer.from(`--${boundary}\r\n` +
+            `Content-Disposition: form-data; name="file"; filename="label.zpl"\r\n` +
+            `Content-Type: text/plain\r\n\r\n`, 'utf8');
+        const tail = Buffer.from(`\r\n--${boundary}--\r\n`, 'utf8');
+        const body = Buffer.concat([head, zplBuf, tail]);
+        const opts = {
+            hostname: 'api.labelary.com',
+            path: '/v1/printers/8dpmm/labels/4x6/0/',
+            method: 'POST',
+            headers: {
+                'Content-Type': `multipart/form-data; boundary=${boundary}`,
+                'Content-Length': body.length,
+                'Accept': 'image/png',
+            },
+        };
+        const req = https.request(opts, (res) => {
+            const chunks = [];
+            res.on('data', (c) => chunks.push(c));
+            res.on('end', () => {
+                const buf = Buffer.concat(chunks);
+                if (res.statusCode !== 200) {
+                    return reject(new Error(`Labelary HTTP ${res.statusCode}: ${buf.toString('utf8').slice(0, 200)}`));
+                }
+                resolve(buf.toString('base64'));
+            });
+        });
+        req.on('error', reject);
+        req.write(body);
+        req.end();
+    });
+}
 // ─── MercadoLibre Full Inventory Sync ───────────────────────────────────────
 //# sourceMappingURL=meli-orders.js.map

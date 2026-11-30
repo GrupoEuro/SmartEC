@@ -26,13 +26,23 @@ export const OPERATIONS_NAVIGATION_CONFIG: NavItem[] = [
                 route: '/operations/orders'
             },
             {
-                id: 'invoicing',
-                title: 'Facturación / Invoicing',
-                icon: 'file-text',
-                route: '/operations/invoicing',
+                id: 'returns',
+                title: 'Devoluciones y RMA',
+                icon: 'rotate-ccw',
+                route: '/operations/returns',
                 badge: {
-                    text: 'CFDI',
-                    color: 'bg-emerald-600'
+                    text: 'RMA',
+                    color: 'bg-amber-600'
+                }
+            },
+            {
+                id: 'channel_listings',
+                title: 'OPERATIONS.SIDEBAR.CHANNEL_LISTINGS',
+                icon: 'link',
+                route: '/operations/channel-listings',
+                badge: {
+                    text: 'SAT OK',
+                    color: 'bg-indigo-600'
                 }
             }
         ]
@@ -194,20 +204,17 @@ export const OPERATIONS_NAVIGATION_CONFIG: NavItem[] = [
                 id: 'customers',
                 title: 'OPERATIONS.SIDEBAR.CUSTOMERS',
                 icon: 'users',
-                children: [
-                    {
-                        id: 'customer_directory',
-                        title: 'Directory', // Add localization later if needed
-                        icon: 'users',
-                        route: '/operations/customers'
-                    },
-                    {
-                        id: 'customer_segments',
-                        title: 'Segments & Insights', // Priority 4 Roadmap Placeholder
-                        icon: 'pie-chart',
-                        route: '/operations/customers' // Pointing to base for now until priority 4 is built
-                    }
-                ]
+                route: '/operations/customers'
+            },
+            {
+                id: 'distributors',
+                title: 'OPERATIONS.SIDEBAR.DISTRIBUTORS',
+                icon: 'truck',
+                route: '/operations/distributors',
+                badge: {
+                    text: 'LEADS',
+                    color: 'bg-amber-600'
+                }
             },
             {
                 id: 'promotions',

@@ -3,6 +3,7 @@ import { CommonModule, NgOptimizedImage } from '@angular/common';
 import { RouterModule, RouterLink } from '@angular/router';
 import { TranslateModule } from '@ngx-translate/core';
 import { LanguageService } from '../../core/services/language.service';
+import { SettingsService } from '../../core/services/settings.service';
 import { CountdownTimerComponent } from '../../shared/components/countdown-timer/countdown-timer.component';
 import { SearchBarComponent } from '../../shared/components/search-bar/search-bar.component';
 import { NavbarCartWidgetComponent } from './navbar-cart-widget.component';
@@ -27,6 +28,7 @@ import { NavbarUserWidgetComponent } from './navbar-user-widget.component';
 })
 export class NavbarComponent {
     languageService = inject(LanguageService);
+    private settingsSvc = inject(SettingsService);
     isMobileMenuOpen = false;
 
     toggleMobileMenu() {
@@ -39,5 +41,9 @@ export class NavbarComponent {
 
     closeMobileMenu() {
         this.isMobileMenuOpen = false;
+    }
+
+    get whatsappUrl(): string {
+        return this.settingsSvc.buildWhatsAppUrl();
     }
 }

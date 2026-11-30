@@ -76,10 +76,14 @@ export class CatalogDataService {
             // Level 2: Brands
             const brandNodes = this.getBrandNodes(typeProducts, brands, categories, currentLang, usedBrandIds, usedCategoryIds);
 
+            let typeName = (typeDef.name as any)[currentLang] || typeDef.name['en'] || typeDef.id;
+            if (typeName === 'Neumático' || typeName === 'Neumáticos') {
+                typeName = 'Llantas';
+            }
+
             return {
                 id: `type-${typeDef.id}`,
-                // Use translation key for product type name if available, otherwise fallback to object
-                name: (typeDef.name as any)[currentLang] || typeDef.name['en'],
+                name: typeName,
                 type: 'type',
                 iconName: 'layers', // Lucide icon
                 count: typeProducts.length,

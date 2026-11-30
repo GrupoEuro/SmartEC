@@ -3,6 +3,7 @@ import {
     signal, computed, inject,
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
+import { TranslateModule } from '@ngx-translate/core';
 import { Campaign } from '../../../../core/models/campaign.model';
 import { AdInsightsResponse } from '../../../../core/models/paid-media.model';
 import { PaidMediaService } from '../../../../core/services/paid-media.service';
@@ -10,7 +11,7 @@ import { PaidMediaService } from '../../../../core/services/paid-media.service';
 @Component({
     selector: 'app-ad-insights-panel',
     standalone: true,
-    imports: [CommonModule],
+    imports: [CommonModule, TranslateModule],
     templateUrl: './ad-insights-panel.component.html',
     styleUrls: ['./ad-insights-panel.component.css'],
 })

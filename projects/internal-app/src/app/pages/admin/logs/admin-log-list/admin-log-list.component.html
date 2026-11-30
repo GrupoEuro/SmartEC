@@ -1,99 +1,248 @@
-<div class="product-dashboard-layout">
-    <!-- Sticky Command Header -->
-    <header class="command-header">
-        <div class="header-left">
-            <div class="header-title-section">
-                <h1 class="page-title">{{ 'ADMIN.LOGS.TITLE' | translate }}</h1>
-                <span class="product-badge" *ngIf="paginationConfig.totalItems as count">
-                    {{ count }}
-                </span>
+<div class="admin-logs-master-container">
+    <!-- Header -->
+    <app-admin-page-header iconName="shield" [title]="'ADMIN.LOGS.TITLE' | translate"
+        subtitle="Auditoría de seguridad y telemetría de navegación del sistema">
+    </app-admin-page-header>
+
+    <!-- KPI Summary Command Bar -->
+    <div class="kpi-grid">
+        <div class="kpi-card blue" (click)="setTab('all')" [class.active-kpi]="activeTab() === 'all'">
+            <div class="kpi-icon"><app-icon name="activity" [size]="20"></app-icon></div>
+            <div class="kpi-info">
+                <span class="kpi-val">{{ totalEvents() }}</span>
+                <span class="kpi-lbl">Eventos Totales</span>
             </div>
         </div>
-    </header>
+        <div class="kpi-card emerald" (click)="setTab('audit')" [class.active-kpi]="activeTab() === 'audit'">
+            <div class="kpi-icon"><app-icon name="edit-3" [size]="20"></app-icon></div>
+            <div class="kpi-info">
+                <span class="kpi-val">{{ auditCount() }}</span>
+                <span class="kpi-lbl">Mutaciones (Auditoría)</span>
+            </div>
+        </div>
+        <div class="kpi-card violet" (click)="setTab('telemetry')" [class.active-kpi]="activeTab() === 'telemetry'">
+            <div class="kpi-icon"><app-icon name="eye" [size]="20"></app-icon></div>
+            <div class="kpi-info">
+                <span class="kpi-val">{{ telemetryCount() }}</span>
+                <span class="kpi-lbl">Navegación (Telemetría)</span>
+            </div>
+        </div>
+        <div class="kpi-card rose" (click)="setTab('security')" [class.active-kpi]="activeTab() === 'security'">
+            <div class="kpi-icon"><app-icon name="shield" [size]="20"></app-icon></div>
+            <div class="kpi-info">
+                <span class="kpi-val">{{ securityCount() }}</span>
+                <span class="kpi-lbl">Eventos de Seguridad</span>
+            </div>
+        </div>
+    </div>
 
-    <!-- Main Content Area -->
-    <main class="product-grid-view">
+    <!-- Category Filter Tabs -->
+    <div class="tab-bar">
+        <button class="tab-btn" [class.active]="activeTab() === 'all'" (click)="setTab('all')">
+            <app-icon name="grid" [size]="15"></app-icon> Todos los Eventos
+        </button>
+        <button class="tab-btn" [class.active]="activeTab() === 'audit'" (click)="setTab('audit')">
+            <app-icon name="edit-2" [size]="15"></app-icon> 🛡️ Auditoría (Mutaciones)
+        </button>
+        <button class="tab-btn" [class.active]="activeTab() === 'telemetry'" (click)="setTab('telemetry')">
+            <app-icon name="eye" [size]="15"></app-icon> 👁️ Navegación (Rutas)
+        </button>
+        <button class="tab-btn" [class.active]="activeTab() === 'security'" (click)="setTab('security')">
+            <app-icon name="alert-triangle" [size]="15"></app-icon> ⚠️ Seguridad & Auth
+        </button>
+    </div>
 
-        <!-- Toolbar Card -->
-        <div class="toolbar-card" *ngIf="!loading && !error">
-            <!-- Unified Search & Filter Toolbar -->
-            <div class="table-toolbar">
-                <div class="search-box">
-                    <span class="search-icon">🔍</span>
-                    <input type="text" [(ngModel)]="searchTerm" (ngModelChange)="onSearchChange()"
-                        [placeholder]="'ADMIN.LOGS.SEARCH_PLACEHOLDER' | translate">
-                </div>
-
-                <div class="toolbar-actions">
-                    <!-- Module Filter -->
-                    <select class="filter-select" [(ngModel)]="selectedModule" (ngModelChange)="onFilterChange()">
-                        <option value="">{{ 'ADMIN.LOGS.FILTERS.ALL_MODULES' | translate }}</option>
-                        <option *ngFor="let m of modules" [value]="m">{{ m }}</option>
-                    </select>
-
-                    <!-- Action Filter -->
-                    <select class="filter-select" [(ngModel)]="selectedAction" (ngModelChange)="onFilterChange()">
-                        <option value="">{{ 'ADMIN.LOGS.FILTERS.ALL_ACTIONS' | translate }}</option>
-                        <option *ngFor="let a of actions" [value]="a">{{ a }}</option>
-                    </select>
-
-                    <button class="btn-clear-filters" *ngIf="selectedModule || selectedAction || searchTerm"
-                        (click)="clearFilters()">
-                        {{ 'ADMIN.COMMON.CLEAR_FILTERS' | translate }}
-                    </button>
-                </div>
+    <!-- Search & Filters Toolbar -->
+    <div class="toolbar-card" *ngIf="!loading && !error">
+        <div class="toolbar-row top-row">
+            <div class="search-box-full">
+                <app-icon name="search" [size]="18" class="search-icon"></app-icon>
+                <input type="text" [(ngModel)]="searchTerm" (ngModelChange)="onSearchChange()"
+                    placeholder="Buscar por usuario, correo, apodo, dirección IP o detalle de actividad..." class="search-input" />
+                @if (searchTerm) {
+                    <button class="clear-btn" (click)="searchTerm = ''; applyFilters()">✕</button>
+                }
             </div>
         </div>
 
-        <!-- Table Card -->
-        <div class="table-card">
-            <table class="rich-table">
-                <thead>
-                    <tr>
-                        <th style="width: 180px;">{{ 'ADMIN.LOGS.TH_DATE' | translate }}</th>
-                        <th style="width: 250px;">{{ 'ADMIN.LOGS.TH_USER' | translate }}</th>
-                        <th style="width: 140px;">{{ 'ADMIN.LOGS.TH_IP' | translate }}</th>
-                        <th style="width: 120px;">{{ 'ADMIN.LOGS.TH_MODULE' | translate }}</th>
-                        <th style="width: 120px;">{{ 'ADMIN.LOGS.TH_ACTION' | translate }}</th>
-                        <th>{{ 'ADMIN.LOGS.TH_DETAILS' | translate }}</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <tr *ngIf="loading">
-                        <td colspan="6" class="loading-state">
-                            <div class="spinner"></div>
-                            <p>{{ 'ADMIN.COMMON.LOADING' | translate }}</p>
+        <div class="toolbar-row bottom-row">
+            <div class="filter-actions">
+                <!-- User Filter -->
+                <select class="filter-select" [(ngModel)]="selectedUser" (ngModelChange)="onFilterChange()">
+                    <option value="">Todos los Usuarios</option>
+                    <option *ngFor="let u of users" [value]="u">{{ u }}</option>
+                </select>
+
+                <!-- Module Filter -->
+                <select class="filter-select" [(ngModel)]="selectedModule" (ngModelChange)="onFilterChange()">
+                    <option value="">Todos los Módulos</option>
+                    <option *ngFor="let m of modules" [value]="m">{{ m }}</option>
+                </select>
+
+                <!-- Action Filter -->
+                <select class="filter-select" [(ngModel)]="selectedAction" (ngModelChange)="onFilterChange()">
+                    <option value="">Todas las Acciones</option>
+                    <option *ngFor="let a of actions" [value]="a">{{ a }}</option>
+                </select>
+
+                <button class="btn-clear" *ngIf="selectedModule || selectedAction || selectedUser || searchTerm" (click)="clearFilters()">
+                    Limpiar Filtros
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Multi-Line Double-Height Audit Table -->
+    <div class="table-card">
+        <table class="audit-table">
+            <thead>
+                <tr>
+                    <th style="width: 260px;">Usuario / Operador</th>
+                    <th style="width: 140px;">Portal</th>
+                    <th style="width: 150px;">Acción</th>
+                    <th style="width: 130px;">Dirección IP</th>
+                    <th style="width: 180px;">Fecha & Hora</th>
+                    <th style="width: 60px; text-align: center;">Detalle</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr *ngIf="loading">
+                    <td colspan="6" class="loading-state">
+                        <app-icon name="loader" [size]="28" class="spin"></app-icon>
+                        <p>Cargando registros de auditoría...</p>
+                    </td>
+                </tr>
+
+                <ng-container *ngFor="let log of displayedLogs">
+                    <!-- Double Line Main Record Row -->
+                    <tr class="log-row double-line-row" (click)="toggleExpand(log.id!)" [class.expanded-row]="expandedLogId() === log.id">
+                        <!-- User Column (Line 1: Nickname/Name, Line 2: Email) -->
+                        <td class="user-cell">
+                            <div class="user-profile">
+                                <span class="avatar-circle">{{ (getUserLabel(log)).charAt(0).toUpperCase() }}</span>
+                                <div class="user-names">
+                                    <span class="user-display-name">{{ getUserLabel(log) }}</span>
+                                    <span class="user-email-sub">{{ log.userEmail || 'desconocido' }}</span>
+                                </div>
+                            </div>
+                        </td>
+
+                        <!-- Portal Column -->
+                        <td>
+                            <span class="portal-badge" [attr.data-portal]="log.portal || 'system'">
+                                {{ getPortalLabel(log.portal) }}
+                            </span>
+                        </td>
+
+                        <!-- Action Column -->
+                        <td>
+                            <span class="action-badge" [attr.data-action]="log.action">
+                                <app-icon [name]="getActionIcon(log.action)" [size]="13"></app-icon>
+                                {{ log.action }}
+                            </span>
+                        </td>
+
+                        <!-- IP Address Column -->
+                        <td>
+                            <span class="ip-code">{{ log.ipAddress || '127.0.0.1' }}</span>
+                        </td>
+
+                        <!-- Timestamp Column -->
+                        <td class="time-cell">
+                            <div class="time-wrapper">
+                                <span class="date-str">{{ log.timestamp | date:'MMM d, y' }}</span>
+                                <span class="time-str">{{ log.timestamp | date:'h:mm:ss a' }}</span>
+                            </div>
+                        </td>
+
+                        <!-- Toggle Expand Button -->
+                        <td style="text-align: center;">
+                            <button class="expand-btn" [class.open]="expandedLogId() === log.id" [title]="expandedLogId() === log.id ? 'Contraer' : 'Expandir detalle'">
+                                <app-icon [name]="expandedLogId() === log.id ? 'chevron-up' : 'chevron-down'" [size]="16"></app-icon>
+                            </button>
                         </td>
                     </tr>
 
-                    <tr *ngFor="let log of displayedLogs">
-                        <td class="timestamp-cell">{{ log.timestamp | date:'MMM d, y, h:mm a' }}</td>
-                        <td class="user-cell">{{ log.userEmail }}</td>
-                        <td><span class="badg-ip">{{ log.ipAddress || '—' }}</span></td>
-                        <td><span class="badge-module" [attr.data-module]="log.module">{{ log.module }}</span></td>
-                        <td><span class="badge-action" [attr.data-action]="log.action">{{ log.action }}</span></td>
-                        <td class="details-cell">{{ log.details }}</td>
-                    </tr>
-
-                    <tr *ngIf="displayedLogs.length === 0 && !loading">
-                        <td colspan="6" class="no-data">
-                            <p>{{ 'ADMIN.LOGS.EMPTY' | translate }}</p>
+                    <!-- Line 2 Summary Bar Sub-Row -->
+                    <tr class="summary-sub-row" (click)="toggleExpand(log.id!)" [class.expanded-row]="expandedLogId() === log.id">
+                        <td colspan="6" class="sub-row-cell">
+                            <div class="sub-row-content">
+                                <span class="details-text-bold">{{ log.details }}</span>
+                                @if (log.path) {
+                                    <code class="route-code">Ruta: {{ log.path }}</code>
+                                }
+                                @if (log.timeSpentSeconds) {
+                                    <span class="duration-badge">⏱️ {{ log.timeSpentSeconds }}s en página</span>
+                                }
+                                @if (log.targetId) {
+                                    <span class="target-badge">ID: {{ log.targetId }}</span>
+                                }
+                            </div>
                         </td>
                     </tr>
-                </tbody>
-            </table>
-        </div>
 
-        <!-- Pagination -->
-        <div class="pagination-wrapper" *ngIf="paginationConfig.totalItems > 0">
-            <app-pagination [config]="paginationConfig" (pageChange)="onPageChange($event)"
-                (itemsPerPageChange)="onItemsPerPageChange($event)">
-            </app-pagination>
-        </div>
+                    <!-- Collapsible Expanded Inspector Drawer -->
+                    <tr *ngIf="expandedLogId() === log.id" class="drawer-row">
+                        <td colspan="6" class="drawer-cell">
+                            <div class="drawer-panel">
+                                <div class="drawer-header">
+                                    <h4>
+                                        <app-icon name="info" [size]="16"></app-icon>
+                                        Detalle Completo del Evento
+                                    </h4>
+                                    <span class="log-id">Event ID: <code>{{ log.id }}</code></span>
+                                </div>
 
-        <div *ngIf="error" class="error-state">
-            <p>{{ 'ADMIN.COMMON.ERROR' | translate }}</p>
-        </div>
+                                <div class="drawer-grid">
+                                    <div class="drawer-item">
+                                        <span class="item-label">Módulo Del Sistema</span>
+                                        <span class="item-value">{{ log.module }}</span>
+                                    </div>
+                                    <div class="drawer-item">
+                                        <span class="item-label">Usuario ID</span>
+                                        <span class="item-value font-mono">{{ log.userId || 'N/A' }}</span>
+                                    </div>
+                                    <div class="drawer-item">
+                                        <span class="item-label">Nombre / Apodo</span>
+                                        <span class="item-value">{{ getUserLabel(log) }}</span>
+                                    </div>
+                                    <div class="drawer-item">
+                                        <span class="item-label">Correo Electrónico</span>
+                                        <span class="item-value">{{ log.userEmail }}</span>
+                                    </div>
+                                    <div class="drawer-item" *ngIf="log.previousPath">
+                                        <span class="item-label">Ruta Anterior</span>
+                                        <span class="item-value font-mono">{{ log.previousPath }}</span>
+                                    </div>
+                                    <div class="drawer-item" *ngIf="log.targetId">
+                                        <span class="item-label">Target Entity ID</span>
+                                        <span class="item-value font-mono">{{ log.targetId }}</span>
+                                    </div>
+                                </div>
 
-    </main>
+                                <div class="raw-json-section">
+                                    <span class="item-label">Payload Completo (JSON)</span>
+                                    <pre class="json-box"><code>{{ log | json }}</code></pre>
+                                </div>
+                            </div>
+                        </td>
+                    </tr>
+                </ng-container>
+
+                <tr *ngIf="displayedLogs.length === 0 && !loading">
+                    <td colspan="6" class="empty-state">
+                        <app-icon name="info" [size]="36"></app-icon>
+                        <p>No se encontraron registros de auditoría o telemetría para esta consulta.</p>
+                    </td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+
+    <!-- Pagination -->
+    <div class="pagination-container" *ngIf="paginationConfig.totalItems > 0">
+        <app-pagination [config]="paginationConfig" (pageChange)="onPageChange($event)"
+            (itemsPerPageChange)="onItemsPerPageChange($event)">
+        </app-pagination>
+    </div>
 </div>

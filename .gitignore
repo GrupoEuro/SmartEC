@@ -8,8 +8,12 @@
 
 # Node
 /node_modules
+functions/node_modules/
 npm-debug.log
 yarn-error.log
+
+# Delivery archives
+importadora-euro-codigo-fuente.zip
 
 # IDEs and editors
 .idea/
@@ -40,3 +44,8 @@ testem.log
 # System files
 .DS_Store
 Thumbs.db
+
+# Environment & Secrets
+.env
+.env.*
+*.local

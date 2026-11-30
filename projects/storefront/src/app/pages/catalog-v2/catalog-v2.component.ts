@@ -4,25 +4,27 @@ import { RouterModule, ActivatedRoute, Router } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { TranslateModule } from '@ngx-translate/core';
 import { Observable, combineLatest, BehaviorSubject, Subject } from 'rxjs';
-import { map, debounceTime, distinctUntilChanged, takeUntil, shareReplay } from 'rxjs/operators';
+import { map, debounceTime, distinctUntilChanged, takeUntil, shareReplay, tap } from 'rxjs/operators';
 import {
     ProductService, CategoryService, LanguageService, DataSeederService,
-    Product, ProductFilters, Category, ProductSortBy, KitService, ProductKit
+    Product, ProductFilters, Category, ProductSortBy, KitService, ProductKit,
+    BannerService, Banner
 } from '@lib/core';
+import { AppIconComponent } from '../../shared/components/app-icon/app-icon.component';
 import { CartService } from '../../core/services/cart.service';
 import { MetaService } from '../../core/services/meta.service';
 import { SkeletonProductCardComponent } from '../../shared/components/skeleton-product-card/skeleton-product-card.component';
 import { QuickViewModalComponent } from '../../shared/components/quick-view-modal/quick-view-modal.component';
 import { CartAnimationService } from '../../core/services/cart-animation.service';
 import { WishlistService } from '../../core/services/wishlist.service';
-import { MatSliderModule } from '@angular/material/slider';
+import { SettingsService } from '../../core/services/settings.service';
 
 @Component({
     selector: 'app-catalog-v2',
     standalone: true,
     imports: [
         CommonModule, RouterModule, FormsModule, TranslateModule,
-        NgOptimizedImage, SkeletonProductCardComponent, QuickViewModalComponent, MatSliderModule
+        NgOptimizedImage, SkeletonProductCardComponent, QuickViewModalComponent, AppIconComponent
     ],
     templateUrl: './catalog-v2.component.html',
     styleUrl: './catalog-v2.component.css',
@@ -39,11 +41,17 @@ export class CatalogV2Component implements OnInit, OnDestroy {
     private cartAnimation   = inject(CartAnimationService);
     private kitService      = inject(KitService);
     private dataSeeder      = inject(DataSeederService);
+    private bannerService   = inject(BannerService, { optional: true });
     private cdr             = inject(ChangeDetectorRef);
     public  wishlistService = inject(WishlistService);
     public  languageService = inject(LanguageService);
     private route           = inject(ActivatedRoute);
     private router          = inject(Router);
+
+    // ── Commercial Hero Banners & Carousel ────────────────────────────────────
+    banners: Banner[] = [];
+    currentBannerIndex = 0;
+    private bannerTimer: any;
 
     // ── Observables ───────────────────────────────────────────────────────────
     categories$!: Observable<Category[]>;
@@ -74,15 +82,16 @@ export class CatalogV2Component implements OnInit, OnDestroy {
     filters: ProductFilters = {};
     sortBy: ProductSortBy = 'featured';
     searchQuery = '';
-    selectedPriceRange = { min: 0, max: 5000 };
+    selectedPriceRange = { min: 0, max: 10000 };
 
     // ── Available filter options ───────────────────────────────────────────────
-    readonly PRICE_MAX = 5000;
+    readonly PRICE_MAX = 10000;
 
+    categoriesList: Category[] = [];
     brands:       string[] = [];
     widths:       number[] = [80, 90, 100, 110, 120, 130, 140, 150, 160, 170, 180, 190, 200];
     aspectRatios: number[] = [50, 55, 60, 65, 70, 75, 80, 90];
-    diameters:    number[] = [10, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21];
+    diameters:    number[] = [10, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 26, 27, 28, 29];
 
     // ── Snapshots for facet counts ─────────────────────────────────────────────
     // filteredProductsSnapshot: full post-filter set (for SEO / structured data)
@@ -90,13 +99,77 @@ export class CatalogV2Component implements OnInit, OnDestroy {
     private filteredProductsSnapshot: Product[] = [];
     private brandFacetSnapshot:       Product[] = [];
 
+    // ── WhatsApp Oficial (driven by Admin -> Settings -> Features) ───────────
+    private settingsSvc = inject(SettingsService);
+    get whatsappUrl(): string {
+        return this.settingsSvc.buildWhatsAppUrl();
+    }
+    get whatsappFloatingLabel(): string {
+        return this.settingsSvc.whatsappFloatingLabel;
+    }
+
+    // ── 4 Materiales descargables oficiales en secuencia ─────────────────────
+    readonly downloadableMaterials: Array<{
+        title: string;
+        description: string;
+        fileName: string;
+        fileUrl: string;
+        badge: string;
+        iconId: 'catalog' | 'specs' | 'prices' | 'marketing';
+    }> = [
+        {
+            title: 'Catálogo de Llantas Praxis 2026',
+            description: 'Ebook con especificaciones técnicas, dibujos de piso, medidas y compuestos.',
+            iconId: 'catalog',
+            fileUrl: 'assets/downloads/catalogo-praxis-2026.pdf',
+            fileName: 'catalogo-praxis-2026.pdf',
+            badge: 'Catálogo Oficial'
+        },
+        {
+            title: 'Fichero de Aplicaciones por Moto',
+            description: 'Guía de equivalencias y medidas para Italika, Honda, Yamaha, Bajaj y más.',
+            iconId: 'specs',
+            fileUrl: 'assets/downloads/fichero-aplicaciones-praxis-2026.pdf',
+            fileName: 'fichero-aplicaciones-praxis-2026.pdf',
+            badge: 'Fichero Digital'
+        },
+        {
+            title: 'Lista de Precios 2026',
+            description: 'Precios sugeridos de venta al público y márgenes comerciales vigentes.',
+            iconId: 'prices',
+            fileUrl: 'assets/downloads/lista-precios-praxis-2026.pdf',
+            fileName: 'lista-precios-praxis-2026.pdf',
+            badge: 'Lista Actualizada'
+        },
+        {
+            title: 'Material Promocional Praxis',
+            description: 'Afiches, banners gráficos, logotipos de alta resolución e identidad visual.',
+            iconId: 'marketing',
+            fileUrl: 'assets/downloads/material-promocional-praxis.pdf',
+            fileName: 'material-promocional-praxis.pdf',
+            badge: 'Recursos MKT'
+        }
+    ];
+
+    scrollToProducts(): void {
+        const el = document.getElementById('catalog-products-section');
+        if (el) {
+            el.scrollIntoView({ behavior: 'smooth' });
+        }
+    }
+
     // ==========================================================================
     // Lifecycle
     // ==========================================================================
 
     ngOnInit() {
-        this.categories$ = this.categoryService.getActiveCategories();
-        this.loadKits();
+        this.categories$ = this.categoryService.getActiveCategories().pipe(
+            tap(cats => {
+                this.categoriesList = cats;
+            }),
+            shareReplay(1)
+        );
+        this.showCombos = false;
 
         // 1. Read URL params FIRST, update state synchronously
         const params = this.route.snapshot.queryParams;
@@ -146,9 +219,73 @@ export class CatalogV2Component implements OnInit, OnDestroy {
         });
 
         this.updateSEO();
+        this.loadHeroBanners();
+    }
+
+    private loadHeroBanners(): void {
+        if (!this.bannerService) return;
+        this.bannerService.getBanners().pipe(takeUntil(this.destroy$)).subscribe(allBanners => {
+            const catalogBanners = (allBanners || []).filter(b =>
+                b.active && (b.placement === 'catalog_hero' || b.placement === 'all' || !b.placement)
+            );
+            catalogBanners.sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
+            this.banners = catalogBanners;
+            if (this.currentBannerIndex >= this.banners.length) {
+                this.currentBannerIndex = 0;
+            }
+            if (this.banners.length > 1) {
+                this.startBannerAutoPlay();
+            } else {
+                this.stopBannerAutoPlay();
+            }
+            this.cdr.markForCheck();
+        });
+    }
+
+    nextBanner(): void {
+        if (this.banners.length <= 1) return;
+        this.currentBannerIndex = (this.currentBannerIndex + 1) % this.banners.length;
+        this.restartBannerAutoPlay();
+        this.cdr.markForCheck();
+    }
+
+    prevBanner(): void {
+        if (this.banners.length <= 1) return;
+        this.currentBannerIndex = (this.currentBannerIndex - 1 + this.banners.length) % this.banners.length;
+        this.restartBannerAutoPlay();
+        this.cdr.markForCheck();
+    }
+
+    setBanner(index: number): void {
+        this.currentBannerIndex = index;
+        this.restartBannerAutoPlay();
+        this.cdr.markForCheck();
+    }
+
+    startBannerAutoPlay(): void {
+        this.stopBannerAutoPlay();
+        this.bannerTimer = setInterval(() => {
+            if (this.banners.length > 1) {
+                this.currentBannerIndex = (this.currentBannerIndex + 1) % this.banners.length;
+                this.cdr.markForCheck();
+            }
+        }, 6000);
+    }
+
+    stopBannerAutoPlay(): void {
+        if (this.bannerTimer) {
+            clearInterval(this.bannerTimer);
+            this.bannerTimer = null;
+        }
+    }
+
+    restartBannerAutoPlay(): void {
+        this.stopBannerAutoPlay();
+        this.startBannerAutoPlay();
     }
 
     ngOnDestroy() {
+        this.stopBannerAutoPlay();
         this.destroy$.next();
         this.destroy$.complete();
     }
@@ -163,16 +300,21 @@ export class CatalogV2Component implements OnInit, OnDestroy {
     private buildPipeline() {
         // One-time fetch; active flag is the single source of truth for catalog visibility.
         // publishStatus and visibility are internal workflow fields — the admin 'active' toggle
-        // is the correct public-facing gate. Products created via procurement Quick Create
-        // default to draft/private but should still be visible once they are active.
+        // is the correct public-facing gate.
         const allProducts$ = this.productService.getProducts().pipe(
             map(products => {
+                // Allow all active products across all brands (Praxis, Michelin, etc.)
                 const all = products.filter(p => p.active !== false);
+
+                // Dynamically collect unique brands from active products
+                const brandSet = new Set<string>();
+                all.forEach(p => {
+                    if (p.brand) brandSet.add(p.brand);
+                });
+                this.brands = Array.from(brandSet).sort();
+
                 if (typeof console !== 'undefined') {
-                    const hidden = products.filter(p => p.active === false);
-                    if (hidden.length > 0) {
-                        console.log(`[Catalog] ${all.length} active products loaded. ${hidden.length} hidden (active=false).`);
-                    }
+                    console.log(`[Catalog] ${all.length} active products loaded across brands:`, this.brands);
                 }
                 return all;
             }),
@@ -188,28 +330,24 @@ export class CatalogV2Component implements OnInit, OnDestroy {
         ]).pipe(
             map(([products, f, search, sort, page]) => {
 
-                // ── 1. Rebuild brands list from the full visible set each time.
-                //       Category change should update the brand list, so never
-                //       cache this — always derive from the current data.
-                const allForBrands = f.categoryId
-                    ? products.filter(p => p.categoryId === f.categoryId)
-                    : products;
-                const uniqueBrands = new Set(allForBrands.map(p => p.brand).filter(Boolean));
-                this.brands = Array.from(uniqueBrands).sort();
-
                 // ── 2. Text search (client-side, debounced) ─────────────────
                 let filtered = search
                     ? products.filter(p =>
                           (p.name.en || '').toLowerCase().includes(search.toLowerCase()) ||
                           (p.name.es || '').toLowerCase().includes(search.toLowerCase()) ||
                           (p.brand    || '').toLowerCase().includes(search.toLowerCase()) ||
+                          (p.sku      || '').toLowerCase().includes(search.toLowerCase()) ||
                           (p.tags  || []).some(t => t.toLowerCase().includes(search.toLowerCase()))
                       )
                     : [...products];
 
-                // ── 3. Category ─────────────────────────────────────────────
+                // ── 3. Category (supports parent & subcategories) ───────────
                 if (f.categoryId) {
-                    filtered = filtered.filter(p => p.categoryId === f.categoryId);
+                    if (f.categoryId === 'cat_bicicleta') {
+                        filtered = filtered.filter(p => p.categoryId === 'cat_bicicleta' || (p.subcategoryId && p.subcategoryId.startsWith('cat_bici_')));
+                    } else {
+                        filtered = filtered.filter(p => p.categoryId === f.categoryId || p.subcategoryId === f.categoryId);
+                    }
                 }
 
                 // ── 4. Price range ──────────────────────────────────────────
@@ -222,13 +360,21 @@ export class CatalogV2Component implements OnInit, OnDestroy {
 
                 // ── 5. Tire spec filters (nested in specifications map) ──────
                 if (f.width) {
-                    filtered = filtered.filter(p => Number(p.specifications?.['width']) === f.width);
+                    filtered = filtered.filter(p => {
+                        const raw = String(p.specifications?.['width'] || '');
+                        const val = parseFloat(raw.replace(/[^\d.]/g, ''));
+                        return val === f.width;
+                    });
                 }
                 if (f.aspectRatio) {
                     filtered = filtered.filter(p => Number(p.specifications?.['aspectRatio']) === f.aspectRatio);
                 }
                 if (f.diameter) {
-                    filtered = filtered.filter(p => Number(p.specifications?.['diameter']) === f.diameter);
+                    filtered = filtered.filter(p => {
+                        const raw = String(p.specifications?.['diameter'] || '');
+                        const clean = parseFloat(raw.replace(/[^\d.]/g, ''));
+                        return clean === f.diameter;
+                    });
                 }
 
                 // ── 6. In-stock filter ──────────────────────────────────────
@@ -275,10 +421,18 @@ export class CatalogV2Component implements OnInit, OnDestroy {
                 arr.sort((a, b) => (b.name.es || b.name.en).localeCompare(a.name.es || a.name.en)); break;
             case 'newest':
                 arr.sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime()); break;
-            default: // 'featured' — featured first, then newest
+            default: // 'featured' (Default store view) — Praxis/moto tires FIRST, then featured, then newest
                 arr.sort((a, b) => {
+                    const aIsMoto = (a.brand || '').toLowerCase() === 'praxis' || (a.categoryId && a.categoryId !== 'cat_bicicleta' && !a.categoryId.startsWith('cat_bici_')) ? 1 : 0;
+                    const bIsMoto = (b.brand || '').toLowerCase() === 'praxis' || (b.categoryId && b.categoryId !== 'cat_bicicleta' && !b.categoryId.startsWith('cat_bici_')) ? 1 : 0;
+                    if (bIsMoto !== aIsMoto) {
+                        return bIsMoto - aIsMoto;
+                    }
                     const diff = (b.featured ? 1 : 0) - (a.featured ? 1 : 0);
-                    return diff !== 0 ? diff : b.createdAt.getTime() - a.createdAt.getTime();
+                    if (diff !== 0) return diff;
+                    const aTime = a.createdAt instanceof Date ? a.createdAt.getTime() : (a.createdAt ? new Date(a.createdAt).getTime() : 0);
+                    const bTime = b.createdAt instanceof Date ? b.createdAt.getTime() : (b.createdAt ? new Date(b.createdAt).getTime() : 0);
+                    return bTime - aTime;
                 });
         }
         return arr;
@@ -302,6 +456,17 @@ export class CatalogV2Component implements OnInit, OnDestroy {
         this.filters.minPrice = this.selectedPriceRange.min > 0            ? this.selectedPriceRange.min : undefined;
         this.filters.maxPrice = this.selectedPriceRange.max < this.PRICE_MAX ? this.selectedPriceRange.max : undefined;
         this.applyFilters();
+    }
+
+    /** Native range input handlers for the dual-range price slider */
+    onRangeMinInput(event: Event) {
+        const val = Number((event.target as HTMLInputElement).value);
+        this.selectedPriceRange.min = Math.min(val, this.selectedPriceRange.max - 100);
+    }
+
+    onRangeMaxInput(event: Event) {
+        const val = Number((event.target as HTMLInputElement).value);
+        this.selectedPriceRange.max = Math.max(val, this.selectedPriceRange.min + 100);
     }
 
     onSortChange(sort: ProductSortBy) {
@@ -419,7 +584,7 @@ export class CatalogV2Component implements OnInit, OnDestroy {
             list.push({ type: 'Búsqueda', label: `"${this.searchQuery}"`, value: this.searchQuery, key: 'search' });
         }
         if (this.filters.categoryId) {
-            list.push({ type: 'Categoría', label: this.filters.categoryId, value: this.filters.categoryId, key: 'category' });
+            list.push({ type: 'Categoría', label: this.getCategoryName(this.filters.categoryId), value: this.filters.categoryId, key: 'category' });
         }
         if (this.filters.brands?.length) {
             this.filters.brands.forEach(b =>
@@ -463,6 +628,43 @@ export class CatalogV2Component implements OnInit, OnDestroy {
 
     isBrandSelected(brand: string): boolean {
         return this.filters.brands?.includes(brand) ?? false;
+    }
+
+    isBicycleSubcategory(id?: string): boolean {
+        if (!id) return false;
+        return id.startsWith('cat_bici_');
+    }
+
+    getCategoryName(id: string): string {
+        if (!id) return '';
+        if (id === 'cat_bicicleta') return 'Bicicleta';
+        const found = this.categoriesList.find(c => c.id === id);
+        if (found) {
+            const lang = this.languageService.currentLang() === 'en' ? 'en' : 'es';
+            return found.name[lang] || found.name.es || id;
+        }
+        return id;
+    }
+
+    getProductSizeText(product: Product): string {
+        const s = product.specifications;
+        if (!s) return '';
+        if (s['aspectRatio']) {
+            return `${s['width']}/${s['aspectRatio']}-${s['diameter']}`;
+        }
+        if (s['diameter'] && s['width']) {
+            return `${s['diameter']} · ${s['width']}`;
+        }
+        return `${s['width'] || s['diameter'] || ''}`;
+    }
+
+    onProductImageError(product: Product, event: Event): void {
+        const img = event.target as HTMLImageElement;
+        if (product.brand?.toLowerCase() === 'michelin') {
+            img.src = 'assets/images/products/bicicleta/michelin-placeholder.jpg';
+        } else {
+            img.src = 'assets/images/euro-logo-new.webp';
+        }
     }
 
     /** Number of in-stock products given current non-stock filters (for toggle badge). */
@@ -545,6 +747,10 @@ export class CatalogV2Component implements OnInit, OnDestroy {
         });
     }
 
+    scrollToCombos(): void {
+        document.getElementById('combos-section')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+
     getKitSavings(kit: ProductKit): number {
         const total = kit.components.reduce((s, c) => s + (c.unitPrice * c.quantity), 0);
         if (total === 0) return 0;
@@ -570,6 +776,50 @@ export class CatalogV2Component implements OnInit, OnDestroy {
             this.cartService.addToCart(product);
             this.cartService.openCart();
         }
+    }
+
+    buyNow(product: Product, event: Event) {
+        event.preventDefault();
+        event.stopPropagation();
+        this.cartService.addToCart(product);
+        this.router.navigate(['/checkout']);
+    }
+
+    /** Maps a kit to a Product-compatible object and adds it as one cart line item. */
+    private kitAsProduct(kit: ProductKit): Product {
+        return {
+            id:           kit.id,
+            name:         kit.name,
+            slug:         kit.slug || kit.sku,
+            sku:          kit.sku,
+            brand:        'Kit',
+            price:        kit.price,
+            compareAtPrice: kit.compareAtPrice,
+            inStock:      true,
+            stockQuantity: 999,
+            images:       { main: kit.image || '', gallery: [] },
+            description:  kit.description || { en: '', es: '' },
+            specifications: {},
+            features:     { en: [], es: [] },
+            tags:         kit.tags || [],
+            seo:          {},
+            active:       true,
+            categoryId:   'kit',
+        } as unknown as Product;
+    }
+
+    addKitToCart(kit: ProductKit, event: Event) {
+        event.preventDefault();
+        event.stopPropagation();
+        this.cartService.addToCart(this.kitAsProduct(kit));
+        this.cartService.openCart();
+    }
+
+    buyKitNow(kit: ProductKit, event: Event) {
+        event.preventDefault();
+        event.stopPropagation();
+        this.cartService.addToCart(this.kitAsProduct(kit));
+        this.router.navigate(['/checkout']);
     }
 
     async toggleWishlist(product: Product, event: Event) {

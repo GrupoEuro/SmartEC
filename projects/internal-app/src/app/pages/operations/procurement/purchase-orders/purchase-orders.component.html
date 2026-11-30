@@ -1,9 +1,15 @@
 <app-admin-page-header iconName="ship" [title]="'OPERATIONS.PROCUREMENT.TITLE' | translate"
     [subtitle]="'OPERATIONS.PROCUREMENT.SUBTITLE' | translate" variant="operations">
-    <a routerLink="new" class="btn-glass-primary">
-        <app-icon name="plus" [size]="20"></app-icon>
-        <span>{{ 'OPERATIONS.PROCUREMENT.NEW_PO' | translate }}</span>
-    </a>
+    <div class="flex items-center gap-3">
+        <button (click)="exportPurchaseOrdersToExcel()" [disabled]="isExporting()" class="btn-glass px-4 py-2 flex items-center gap-2 text-xs font-bold text-white">
+            <app-icon name="download" [size]="16"></app-icon>
+            <span>{{ isExporting() ? 'Exportando...' : 'Exportar Excel' }}</span>
+        </button>
+        <a routerLink="new" class="btn-glass-primary">
+            <app-icon name="plus" [size]="20"></app-icon>
+            <span>{{ 'OPERATIONS.PROCUREMENT.NEW_PO' | translate }}</span>
+        </a>
+    </div>
 </app-admin-page-header>
 
 <div class="list-container p-6 max-w-7xl mx-auto space-y-6">

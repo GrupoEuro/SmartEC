@@ -305,7 +305,14 @@ export const ADMIN_ROUTES: Routes = [
                 loadComponent: () => import('./settings/integrations/sw-debug/sw-debug.component').then(m => m.SwDebugComponent),
                 canActivate: [roleGuard],
                 data: { roles: ['SUPER_ADMIN', 'ADMIN', 'OPERATIONS', 'MANAGER'] },
-                title: 'Admin | SW Sapien Debug'
+                title: 'Admin | Debug Timbrado PAC & Cancelar CFDI'
+            },
+            {
+                path: 'integrations/cfdi-sandbox',
+                loadComponent: () => import('./settings/integrations/cfdi-sandbox/cfdi-sandbox.component').then(m => m.CfdiSandboxComponent),
+                canActivate: [roleGuard],
+                data: { roles: ['SUPER_ADMIN', 'ADMIN', 'OPERATIONS', 'MANAGER'] },
+                title: 'Admin | Test Facturación Completa — Pipeline CFDI'
             },
             {
                 path: 'integrations/sap-debug',
@@ -328,6 +335,13 @@ export const ADMIN_ROUTES: Routes = [
                 canActivate: [roleGuard],
                 data: { roles: ['SUPER_ADMIN'] },
                 title: 'Inbox — Configuración de Canales'
+            },
+            {
+                path: 'integrations/email',
+                loadComponent: () => import('./settings/integrations/email-communications/email-communications.component').then(m => m.EmailCommunicationsComponent),
+                canActivate: [roleGuard],
+                data: { roles: ['SUPER_ADMIN', 'ADMIN', 'OPERATIONS', 'MANAGER'] },
+                title: 'Admin | Hub de Comunicaciones de Correo'
             },
             // ── Base integrations route — must be LAST among integrations/* paths ──
             {
@@ -403,5 +417,10 @@ export const ADMIN_ROUTES: Routes = [
     {
         path: 'login',
         component: AdminLoginComponent
+    },
+    {
+        path: 'activate',
+        loadComponent: () => import('./admin-activate/admin-activate.component').then(m => m.AdminActivateComponent),
+        title: 'Activar Cuenta | Importadora Euro'
     }
 ];

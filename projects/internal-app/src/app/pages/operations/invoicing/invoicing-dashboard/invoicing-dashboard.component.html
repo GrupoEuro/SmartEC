@@ -1,58 +1,167 @@
-<app-admin-page-header iconName="file-text" title="Facturación"
-    subtitle="Gestión de solicitudes de factura (CFDI) para ventas de MercadoLibre y otros canales." variant="operations">
+<app-admin-page-header iconName="file-text" title="Facturación y CFDI 4.0"
+    subtitle="Gestión de solicitudes de factura para ventas de MercadoLibre, Amazon y Tienda Web. Integrado con PAC SW Sapien y SAP ERP." variant="operations">
 </app-admin-page-header>
 
 <div class="p-6 max-w-7xl mx-auto space-y-6">
 
-    <!-- Header Actions / CTA -->
-    <div class="flex items-center justify-between bg-zinc-800/80 backdrop-blur-md p-4 rounded-2xl border border-zinc-700/50">
-        <div class="flex items-center gap-3">
-            <app-icon name="shield" [size]="20" class="text-emerald-400"></app-icon>
-            <div>
-                <div class="text-sm font-bold text-white">PAC SW Sapien (CFDI 4.0)</div>
-                <div class="text-xs text-zinc-400">Proveedor de certificación activo y listo para timbrado.</div>
+    <!-- Header Actions / PAC & SAP Info -->
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div class="flex items-center justify-between bg-zinc-800/80 backdrop-blur-md p-4 rounded-2xl border border-zinc-700/50">
+            <div class="flex items-center gap-3">
+                <app-icon name="shield" [size]="20" class="text-emerald-400"></app-icon>
+                <div>
+                    <div class="text-sm font-bold text-white">PAC SW Sapien (CFDI 4.0)</div>
+                    <div class="text-xs text-zinc-400">Timbrado fiscal automático de facturas nominales y globales.</div>
+                </div>
             </div>
+            <a routerLink="/operations/invoicing/sw-debug"
+                class="px-3 py-1.5 bg-zinc-700 hover:bg-zinc-600 text-white font-semibold rounded-xl text-xs transition flex items-center gap-1.5">
+                <app-icon name="activity" [size]="14"></app-icon>
+                Debugger PAC
+            </a>
         </div>
-        <a routerLink="/operations/invoicing/sw-debug"
-            class="px-4 py-2 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-bold rounded-xl text-xs transition flex items-center gap-2 shadow-lg shadow-emerald-500/20">
-            <app-icon name="activity" [size]="14"></app-icon>
-            Probar Integración / Debugger PAC
-            <app-icon name="arrow-right" [size]="14"></app-icon>
-        </a>
+
+        <div class="flex items-center justify-between bg-zinc-800/80 backdrop-blur-md p-4 rounded-2xl border border-zinc-700/50">
+            <div class="flex items-center gap-3">
+                <app-icon name="database" [size]="20" class="text-sky-400"></app-icon>
+                <div>
+                    <div class="text-sm font-bold text-white">Sincronización SAP ERP</div>
+                    <div class="text-xs text-zinc-400">Creación automática de Facturas de Clientes (A/R Invoices) en SAP.</div>
+                </div>
+            </div>
+            <span class="px-2.5 py-1 bg-sky-500/10 text-sky-400 font-bold rounded-lg text-xs border border-sky-500/20">
+                Auto Sync Activo
+            </span>
+        </div>
     </div>
 
-    <!-- Search & Tabs -->
+    <!-- Batch Action Toolbar (Visible when orders selected) -->
+    <div *ngIf="selectedCount() > 0"
+        class="bg-gradient-to-r from-emerald-950/80 via-zinc-900 to-zinc-900 border border-emerald-500/40 p-4 rounded-2xl flex flex-wrap items-center justify-between gap-4 shadow-xl animate-fade-in">
+        <div class="flex items-center gap-3">
+            <span class="flex h-3 w-3 relative">
+                <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+                <span class="relative inline-flex rounded-full h-3 w-3 bg-emerald-500"></span>
+            </span>
+            <span class="text-sm font-bold text-white">
+                {{ selectedCount() }} orden(es) seleccionada(s)
+            </span>
+        </div>
+
+        <div class="flex items-center gap-3">
+            <button (click)="markBatchAsInvoiced()" [disabled]="isBatchProcessing()"
+                class="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white font-bold rounded-xl text-xs transition flex items-center gap-2 shadow-lg shadow-emerald-600/30">
+                <app-icon name="file-text" [size]="14"></app-icon>
+                Facturar Seleccionadas (1 a 1)
+            </button>
+
+            <button (click)="generateGlobalInvoiceAction()" [disabled]="isBatchProcessing()"
+                class="px-4 py-2 bg-amber-600 hover:bg-amber-500 text-white font-bold rounded-xl text-xs transition flex items-center gap-2 shadow-lg shadow-amber-600/30">
+                <app-icon name="layers" [size]="14"></app-icon>
+                Generar 1 Factura Global Diaria (Público en General)
+            </button>
+        </div>
+    </div>
+
+    <!-- Search, Tabs & Excel Export -->
     <div class="flex flex-col-reverse md:flex-row gap-4 items-center justify-between">
         
-        <!-- Search Box (Left, expands) -->
+        <!-- Search Box -->
         <div class="relative w-full flex-1">
             <app-icon name="search" [size]="18" class="absolute left-3 top-1/2 -translate-y-1/2 text-zinc-500"></app-icon>
-            <input type="text" [value]="searchQuery()" (input)="onSearch($event)" placeholder="Buscar por orden, RFC o cliente..."
+            <input type="text" [value]="searchQuery()" (input)="onSearch($event)" placeholder="Buscar por número de orden, RFC o cliente..."
                 class="w-full bg-zinc-900/50 border border-zinc-700/50 rounded-xl pl-10 pr-4 py-2.5 text-sm text-white placeholder-zinc-500 focus:outline-none focus:border-emerald-500/50 focus:ring-1 focus:ring-emerald-500/50 transition-all">
         </div>
 
-        <!-- Tabs / Filters (Right) -->
-        <div class="bg-zinc-800/80 backdrop-blur-md rounded-xl p-2 border border-zinc-700/50 flex gap-2 w-full md:w-auto overflow-x-auto shrink-0">
-            <button *ngFor="let tab of [
-                {id:'pending', label:'Pendientes', icon:'clock'},
-                {id:'issued',  label:'Emitidas',   icon:'check-circle'},
-                {id:'failed',  label:'Con Errores',icon:'alert-triangle'}
-            ]" (click)="setTab($any(tab.id))"
-                class="tab-btn px-5 py-2.5 rounded-lg text-sm font-semibold transition-all flex items-center gap-2 whitespace-nowrap"
-                [ngClass]="activeTab() === tab.id ? 'bg-zinc-700 text-white shadow' : 'text-zinc-400 hover:text-zinc-200 hover:bg-zinc-700/50'">
-                <app-icon [name]="tab.icon" [size]="16"
-                    [ngClass]="{'text-amber-400': tab.id === 'pending' && activeTab() === tab.id, 
-                                'text-emerald-400': tab.id === 'issued' && activeTab() === tab.id, 
-                                'text-red-400': tab.id === 'failed' && activeTab() === tab.id}">
-                </app-icon>
-                {{ tab.label }}
-                <span *ngIf="tab.id === 'pending' && pendingOrders().length > 0"
-                    class="ml-1 bg-amber-500/20 text-amber-400 py-0.5 px-2 rounded-full text-xs font-bold">
-                    {{ pendingOrders().length }}
-                </span>
+        <div class="flex items-center gap-3 w-full md:w-auto shrink-0 justify-between md:justify-end">
+            <!-- Tabs -->
+            <div class="bg-zinc-800/80 backdrop-blur-md rounded-xl p-2 border border-zinc-700/50 flex gap-2 overflow-x-auto">
+                <button *ngFor="let tab of [
+                    {id:'pending', label:'Pendientes', icon:'clock'},
+                    {id:'issued',  label:'Emitidas',   icon:'check-circle'},
+                    {id:'failed',  label:'Con Errores',icon:'alert-triangle'}
+                ]" (click)="setTab($any(tab.id))"
+                    class="tab-btn px-4 py-2 rounded-lg text-sm font-semibold transition-all flex items-center gap-2 whitespace-nowrap"
+                    [ngClass]="activeTab() === tab.id ? 'bg-zinc-700 text-white shadow' : 'text-zinc-400 hover:text-zinc-200 hover:bg-zinc-700/50'">
+                    <app-icon [name]="tab.icon" [size]="16"
+                        [ngClass]="{'text-amber-400': tab.id === 'pending' && activeTab() === tab.id, 
+                                    'text-emerald-400': tab.id === 'issued' && activeTab() === tab.id, 
+                                    'text-red-400': tab.id === 'failed' && activeTab() === tab.id}">
+                    </app-icon>
+                    {{ tab.label }}
+                    <span *ngIf="tab.id === 'pending' && pendingOrders().length > 0"
+                        class="ml-1 bg-amber-500/20 text-amber-400 py-0.5 px-2 rounded-full text-xs font-bold">
+                        {{ pendingOrders().length }}
+                    </span>
+                </button>
+            </div>
+
+            <!-- Actions -->
+            <div class="flex items-center gap-2">
+                <button (click)="openConfigModal()"
+                    class="px-4 py-2.5 bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 text-sky-400 font-bold rounded-xl text-xs transition shadow flex items-center gap-2 shrink-0">
+                    <app-icon name="settings" [size]="15"></app-icon>
+                    <span>Parámetros Fiscales</span>
+                </button>
+                <button (click)="exportInvoicesToExcel()" [disabled]="isExporting()"
+                    class="px-4 py-2.5 bg-emerald-700/80 hover:bg-emerald-600 border border-emerald-500/30 text-white font-bold rounded-xl text-xs transition shadow-lg flex items-center gap-2 shrink-0">
+                    <app-icon name="download" [size]="15"></app-icon>
+                    <span>{{ isExporting() ? 'Exportando...' : 'Exportar Excel' }}</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Channel Source Filter Pills Toolbar -->
+    <div class="flex items-center justify-between flex-wrap gap-3 bg-zinc-900/60 p-3 rounded-2xl border border-zinc-800">
+        <div class="flex items-center gap-2 flex-wrap">
+            <span class="text-xs font-bold text-zinc-400 uppercase tracking-wide mr-1">Filtrar por Canal:</span>
+            
+            <button (click)="selectedChannelFilter.set('ALL')"
+                class="px-3 py-1.5 rounded-xl text-xs font-bold transition flex items-center gap-1.5"
+                [ngClass]="selectedChannelFilter() === 'ALL' ? 'bg-indigo-600 text-white shadow-lg shadow-indigo-600/30' : 'bg-zinc-800 text-zinc-400 hover:text-white hover:bg-zinc-700'">
+                <span>🌐 Todos los Canales</span>
+            </button>
+
+            <button (click)="selectedChannelFilter.set('MELI_FULL')"
+                class="px-3 py-1.5 rounded-xl text-xs font-bold transition flex items-center gap-1.5 border border-amber-500/30"
+                [ngClass]="selectedChannelFilter() === 'MELI_FULL' ? 'bg-amber-600 text-white shadow-lg shadow-amber-600/30' : 'bg-zinc-800/80 text-amber-300 hover:bg-zinc-700'">
+                <app-icon name="zap" [size]="13" class="text-amber-400"></app-icon>
+                <span>⚡ MeLi Full (Fulfillment)</span>
+            </button>
+
+            <button (click)="selectedChannelFilter.set('MELI_CLASSIC')"
+                class="px-3 py-1.5 rounded-xl text-xs font-bold transition flex items-center gap-1.5 border border-yellow-500/30"
+                [ngClass]="selectedChannelFilter() === 'MELI_CLASSIC' ? 'bg-yellow-600 text-white shadow-lg shadow-yellow-600/30' : 'bg-zinc-800/80 text-yellow-300 hover:bg-zinc-700'">
+                <app-icon name="shopping-bag" [size]="13" class="text-yellow-400"></app-icon>
+                <span>🛍️ MeLi Classic</span>
+            </button>
+
+            <button (click)="selectedChannelFilter.set('WEB')"
+                class="px-3 py-1.5 rounded-xl text-xs font-bold transition flex items-center gap-1.5 border border-emerald-500/30"
+                [ngClass]="selectedChannelFilter() === 'WEB' ? 'bg-emerald-600 text-white shadow-lg shadow-emerald-600/30' : 'bg-zinc-800/80 text-emerald-300 hover:bg-zinc-700'">
+                <app-icon name="globe" [size]="13" class="text-emerald-400"></app-icon>
+                <span>🛒 Web Storefront</span>
+            </button>
+
+            <button (click)="selectedChannelFilter.set('AMAZON')"
+                class="px-3 py-1.5 rounded-xl text-xs font-bold transition flex items-center gap-1.5 border border-sky-500/30"
+                [ngClass]="selectedChannelFilter() === 'AMAZON' ? 'bg-sky-600 text-white shadow-lg shadow-sky-600/30' : 'bg-zinc-800/80 text-sky-300 hover:bg-zinc-700'">
+                <app-icon name="package" [size]="13" class="text-sky-400"></app-icon>
+                <span>📦 Amazon (MFN/FBA)</span>
+            </button>
+
+            <button (click)="selectedChannelFilter.set('POS')"
+                class="px-3 py-1.5 rounded-xl text-xs font-bold transition flex items-center gap-1.5 border border-purple-500/30"
+                [ngClass]="selectedChannelFilter() === 'POS' ? 'bg-purple-600 text-white shadow-lg shadow-purple-600/30' : 'bg-zinc-800/80 text-purple-300 hover:bg-zinc-700'">
+                <app-icon name="credit-card" [size]="13" class="text-purple-400"></app-icon>
+                <span>💳 POS Directo</span>
             </button>
         </div>
 
+        <div class="text-xs text-zinc-400 font-mono">
+            {{ filteredOrders().length }} órdenes mostradas
+        </div>
     </div>
 
     <!-- Alert / Banner -->
@@ -62,11 +171,9 @@
             <app-icon name="alert-circle" [size]="20" class="text-amber-400"></app-icon>
         </div>
         <div class="flex-1">
-            <h3 class="text-amber-400 font-bold mb-1">Facturas Pendientes</h3>
+            <h3 class="text-amber-400 font-bold mb-1">Modos de Facturación Disponibles</h3>
             <p class="text-zinc-400 text-sm">
-                Facturas por realizar listas para timbrar: 
-                <strong class="text-amber-400">{{ validPendingCount() }} de {{ pendingOrders().length }}</strong>.
-                Revise los datos incompletos antes de intentar emitir.
+                Puede facturar órdenes individualmente con **RFC Nominal**, seleccionarlas en lote (**Batch 1 a 1**), o agruparlas en **Factura Global Diaria** (Público en General).
             </p>
         </div>
     </div>
@@ -81,11 +188,16 @@
         <table class="w-full text-left border-collapse">
             <thead>
                 <tr class="bg-zinc-900/50 border-b border-zinc-700/50 text-xs text-zinc-400 uppercase tracking-wide">
+                    <th class="p-4 w-10">
+                        <input type="checkbox" [checked]="isAllSelected()" (change)="toggleSelectAll()"
+                            class="rounded border-zinc-600 text-emerald-600 focus:ring-emerald-500 bg-zinc-800">
+                    </th>
                     <th class="p-4 font-semibold">Orden / Fecha</th>
-                    <th class="p-4 font-semibold">Datos Fiscales (Receptor)</th>
-                    <th class="p-4 font-semibold text-center">Estatus de Datos</th>
+                    <th class="p-4 font-semibold">Canal / Origen</th>
+                    <th class="p-4 font-semibold">Datos Fiscales</th>
+                    <th class="p-4 font-semibold text-center">Tipo CFDI</th>
                     <th class="p-4 font-semibold text-right">Monto</th>
-                    <th class="p-4 font-semibold text-center">CFDI</th>
+                    <th class="p-4 font-semibold text-center">SAP Sync</th>
                     <th class="p-4 font-semibold text-right">Acciones</th>
                 </tr>
             </thead>
@@ -95,202 +207,615 @@
                     <tr class="hover:bg-zinc-700/20 transition-colors group cursor-pointer"
                         [class.bg-zinc-700.10]="expandedOrderId() === order.id"
                         (click)="toggleRow(order.id)">
+                        
+                        <td class="p-4" (click)="$event.stopPropagation()">
+                            <input type="checkbox" [checked]="selectedOrderIdsMap()[order.id]" (change)="toggleSelectOrder(order.id)"
+                                class="rounded border-zinc-600 text-emerald-600 focus:ring-emerald-500 bg-zinc-800">
+                        </td>
+
                         <td class="p-4">
                             <div class="flex items-center gap-2">
                                 <app-icon name="shopping-bag" [size]="14" class="text-amber-500"></app-icon>
-                                <a [routerLink]="['/operations/orders', order.id]" (click)="$event.stopPropagation()" class="font-bold text-white text-xs font-mono hover:text-emerald-400 transition-colors">
-                                    {{ order.orderNumber || order.amazonOrderId || order.id }}
-                                </a>
+                                <span class="font-bold text-white font-mono">#{{ order.orderNumber || order.id.slice(-8) }}</span>
                             </div>
-                            <div class="text-xs text-zinc-500 mt-1 pl-6">{{ order.createdAt | date:'MMM d, h:mm a' }}</div>
+                            <div class="text-xs text-zinc-400 mt-0.5">
+                                {{ order.createdAt | date:'short' }}
+                            </div>
                         </td>
+
+                        <!-- Canal / Origen Badge -->
                         <td class="p-4">
-                            <div class="font-bold text-zinc-200 text-xs mb-0.5">{{ order.meliInvoice?.name || order.customer?.name || '—' }}</div>
-                            <div class="flex items-center gap-2 text-xs">
-                                <span class="text-emerald-400 font-mono">{{ order.meliInvoice?.rfc || '—' }}</span>
-                                <span class="text-zinc-600">·</span>
-                                <span class="text-zinc-400 truncate max-w-[150px]" title="Régimen">{{ order.meliInvoice?.taxpayerType || '—' }}</span>
+                            <div class="flex items-center gap-1.5">
+                                <span [ngClass]="getOrderChannelInfo(order).badgeColor"
+                                    class="px-2.5 py-1 rounded-lg text-xs font-bold border flex items-center gap-1.5 shadow-sm">
+                                    <app-icon [name]="getOrderChannelInfo(order).icon" [size]="13"></app-icon>
+                                    <span>{{ getOrderChannelInfo(order).label }}</span>
+                                </span>
                             </div>
                         </td>
-                        <td class="p-4 text-center">
-                            <div *ngIf="isInvoiceDataComplete(order).valid" class="inline-flex items-center gap-1 text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider border border-emerald-500/20">
-                                <app-icon name="check-circle" [size]="12"></app-icon> Listo
+
+                        <td class="p-4">
+                            <div class="font-semibold text-white">
+                                {{ order.meliInvoice?.name || order.billingInfo?.name || order.customer?.name || 'Público en General' }}
                             </div>
-                            <div *ngIf="!isInvoiceDataComplete(order).valid" class="inline-flex items-center gap-1 text-red-400 bg-red-500/10 px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider border border-red-500/20">
-                                <app-icon name="alert-triangle" [size]="12"></app-icon> Incompleto
+                            <div class="text-xs font-mono text-zinc-400 flex items-center gap-2">
+                                <span>RFC: {{ order.meliInvoice?.rfc || order.billingInfo?.rfc || 'XAXX010101000' }}</span>
                             </div>
                         </td>
-                        <td class="p-4 text-right font-bold text-white">{{ fmtMXN(order.total) }}</td>
+
                         <td class="p-4 text-center">
-                            <span *ngIf="activeTab() === 'pending'" class="text-xs px-2 py-0.5 rounded-full font-semibold border bg-amber-500/20 text-amber-400 border-amber-500/30">
+                            <span *ngIf="order.invoiceType === 'nominal'" class="px-2.5 py-1 bg-emerald-500/10 text-emerald-400 font-bold rounded-lg text-xs border border-emerald-500/20">
+                                Nominal
+                            </span>
+                            <span *ngIf="order.invoiceType === 'factura_global' || (!order.invoiceType && (!order.meliInvoice?.rfc || order.meliInvoice?.rfc === 'XAXX010101000'))"
+                                class="px-2.5 py-1 bg-zinc-700 text-zinc-300 font-bold rounded-lg text-xs border border-zinc-600">
+                                Público en General
+                            </span>
+                        </td>
+
+                        <td class="p-4 text-right font-mono font-semibold text-white">
+                            {{ fmtMXN(order.total || order.amount) }}
+                        </td>
+
+                        <td class="p-4 text-center">
+                            <span *ngIf="order.sapSyncStatus === 'synced'" class="px-2 py-0.5 bg-emerald-500/20 text-emerald-300 font-bold rounded text-xs">
+                                SAP Sync
+                            </span>
+                            <span *ngIf="!order.sapSyncStatus || order.sapSyncStatus === 'pending_configuration'" class="px-2 py-0.5 bg-zinc-700/50 text-zinc-400 rounded text-xs">
                                 Pendiente
                             </span>
-                            <span *ngIf="activeTab() === 'issued'" class="text-xs px-2 py-0.5 rounded-full font-semibold border bg-emerald-500/20 text-emerald-400 border-emerald-500/30 flex items-center gap-1 w-max mx-auto">
-                                <app-icon name="check" [size]="12"></app-icon> Emitida
-                            </span>
-                            <span *ngIf="activeTab() === 'failed'" class="text-xs px-2 py-0.5 rounded-full font-semibold border bg-red-500/20 text-red-400 border-red-500/30 flex items-center gap-1 w-max mx-auto">
-                                <app-icon name="x" [size]="12"></app-icon> Error SAT
-                            </span>
                         </td>
-                        <td class="p-4 text-right">
-                            <div class="flex items-center justify-end gap-3">
-                                <button *ngIf="activeTab() === 'pending' || activeTab() === 'failed'"
-                                    (click)="markAsInvoiced(order, $event)"
-                                    [disabled]="processingIds()[order.id] || !isInvoiceDataComplete(order).valid"
-                                    class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-emerald-600 text-white hover:bg-emerald-500 transition-colors shadow-lg shadow-emerald-500/20 disabled:opacity-50 disabled:cursor-not-allowed">
-                                    <app-icon *ngIf="!processingIds()[order.id]" name="file-text" [size]="14"></app-icon>
-                                    <app-icon *ngIf="processingIds()[order.id]" name="loader" [size]="14" class="animate-spin"></app-icon>
-                                    Facturar
-                                </button>
-                                
-                                <a *ngIf="activeTab() === 'issued' && (order.invoiceXmlUrl || order.invoiceData?.downloadXml)"
-                                    [href]="order.invoiceXmlUrl || order.invoiceData?.downloadXml" target="_blank"
-                                    (click)="$event.stopPropagation()"
-                                    class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-zinc-700 text-white hover:bg-zinc-600 transition-colors border border-zinc-600">
-                                    <app-icon name="download" [size]="14"></app-icon>
-                                    XML
-                                </a>
 
-                                <a *ngIf="activeTab() === 'issued' && (order.invoicePdfUrl || order.invoiceData?.downloadPdf)"
-                                    [href]="order.invoicePdfUrl || order.invoiceData?.downloadPdf" target="_blank"
-                                    (click)="$event.stopPropagation()"
-                                    class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-red-500/20 text-red-400 hover:bg-red-500/30 transition-colors border border-red-500/30">
-                                    <app-icon name="file-text" [size]="14"></app-icon>
-                                    PDF
-                                </a>
+                        <td class="p-4 text-right" (click)="$event.stopPropagation()">
+                            <div class="flex items-center justify-end gap-2">
+                                <ng-container *ngIf="!order.invoiceStatus || order.invoiceStatus === 'pending'">
+                                    <button (click)="openEditAndInvoiceModal(order, $event)"
+                                        [disabled]="processingIds()[order.id]"
+                                        class="px-3 py-1.5 bg-sky-600 hover:bg-sky-500 text-white font-bold rounded-lg text-xs transition flex items-center gap-1 shadow-lg shadow-sky-600/20">
+                                        <app-icon name="edit" [size]="13"></app-icon>
+                                        Editar y Facturar 1 a 1
+                                    </button>
+                                    <button (click)="markAsInvoiced(order, false, $event)"
+                                        [disabled]="processingIds()[order.id]"
+                                        class="px-2.5 py-1.5 bg-emerald-600/80 hover:bg-emerald-500 text-white font-bold rounded-lg text-xs transition">
+                                        Directo Nominal
+                                    </button>
+                                    <button (click)="markAsInvoiced(order, true, $event)"
+                                        [disabled]="processingIds()[order.id]"
+                                        class="px-2.5 py-1.5 bg-zinc-700 hover:bg-zinc-600 text-white font-bold rounded-lg text-xs transition">
+                                        Público General
+                                    </button>
+                                </ng-container>
 
-                                <button *ngIf="activeTab() === 'issued'"
-                                    (click)="cancelOrderInvoice(order, $event)"
-                                    [disabled]="processingIds()[order.id]"
-                                    class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-zinc-800 text-red-400 hover:bg-red-500/20 transition-colors border border-zinc-700">
-                                    <app-icon *ngIf="!processingIds()[order.id]" name="x-circle" [size]="14"></app-icon>
-                                    <app-icon *ngIf="processingIds()[order.id]" name="loader" [size]="14" class="animate-spin"></app-icon>
-                                    Cancelar
-                                </button>
-                                <app-icon [name]="expandedOrderId() === order.id ? 'chevron-up' : 'chevron-down'" [size]="16" class="text-zinc-500"></app-icon>
+                                <ng-container *ngIf="order.invoiceStatus === 'failed' || order.invoiceError">
+                                    <button (click)="openErrorInspector(order, $event)"
+                                        class="px-2.5 py-1.5 bg-red-500/20 hover:bg-red-500/30 text-red-300 font-bold rounded-lg text-xs border border-red-500/40 transition flex items-center gap-1">
+                                        <app-icon name="alert-triangle" [size]="13" class="text-red-400"></app-icon>
+                                        Ver Error PAC / SAT
+                                    </button>
+                                    <button (click)="openEditAndInvoiceModal(order, $event)"
+                                        class="px-2.5 py-1.5 bg-sky-600 hover:bg-sky-500 text-white font-bold rounded-lg text-xs transition">
+                                        Corregir y Re-timbrar
+                                    </button>
+                                </ng-container>
+
+                                <ng-container *ngIf="order.invoiceStatus === 'issued'">
+                                    <a *ngIf="order.invoicePdfUrl" [href]="order.invoicePdfUrl" target="_blank"
+                                        class="p-1.5 bg-zinc-700 hover:bg-zinc-600 text-white rounded-lg text-xs transition">
+                                        PDF
+                                    </a>
+                                    <button (click)="cancelOrderInvoice(order, $event)"
+                                        class="p-1.5 bg-red-500/20 hover:bg-red-500/30 text-red-400 rounded-lg text-xs transition">
+                                        Cancelar
+                                    </button>
+                                </ng-container>
                             </div>
                         </td>
                     </tr>
 
-                    <!-- Expanded Detail Row -->
-                    <tr *ngIf="expandedOrderId() === order.id" class="bg-zinc-800/40 border-b border-zinc-700/50">
-                        <td colspan="6" class="p-0">
-                            <div class="px-6 py-4 animate-fade-in grid grid-cols-2 gap-8">
-                                
-                                <!-- Fiscal Data Column -->
-                                <div class="space-y-4">
-                                    <div class="flex items-center justify-between">
-                                        <h4 class="text-xs font-bold text-emerald-400 uppercase tracking-widest">Datos para Facturar (Receptor)</h4>
-                                        <div *ngIf="!isInvoiceDataComplete(order).valid" class="text-xs text-red-400 font-bold flex items-center gap-1">
-                                            <app-icon name="x-circle" [size]="14"></app-icon> No apto para timbrado
-                                        </div>
+                    <!-- Expanded Row Detail View -->
+                    <tr *ngIf="expandedOrderId() === order.id" class="bg-zinc-900/90 border-b border-zinc-800">
+                        <td colspan="7" class="p-4 space-y-4">
+                            <!-- Failed Error Banner if failed -->
+                            <div *ngIf="order.invoiceStatus === 'failed' || order.invoiceError"
+                                class="p-4 rounded-xl bg-red-500/10 border border-red-500/30 space-y-3">
+                                <div class="flex items-center justify-between">
+                                    <div class="flex items-center gap-2 text-red-400 font-bold text-sm">
+                                        <app-icon name="alert-circle" [size]="18"></app-icon>
+                                        <span>FALLO DE TIMBRADO FISCAL (PAC SW SAPIEN / SAT CFDI 4.0)</span>
                                     </div>
-                                    
-                                    <div *ngIf="!isInvoiceDataComplete(order).valid" class="bg-red-500/10 border border-red-500/20 rounded-lg p-3 space-y-1.5">
-                                        <div class="text-[10px] font-bold text-red-400 uppercase">Problemas Detectados:</div>
-                                        <ul class="text-xs text-red-300 list-disc list-inside">
-                                            <li *ngFor="let err of isInvoiceDataComplete(order).missing">{{ err }}</li>
-                                        </ul>
+                                    <button (click)="openEditAndInvoiceModal(order)"
+                                        class="px-3 py-1 bg-red-600 hover:bg-red-500 text-white font-bold rounded-lg text-xs transition shadow">
+                                        🛠️ Corregir Datos y Re-timbrar
+                                    </button>
+                                </div>
+
+                                <div class="bg-black/60 p-3 rounded-lg border border-red-500/20 font-mono text-xs text-red-300 break-all">
+                                    <div class="font-bold text-red-400 mb-1">Respuesta del PAC / Servidor:</div>
+                                    {{ getErrorReason(order) }}
+                                </div>
+
+                                <div class="text-xs text-amber-300 bg-amber-500/10 p-2.5 rounded-lg border border-amber-500/20 flex items-start gap-2">
+                                    <span class="text-base">💡</span>
+                                    <div>
+                                        <div class="font-bold text-amber-400">Diagnóstico Sugerido:</div>
+                                        <div>{{ getErrorDiagnosis(getErrorReason(order)) }}</div>
                                     </div>
+                                </div>
+                            </div>
 
-                                    <div class="grid grid-cols-2 gap-x-4 gap-y-3" [class.opacity-50]="!isInvoiceDataComplete(order).valid">
-                                        <div class="col-span-2">
-                                            <div class="text-[10px] text-zinc-500 uppercase font-semibold">Razón Social Exacta (SAT)</div>
-                                            <div class="text-sm font-mono text-white bg-zinc-900/50 p-1.5 rounded border border-zinc-700/50 mt-1 select-all">{{ order.meliInvoice?.name }}</div>
-                                        </div>
-                                        
-                                        <div>
-                                            <div class="text-[10px] text-zinc-500 uppercase font-semibold">RFC</div>
-                                            <div class="text-sm font-mono text-zinc-300 mt-0.5 select-all">{{ order.meliInvoice?.rfc }}</div>
-                                        </div>
-                                        
-                                        <div>
-                                            <div class="text-[10px] text-zinc-500 uppercase font-semibold">Código Postal</div>
-                                            <div class="text-sm font-mono text-zinc-300 mt-0.5 select-all">{{ order.meliInvoice?.billingAddress?.zipCode || 'No Provisto' }}</div>
-                                        </div>
+                            <!-- Invoice Data Preview & Line Items -->
+                            <div class="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs text-zinc-300">
+                                <div class="bg-zinc-800/50 p-3 rounded-xl border border-zinc-700/50 space-y-1">
+                                    <div class="font-bold text-white mb-2 text-sm flex items-center gap-1.5">
+                                        <app-icon name="file-text" [size]="14" class="text-sky-400"></app-icon>
+                                        <span>Datos Fiscales Receptor:</span>
+                                    </div>
+                                    <div><span class="text-zinc-500">RFC:</span> <span class="font-mono text-amber-300 font-bold">{{ order.meliInvoice?.rfc || order.billingInfo?.rfc || 'XAXX010101000' }}</span></div>
+                                    <div><span class="text-zinc-500">Razón Social:</span> {{ order.meliInvoice?.name || order.billingInfo?.name || order.customer?.name || 'PÚBLICO EN GENERAL' }}</div>
+                                    <div><span class="text-zinc-500">C.P.:</span> {{ order.meliInvoice?.billingAddress?.zipCode || order.billingInfo?.zipCode || order.shippingAddress?.zipCode || '78328' }}</div>
+                                    <div><span class="text-zinc-500">Régimen:</span> {{ order.meliInvoice?.taxpayerType || order.billingInfo?.taxSystem || '616' }}</div>
+                                    <div><span class="text-zinc-500">Uso CFDI:</span> {{ order.meliInvoice?.cfdiUse || order.billingInfo?.cfdiUse || 'S01' }}</div>
+                                </div>
 
-                                        <div>
-                                            <div class="text-[10px] text-zinc-500 uppercase font-semibold">Uso CFDI</div>
-                                            <div class="text-sm text-zinc-300 mt-0.5">{{ order.meliInvoice?.cfdiUse || 'G03 (Por Defecto)' }}</div>
-                                        </div>
-
-                                        <div>
-                                            <div class="text-[10px] text-zinc-500 uppercase font-semibold">Régimen Fiscal</div>
-                                            <div class="text-sm text-zinc-300 mt-0.5">{{ order.meliInvoice?.taxpayerType || 'Persona Física' }}</div>
-                                        </div>
-
-                                        <div class="col-span-2">
-                                            <div class="text-[10px] text-zinc-500 uppercase font-semibold">Dirección Completa</div>
-                                            <div class="text-xs text-zinc-400 mt-0.5">
-                                                {{ order.meliInvoice?.billingAddress?.street }} {{ order.meliInvoice?.billingAddress?.exteriorNumber }}, 
-                                                {{ order.meliInvoice?.billingAddress?.city }}, {{ order.meliInvoice?.billingAddress?.state }}, {{ order.meliInvoice?.billingAddress?.country }}
+                                <div class="md:col-span-2 bg-zinc-800/50 p-3 rounded-xl border border-zinc-700/50 space-y-2">
+                                    <div class="font-bold text-white mb-2 text-sm flex items-center gap-1.5">
+                                        <app-icon name="package" [size]="14" class="text-emerald-400"></app-icon>
+                                        <span>Conceptos del Pedido:</span>
+                                    </div>
+                                    <div class="space-y-1.5 max-h-40 overflow-y-auto custom-scrollbar pr-1">
+                                        <div *ngFor="let it of (order.items || order.order_items || [])"
+                                            class="flex items-center justify-between bg-zinc-900/60 p-2 rounded-lg border border-zinc-800">
+                                            <div>
+                                                <div class="font-semibold text-white">{{ it.title || it.productName || it.name }}</div>
+                                                <div class="text-[11px] font-mono text-zinc-500">SKU: {{ it.sku || it.sellerSku || 'N/A' }}</div>
+                                            </div>
+                                            <div class="text-right font-mono">
+                                                <div class="text-white font-bold">{{ fmtMXN(it.price || it.unitPrice) }} x {{ it.quantity || 1 }}</div>
+                                                <div class="text-[10px] text-emerald-400">SAT: 25172500 / H87</div>
                                             </div>
                                         </div>
                                     </div>
                                 </div>
-
-                                <!-- Items Column -->
-                                <div>
-                                    <h4 class="text-xs font-bold text-amber-400 uppercase tracking-widest mb-4">Conceptos (Items)</h4>
-                                    
-                                    <div class="space-y-3">
-                                        <div *ngFor="let item of order.items" class="bg-zinc-900/30 p-3 rounded-lg border border-zinc-800 flex justify-between gap-4">
-                                            <div class="flex-1 min-w-0">
-                                                <div class="text-[11px] font-mono text-zinc-500 mb-0.5">{{ item.sku }}</div>
-                                                <div class="text-xs text-zinc-200 font-medium truncate" [title]="item.name || item.productName">{{ item.name || item.productName }}</div>
-                                            </div>
-                                            <div class="text-right shrink-0">
-                                                <div class="text-xs text-zinc-400">{{ item.quantity }}x {{ fmtMXN(item.unitPrice) }}</div>
-                                                <div class="text-sm font-bold text-white mt-0.5">{{ fmtMXN((item.unitPrice || 0) * (item.quantity || 1)) }}</div>
-                                            </div>
-                                        </div>
-
-                                        <div class="flex justify-between items-center px-2 pt-2 border-t border-zinc-800">
-                                            <div class="text-xs text-zinc-400">Total a Facturar (IVA Incluido)</div>
-                                            <div class="text-lg font-bold text-emerald-400">{{ fmtMXN(order.total) }}</div>
-                                        </div>
-                                        
-                                        <div *ngIf="!isInvoiceDataComplete(order).valid" class="mt-4 p-3 bg-zinc-900/50 rounded-lg border border-zinc-700/50 text-xs text-zinc-400 text-center">
-                                            El cliente ingresó datos incompletos en MercadoLibre. Contacte al cliente por mensajería para solicitar su Constancia de Situación Fiscal.
-                                        </div>
-                                    </div>
-                                </div>
-
                             </div>
                         </td>
                     </tr>
                 </ng-container>
-                <tr *ngIf="displayedOrders().length === 0">
-                    <td colspan="6" class="p-16 text-center">
-                        <app-icon *ngIf="activeTab() === 'pending'" name="check-circle" [size]="32" class="text-emerald-500/50 mx-auto mb-3"></app-icon>
-                        <app-icon *ngIf="activeTab() !== 'pending'" name="file-text" [size]="32" class="text-zinc-700 mx-auto mb-3"></app-icon>
-                        
-                        <p *ngIf="activeTab() === 'pending'" class="text-emerald-400 font-medium text-sm">¡Al día! No hay facturas pendientes.</p>
-                        <p *ngIf="activeTab() !== 'pending'" class="text-zinc-500 text-sm">No hay facturas en esta categoría.</p>
-                    </td>
-                </tr>
             </tbody>
         </table>
-
-        <!-- Pagination Footer -->
-        <div *ngIf="filteredOrders().length > 0" class="flex items-center justify-between px-6 py-4 bg-zinc-900/50 border-t border-zinc-700/50">
-            <div class="text-xs text-zinc-500 font-medium">
-                {{ paginationText }}
-            </div>
-            <div class="flex items-center gap-2">
-                <button (click)="prevPage()" [disabled]="currentPage() === 1"
-                    class="p-2 rounded-lg border border-zinc-700/50 text-zinc-400 hover:bg-zinc-800 hover:text-white disabled:opacity-50 disabled:cursor-not-allowed transition-colors">
-                    <app-icon name="chevron-left" [size]="16"></app-icon>
-                </button>
-                <div class="text-xs font-semibold text-zinc-300 px-2">
-                    Página {{ currentPage() }} de {{ totalPages() }}
-                </div>
-                <button (click)="nextPage()" [disabled]="currentPage() === totalPages()"
-                    class="p-2 rounded-lg border border-zinc-700/50 text-zinc-400 hover:bg-zinc-800 hover:text-white disabled:opacity-50 disabled:cursor-not-allowed transition-colors">
-                    <app-icon name="chevron-right" [size]="16"></app-icon>
-                </button>
-            </div>
-        </div>
     </div>
 
 </div>
+
+<!-- Modal: Editar Datos Fiscales & Facturar 1 a 1 -->
+<div *ngIf="isModalOpen()" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm animate-fade-in">
+    <div class="bg-zinc-900 border border-zinc-700/80 rounded-2xl max-w-xl w-full p-6 shadow-2xl space-y-6 relative overflow-hidden">
+        
+        <!-- Header -->
+        <div class="flex items-center justify-between border-b border-zinc-800 pb-4">
+            <div class="flex items-center gap-3">
+                <div class="p-2.5 rounded-xl bg-sky-500/10 text-sky-400 border border-sky-500/20">
+                    <app-icon name="file-text" [size]="20"></app-icon>
+                </div>
+                <div>
+                    <h3 class="text-base font-bold text-white">Factura Individual (1 a 1) — Personalizada</h3>
+                    <p class="text-xs text-zinc-400">
+                        Orden <span class="font-mono text-amber-400 font-bold">#{{ selectedOrderForEdit()?.orderNumber || selectedOrderForEdit()?.id?.slice(-8) }}</span>
+                        · Monto: <span class="font-bold text-white">{{ fmtMXN(selectedOrderForEdit()?.total || selectedOrderForEdit()?.amount) }}</span>
+                    </p>
+                </div>
+            </div>
+            <button (click)="closeModal()" class="p-1.5 text-zinc-400 hover:text-white rounded-lg transition">
+                <app-icon name="x" [size]="18"></app-icon>
+            </button>
+        </div>
+
+        <!-- Quick Presets Toolbar -->
+        <div class="bg-zinc-800/60 p-3 rounded-xl border border-zinc-700/40 flex items-center justify-between gap-2">
+            <span class="text-xs text-zinc-400 font-semibold">Atajos Rápidos:</span>
+            <div class="flex items-center gap-2">
+                <button (click)="applyPublicGeneralPreset()"
+                    class="px-3 py-1 bg-zinc-700 hover:bg-zinc-600 text-white font-bold rounded-lg text-xs transition flex items-center gap-1.5">
+                    <app-icon name="user" [size]="12"></app-icon>
+                    Público en General
+                </button>
+                <button (click)="openEditAndInvoiceModal(selectedOrderForEdit())"
+                    class="px-3 py-1 bg-zinc-800 hover:bg-zinc-700 text-zinc-300 font-medium rounded-lg text-xs border border-zinc-600 transition">
+                    Restablecer Datos
+                </button>
+            </div>
+        </div>
+
+        <!-- Form Body -->
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            
+            <!-- RFC -->
+            <div class="space-y-1">
+                <label class="text-xs font-bold text-zinc-300">RFC Receptor <span class="text-red-400">*</span></label>
+                <input type="text" [value]="customTaxData().rfc" (input)="updateTaxField('rfc', $any($event.target).value)"
+                    placeholder="XAXX010101000" maxlength="13"
+                    class="w-full bg-zinc-800 border border-zinc-700 rounded-xl px-3 py-2 text-sm text-white font-mono uppercase focus:outline-none focus:border-sky-500">
+            </div>
+
+            <!-- Código Postal -->
+            <div class="space-y-1">
+                <label class="text-xs font-bold text-zinc-300">Código Postal (C.P.) <span class="text-red-400">*</span></label>
+                <input type="text" [value]="customTaxData().codigoPostal" (input)="updateTaxField('codigoPostal', $any($event.target).value)"
+                    placeholder="78328" maxlength="5"
+                    class="w-full bg-zinc-800 border border-zinc-700 rounded-xl px-3 py-2 text-sm text-white font-mono focus:outline-none focus:border-sky-500">
+            </div>
+
+            <!-- Nombre / Razón Social (Full Width) -->
+            <div class="md:col-span-2 space-y-1">
+                <label class="text-xs font-bold text-zinc-300">Nombre / Razón Social Fiscal <span class="text-red-400">*</span></label>
+                <input type="text" [value]="customTaxData().nombre" (input)="updateTaxField('nombre', $any($event.target).value)"
+                    placeholder="PUBLICO EN GENERAL / RAZÓN SOCIAL DE LA EMPRESA"
+                    class="w-full bg-zinc-800 border border-zinc-700 rounded-xl px-3 py-2 text-sm text-white uppercase focus:outline-none focus:border-sky-500">
+            </div>
+
+            <!-- Régimen Fiscal -->
+            <div class="space-y-1">
+                <label class="text-xs font-bold text-zinc-300">Régimen Fiscal <span class="text-red-400">*</span></label>
+                <select [value]="customTaxData().regimenFiscal" (change)="updateTaxField('regimenFiscal', $any($event.target).value)"
+                    class="w-full bg-zinc-800 border border-zinc-700 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-sky-500">
+                    <option *ngFor="let item of taxRegimesList" [value]="item.code">{{ item.label }}</option>
+                </select>
+            </div>
+
+            <!-- Uso de CFDI -->
+            <div class="space-y-1">
+                <label class="text-xs font-bold text-zinc-300">Uso de CFDI <span class="text-red-400">*</span></label>
+                <select [value]="customTaxData().usoCfdi" (change)="updateTaxField('usoCfdi', $any($event.target).value)"
+                    class="w-full bg-zinc-800 border border-zinc-700 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-sky-500">
+                    <option *ngFor="let item of cfdiUseList" [value]="item.code">{{ item.label }}</option>
+                </select>
+            </div>
+
+            <!-- Correo electrónico de envío (Full Width) -->
+            <div class="md:col-span-2 space-y-1">
+                <label class="text-xs font-bold text-zinc-300">Correo Electrónico (Para envío de PDF y XML)</label>
+                <input type="email" [value]="customTaxData().email" (input)="updateTaxField('email', $any($event.target).value)"
+                    placeholder="cliente@ejemplo.com"
+                    class="w-full bg-zinc-800 border border-zinc-700 rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:border-sky-500">
+            </div>
+
+        </div>
+
+        <!-- Footer Actions -->
+        <div class="flex items-center justify-end gap-3 border-t border-zinc-800 pt-4">
+            <button (click)="closeModal()"
+                class="px-4 py-2 bg-zinc-800 hover:bg-zinc-700 text-zinc-300 font-semibold rounded-xl text-xs transition">
+                Cancelar
+            </button>
+            <button (click)="submitCustomInvoice()"
+                class="px-5 py-2.5 bg-gradient-to-r from-emerald-600 to-sky-600 hover:from-emerald-500 hover:to-sky-500 text-white font-bold rounded-xl text-xs transition shadow-lg shadow-emerald-600/30 flex items-center gap-2">
+                <app-icon name="check-circle" [size]="15"></app-icon>
+                Guardar y Emitir CFDI 4.0 (SAT + SAP)
+            </button>
+        </div>
+
+    </div>
+</div>
+
+<!-- Modal: Confirmación Universal de Acciones de Facturación -->
+<div *ngIf="confirmModal().isOpen" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md animate-fade-in">
+    <div class="bg-zinc-900 border border-zinc-700/80 rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-5 relative overflow-hidden">
+        
+        <!-- Header Icon & Title -->
+        <div class="flex items-start gap-4">
+            <div class="p-3 rounded-2xl shrink-0"
+                [ngClass]="{
+                    'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20': confirmModal().variant === 'emerald',
+                    'bg-sky-500/10 text-sky-400 border border-sky-500/20': confirmModal().variant === 'sky',
+                    'bg-amber-500/10 text-amber-400 border border-amber-500/20': confirmModal().variant === 'amber',
+                    'bg-red-500/10 text-red-400 border border-red-500/20': confirmModal().variant === 'red'
+                }">
+                <app-icon [name]="confirmModal().variant === 'red' ? 'alert-triangle' : 'shield-check'" [size]="24"></app-icon>
+            </div>
+            <div class="flex-1">
+                <h3 class="text-base font-bold text-white mb-1">{{ confirmModal().title }}</h3>
+                <p class="text-xs text-zinc-400 leading-relaxed">{{ confirmModal().description }}</p>
+            </div>
+        </div>
+
+        <!-- Details Card -->
+        <div *ngIf="confirmModal().details && confirmModal().details!.length > 0"
+            class="bg-zinc-800/70 border border-zinc-700/50 rounded-xl p-3.5 space-y-2 text-xs">
+            <div *ngFor="let item of confirmModal().details" class="flex justify-between items-center py-0.5 border-b border-zinc-700/30 last:border-0">
+                <span class="text-zinc-400 font-medium">{{ item.label }}:</span>
+                <span class="text-white font-bold font-mono text-right max-w-[200px] truncate">{{ item.value }}</span>
+            </div>
+        </div>
+
+        <!-- Warning Notice -->
+        <div class="bg-zinc-800/40 border border-zinc-700/30 p-2.5 rounded-xl flex items-center gap-2 text-xs text-zinc-400">
+            <app-icon name="info" [size]="14" class="text-amber-400 shrink-0"></app-icon>
+            <span>Esta acción interactúa directamente con el PAC SW Sapien y SAP B1.</span>
+        </div>
+
+        <!-- Footer Actions -->
+        <div class="flex items-center justify-end gap-3 pt-2">
+            <button (click)="closeConfirmModal()"
+                class="px-4 py-2 bg-zinc-800 hover:bg-zinc-700 text-zinc-300 font-semibold rounded-xl text-xs transition">
+                Cancelar
+            </button>
+            <button (click)="triggerConfirmAction()"
+                class="px-5 py-2.5 text-white font-bold rounded-xl text-xs transition shadow-lg flex items-center gap-2"
+                [ngClass]="{
+                    'bg-emerald-600 hover:bg-emerald-500 shadow-emerald-600/30': confirmModal().variant === 'emerald',
+                    'bg-sky-600 hover:bg-sky-500 shadow-sky-600/30': confirmModal().variant === 'sky',
+                    'bg-amber-600 hover:bg-amber-500 shadow-amber-600/30': confirmModal().variant === 'amber',
+                    'bg-red-600 hover:bg-red-500 shadow-red-600/30': confirmModal().variant === 'red'
+                }">
+                <app-icon name="check-circle" [size]="15"></app-icon>
+                {{ confirmModal().confirmText }}
+            </button>
+        </div>
+
+    </div>
+</div>
+
+<!-- Modal: Inspector de Errores PAC / SAT CFDI 4.0 -->
+<div *ngIf="errorModalState().isOpen" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md animate-fade-in">
+    <div class="bg-zinc-900 border border-red-500/40 rounded-2xl max-w-xl w-full p-6 shadow-2xl space-y-5 relative overflow-hidden">
+        
+        <!-- Header -->
+        <div class="flex items-center justify-between border-b border-zinc-800 pb-4">
+            <div class="flex items-center gap-3">
+                <div class="p-2.5 rounded-xl bg-red-500/20 text-red-400 border border-red-500/30">
+                    <app-icon name="alert-circle" [size]="22"></app-icon>
+                </div>
+                <div>
+                    <h3 class="text-base font-bold text-white">Inspector de Errores de Facturación (PAC / SAT)</h3>
+                    <p class="text-xs text-zinc-400">
+                        Orden <span class="font-mono text-amber-400 font-bold">#{{ errorModalState().order?.orderNumber || errorModalState().order?.id?.slice(-8) }}</span>
+                    </p>
+                </div>
+            </div>
+            <button (click)="closeErrorInspector()" class="p-1.5 text-zinc-400 hover:text-white rounded-lg transition">
+                <app-icon name="x" [size]="18"></app-icon>
+            </button>
+        </div>
+
+        <!-- Exact PAC Error Box -->
+        <div class="space-y-1">
+            <label class="text-xs font-bold text-red-400 uppercase tracking-wide">Mensaje Exacto de Error del PAC / Servidor SAT:</label>
+            <div class="bg-black/80 p-3.5 rounded-xl border border-red-500/30 font-mono text-xs text-red-300 break-all select-text leading-relaxed">
+                {{ getErrorReason(errorModalState().order) }}
+            </div>
+        </div>
+
+        <!-- Diagnostic Box -->
+        <div class="bg-amber-500/10 border border-amber-500/30 p-3 rounded-xl space-y-1 text-xs">
+            <div class="font-bold text-amber-400 flex items-center gap-1.5">
+                <span>💡 Diagnóstico Sugerido del Sistema:</span>
+            </div>
+            <p class="text-amber-200 leading-relaxed">
+                {{ getErrorDiagnosis(getErrorReason(errorModalState().order)) }}
+            </p>
+        </div>
+
+        <!-- Sent Datos Fiscales & Customer Data Audit Card -->
+        <div class="bg-zinc-800/70 border border-zinc-700/60 rounded-xl p-4 space-y-3 text-xs text-zinc-300">
+            <div class="font-bold text-white text-sm flex items-center justify-between border-b border-zinc-700/50 pb-2">
+                <span class="flex items-center gap-1.5 text-sky-400">
+                    <app-icon name="file-text" [size]="16"></app-icon>
+                    <span>Auditoría de Datos Enviados al PAC / SAT:</span>
+                </span>
+                <span class="font-mono text-xs text-zinc-400">Serie: {{ errorModalState().order?.invoiceErrorDetails?.sentTaxData?.serie || 'A' }} | Folio: #{{ errorModalState().order?.orderNumber || errorModalState().order?.id?.slice(-6) }}</span>
+            </div>
+
+            <!-- Customer & Receptor Grid -->
+            <div class="grid grid-cols-2 gap-x-4 gap-y-2 font-mono text-[11px]">
+                <div><span class="text-zinc-500 font-sans font-semibold">No. Cliente (SAP):</span> <span class="text-amber-400 font-bold">{{ getOrderChannelInfo(errorModalState().order).key.startsWith('MELI') ? 'MELI00001' : (errorModalState().order?.invoiceErrorDetails?.sentTaxData?.customerNumber || errorModalState().order?.customerId || 'CLI-DEFAULT') }}</span></div>
+                <div><span class="text-zinc-500 font-sans font-semibold">Email:</span> <span class="text-white">{{ errorModalState().order?.invoiceErrorDetails?.sentTaxData?.customerEmail || errorModalState().order?.customer?.email || 'N/A' }}</span></div>
+                
+                <div><span class="text-zinc-500 font-sans font-semibold">RFC Receptor:</span> <span class="text-emerald-400 font-bold">{{ errorModalState().order?.invoiceErrorDetails?.sentTaxData?.rfc || errorModalState().order?.meliInvoice?.rfc || 'XAXX010101000' }}</span></div>
+                <div><span class="text-zinc-500 font-sans font-semibold">C.P. Domicilio:</span> <span class="text-white">{{ errorModalState().order?.invoiceErrorDetails?.sentTaxData?.domicilioFiscalReceptor || errorModalState().order?.meliInvoice?.billingAddress?.zipCode || '78328' }}</span></div>
+                
+                <div class="col-span-2 truncate"><span class="text-zinc-500 font-sans font-semibold">Razón Social:</span> <span class="text-white font-bold">{{ errorModalState().order?.invoiceErrorDetails?.sentTaxData?.nombre || errorModalState().order?.meliInvoice?.name || 'PÚBLICO EN GENERAL' }}</span></div>
+                
+                <div><span class="text-zinc-500 font-sans font-semibold">Régimen Fiscal:</span> <span class="text-white">{{ errorModalState().order?.invoiceErrorDetails?.sentTaxData?.regimenFiscalReceptor || errorModalState().order?.meliInvoice?.taxpayerType || '616' }}</span></div>
+                <div><span class="text-zinc-500 font-sans font-semibold">Uso CFDI:</span> <span class="text-white">{{ errorModalState().order?.invoiceErrorDetails?.sentTaxData?.usoCfdi || errorModalState().order?.meliInvoice?.cfdiUse || 'S01' }}</span></div>
+                
+                <div><span class="text-zinc-500 font-sans font-semibold">RFC Emisor:</span> <span class="text-zinc-300">{{ errorModalState().order?.invoiceErrorDetails?.sentTaxData?.emisorRfc || 'IEU070809XXX' }}</span></div>
+                <div><span class="text-zinc-500 font-sans font-semibold">C.P. Expedición:</span> <span class="text-zinc-300">{{ errorModalState().order?.invoiceErrorDetails?.sentTaxData?.lugarExpedicion || '78328' }}</span></div>
+            </div>
+
+            <!-- Concepts Sent Breakdown -->
+            <div *ngIf="errorModalState().order?.invoiceErrorDetails?.sentTaxData?.conceptos" class="pt-2 border-t border-zinc-700/50 space-y-1">
+                <div class="font-bold text-zinc-300 text-[11px] mb-1">Conceptos enviadas en el XML:</div>
+                <div class="space-y-1 max-h-32 overflow-y-auto custom-scrollbar">
+                    <div *ngFor="let c of errorModalState().order?.invoiceErrorDetails?.sentTaxData?.conceptos"
+                        class="flex items-center justify-between bg-zinc-900/80 p-1.5 rounded border border-zinc-800 text-[11px] font-mono">
+                        <div>
+                            <span class="text-amber-400 font-bold">{{ c.noIdentificacion }}</span> — <span class="text-zinc-300 font-sans">{{ c.descripcion }}</span>
+                        </div>
+                        <div class="text-right">
+                            <span class="text-emerald-400 font-bold">${{ c.valorUnitario | number:'1.2-2' }}</span> x {{ c.cantidad }} (SAT: {{ c.claveProdServ }})
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Toggle Raw JSON View & Copy Buttons -->
+        <div class="flex items-center justify-between pt-1">
+            <button (click)="toggleRawJson()"
+                class="px-3 py-1.5 bg-zinc-800 hover:bg-zinc-700 text-sky-400 font-bold rounded-xl text-xs border border-zinc-700 transition flex items-center gap-1.5">
+                <app-icon name="code" [size]="14"></app-icon>
+                <span>{{ showRawJson() ? 'Ocultar JSON Raw' : '🔍 Ver Payload Raw (JSON)' }}</span>
+            </button>
+
+            <button (click)="copyRawPayloadToClipboard(errorModalState().order, $event)"
+                class="px-3 py-1.5 bg-emerald-600/80 hover:bg-emerald-500 text-white font-bold rounded-xl text-xs transition flex items-center gap-1.5 shadow">
+                <app-icon name="copy" [size]="14"></app-icon>
+                <span>Copiar Payload JSON</span>
+            </button>
+        </div>
+
+        <!-- Raw JSON Payload Box -->
+        <div *ngIf="showRawJson()" class="space-y-1.5 animate-fade-in">
+            <label class="text-xs font-bold text-emerald-400 uppercase tracking-wide flex items-center justify-between">
+                <span>Estructura JSON Raw del Intento de Facturación:</span>
+                <span class="text-[10px] text-zinc-400 font-normal">Ideal para compartir con soporte PAC / TI</span>
+            </label>
+            <pre class="bg-black/90 p-3.5 rounded-xl border border-emerald-500/30 font-mono text-[11px] text-emerald-300 max-h-56 overflow-y-auto custom-scrollbar select-text leading-tight whitespace-pre-wrap">{{ getFormattedRawPayload(errorModalState().order) }}</pre>
+        </div>
+
+        <!-- Actions -->
+        <div class="flex items-center justify-end gap-3 border-t border-zinc-800 pt-3">
+            <button (click)="closeErrorInspector()"
+                class="px-4 py-2 bg-zinc-800 hover:bg-zinc-700 text-zinc-300 font-semibold rounded-xl text-xs transition">
+                Cerrar
+            </button>
+            <button (click)="closeErrorInspector(); openEditAndInvoiceModal(errorModalState().order)"
+                class="px-5 py-2.5 bg-gradient-to-r from-sky-600 to-emerald-600 hover:from-sky-500 hover:to-emerald-500 text-white font-bold rounded-xl text-xs transition shadow-lg shadow-sky-600/30 flex items-center gap-2">
+                <app-icon name="edit" [size]="15"></app-icon>
+                Corregir Datos y Re-timbrar
+            </button>
+        </div>
+
+    </div>
+</div>
+
+<!-- Modal: Configuración de Parámetros Fiscales & Canales SAP -->
+<div *ngIf="isConfigModalOpen()" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md animate-fade-in">
+    <div class="bg-zinc-900 border border-sky-500/40 rounded-2xl max-w-2xl w-full p-6 shadow-2xl space-y-6 relative max-h-[90vh] overflow-y-auto custom-scrollbar">
+        
+        <!-- Header -->
+        <div class="flex items-center justify-between border-b border-zinc-800 pb-4">
+            <div class="flex items-center gap-3">
+                <div class="p-2.5 rounded-xl bg-sky-500/20 text-sky-400 border border-sky-500/30">
+                    <app-icon name="settings" [size]="22"></app-icon>
+                </div>
+                <div>
+                    <h3 class="text-base font-bold text-white">Parámetros de Facturación y Cuentas SAP</h3>
+                    <p class="text-xs text-zinc-400">Configuración global del Emisor, cuentas SAP por canal y credenciales PAC</p>
+                </div>
+            </div>
+            <button (click)="closeConfigModal()" class="p-1.5 text-zinc-400 hover:text-white rounded-lg transition">
+                <app-icon name="x" [size]="18"></app-icon>
+            </button>
+        </div>
+
+        <!-- Section 1: Empresa Emisora -->
+        <div class="space-y-3 bg-zinc-800/40 p-4 rounded-xl border border-zinc-700/50">
+            <div class="font-bold text-white text-sm flex items-center gap-2 border-b border-zinc-700/50 pb-2">
+                <app-icon name="building" [size]="16" class="text-sky-400"></app-icon>
+                <span>1. Datos Fiscales de la Empresa (Emisor CFDI 4.0)</span>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
+                <div>
+                    <label class="font-semibold text-zinc-300 mb-1 block">RFC Emisor <span class="text-red-400">*</span></label>
+                    <input type="text" [value]="invoicingConfig().rfcEmisor" (input)="updateConfigField('rfcEmisor', $any($event.target).value)"
+                        placeholder="IEU070809XXX"
+                        class="w-full bg-zinc-900 border border-zinc-700 rounded-xl px-3 py-2 text-sm text-white font-mono uppercase focus:border-sky-500 focus:outline-none">
+                </div>
+
+                <div>
+                    <label class="font-semibold text-zinc-300 mb-1 block">C.P. Expedición <span class="text-red-400">*</span></label>
+                    <input type="text" [value]="invoicingConfig().lugarExpedicion" (input)="updateConfigField('lugarExpedicion', $any($event.target).value)"
+                        placeholder="78328"
+                        class="w-full bg-zinc-900 border border-zinc-700 rounded-xl px-3 py-2 text-sm text-white font-mono focus:border-sky-500 focus:outline-none">
+                </div>
+
+                <div class="md:col-span-2">
+                    <label class="font-semibold text-zinc-300 mb-1 block">Razón Social / Nombre Emisor <span class="text-red-400">*</span></label>
+                    <input type="text" [value]="invoicingConfig().nombreEmisor" (input)="updateConfigField('nombreEmisor', $any($event.target).value)"
+                        placeholder="IMPORTADORA EURO LLANTAS SA DE CV"
+                        class="w-full bg-zinc-900 border border-zinc-700 rounded-xl px-3 py-2 text-sm text-white uppercase focus:border-sky-500 focus:outline-none">
+                </div>
+
+                <div>
+                    <label class="font-semibold text-zinc-300 mb-1 block">Régimen Fiscal Emisor <span class="text-red-400">*</span></label>
+                    <select [value]="invoicingConfig().regimenFiscalEmisor" (change)="updateConfigField('regimenFiscalEmisor', $any($event.target).value)"
+                        class="w-full bg-zinc-900 border border-zinc-700 rounded-xl px-3 py-2 text-xs text-white focus:border-sky-500 focus:outline-none">
+                        <option value="601">601 - General de Ley Personas Morales</option>
+                        <option value="612">612 - Personas Físicas con Actividades Empresariales</option>
+                        <option value="626">626 - Régimen Simplificado de Confianza (RESICO)</option>
+                    </select>
+                </div>
+            </div>
+        </div>
+
+        <!-- Section 2: Cuentas SAP B1 por Canal -->
+        <div class="space-y-3 bg-zinc-800/40 p-4 rounded-xl border border-zinc-700/50">
+            <div class="font-bold text-white text-sm flex items-center gap-2 border-b border-zinc-700/50 pb-2">
+                <app-icon name="credit-card" [size]="16" class="text-amber-400"></app-icon>
+                <span>2. Códigos de Cliente SAP B1 por Canal & Público General</span>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
+                <div>
+                    <label class="font-semibold text-zinc-300 mb-1 block">Cliente SAP para RFC Genérico (Público General)</label>
+                    <input type="text" [value]="invoicingConfig().genericRfcCustomerNumber" (input)="updateConfigField('genericRfcCustomerNumber', $any($event.target).value)"
+                        placeholder="PUBLIC00001"
+                        class="w-full bg-zinc-900 border border-zinc-700 rounded-xl px-3 py-2 text-sm text-amber-300 font-mono font-bold focus:border-sky-500 focus:outline-none">
+                </div>
+
+                <div>
+                    <label class="font-semibold text-zinc-300 mb-1 block">Cliente SAP para MercadoLibre (Classic / Full)</label>
+                    <input type="text" [value]="invoicingConfig().meliCustomerCardCode" (input)="updateConfigField('meliCustomerCardCode', $any($event.target).value)"
+                        placeholder="MELI00001"
+                        class="w-full bg-zinc-900 border border-zinc-700 rounded-xl px-3 py-2 text-sm text-yellow-300 font-mono font-bold focus:border-sky-500 focus:outline-none">
+                </div>
+
+                <div>
+                    <label class="font-semibold text-zinc-300 mb-1 block">Cliente SAP para Amazon (MFN / FBA)</label>
+                    <input type="text" [value]="invoicingConfig().amazonCustomerCardCode" (input)="updateConfigField('amazonCustomerCardCode', $any($event.target).value)"
+                        placeholder="AMZ00001"
+                        class="w-full bg-zinc-900 border border-zinc-700 rounded-xl px-3 py-2 text-sm text-sky-300 font-mono font-bold focus:border-sky-500 focus:outline-none">
+                </div>
+
+                <div>
+                    <label class="font-semibold text-zinc-300 mb-1 block">Cliente SAP para Web Storefront</label>
+                    <input type="text" [value]="invoicingConfig().webStorefrontCustomerCardCode" (input)="updateConfigField('webStorefrontCustomerCardCode', $any($event.target).value)"
+                        placeholder="WEB00001"
+                        class="w-full bg-zinc-900 border border-zinc-700 rounded-xl px-3 py-2 text-sm text-emerald-300 font-mono font-bold focus:border-sky-500 focus:outline-none">
+                </div>
+            </div>
+        </div>
+
+        <!-- Section 3: SW Sapien Credentials -->
+        <div class="space-y-3 bg-zinc-800/40 p-4 rounded-xl border border-zinc-700/50">
+            <div class="font-bold text-white text-sm flex items-center gap-2 border-b border-zinc-700/50 pb-2">
+                <app-icon name="shield" [size]="16" class="text-emerald-400"></app-icon>
+                <span>3. Credenciales PAC SW Sapien SAT</span>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
+                <div class="md:col-span-2">
+                    <label class="font-semibold text-zinc-300 mb-1 block">Token de Autenticación PAC (API Key)</label>
+                    <input type="password" [value]="invoicingConfig().token" (input)="updateConfigField('token', $any($event.target).value)"
+                        placeholder="Token SW Sapien..."
+                        class="w-full bg-zinc-900 border border-zinc-700 rounded-xl px-3 py-2 text-sm text-white font-mono focus:border-sky-500 focus:outline-none">
+                </div>
+
+                <div class="md:col-span-2">
+                    <label class="font-semibold text-zinc-300 mb-1 block">URL de Servicios PAC</label>
+                    <input type="text" [value]="invoicingConfig().apiUrl" (input)="updateConfigField('apiUrl', $any($event.target).value)"
+                        placeholder="https://services.sw.com.mx"
+                        class="w-full bg-zinc-900 border border-zinc-700 rounded-xl px-3 py-2 text-sm text-white font-mono focus:border-sky-500 focus:outline-none">
+                </div>
+            </div>
+        </div>
+
+        <!-- Footer Actions -->
+        <div class="flex items-center justify-end gap-3 border-t border-zinc-800 pt-4">
+            <button (click)="closeConfigModal()"
+                class="px-4 py-2 bg-zinc-800 hover:bg-zinc-700 text-zinc-300 font-semibold rounded-xl text-xs transition">
+                Cancelar
+            </button>
+            <button (click)="saveInvoicingConfig()" [disabled]="isSavingConfig()"
+                class="px-6 py-2.5 bg-sky-600 hover:bg-sky-500 text-white font-bold rounded-xl text-xs transition shadow-lg shadow-sky-600/30 flex items-center gap-2">
+                <app-icon name="save" [size]="15"></app-icon>
+                <span>{{ isSavingConfig() ? 'Guardando...' : 'Guardar Parámetros' }}</span>
+            </button>
+        </div>
+
+    </div>
+</div>
+
+

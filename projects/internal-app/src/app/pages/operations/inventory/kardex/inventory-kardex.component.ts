@@ -18,6 +18,7 @@ interface KardexRow extends KardexEntry {
 }
 
 import { ToastService } from '../../../../core/services/toast.service';
+import { ExcelExportService } from '../../../../core/services/excel-export.service';
 
 @Component({
     selector: 'app-inventory-kardex',
@@ -30,6 +31,7 @@ import { ToastService } from '../../../../core/services/toast.service';
 export class InventoryKardexComponent implements OnChanges {
     private ledgerService = inject(InventoryLedgerService);
     private toast = inject(ToastService);
+    private excelService = inject(ExcelExportService);
 
     @Input() product: Product | null = null;
     @Input() isOpen = false;
@@ -37,9 +39,42 @@ export class InventoryKardexComponent implements OnChanges {
 
     // State
     isLoading = signal(false);
+    isExporting = signal(false);
     history = signal<KardexRow[]>([]);
     currentBalance = signal<InventoryBalance | null>(null);
     showAdjustmentModal = signal(false);
+
+    async exportKardexToExcel() {
+        const rows = this.history();
+        if (rows.length === 0) {
+            this.toast.error('No hay movimientos Kardex para exportar.');
+            return;
+        }
+
+        this.isExporting.set(true);
+        try {
+            const dataToExport = rows.map(r => ({
+                'Fecha / Hora': r.formattedDate ? r.formattedDate.toISOString().replace('T', ' ').substring(0, 19) : 'N/A',
+                'Tipo Movimiento': r.type || 'N/A',
+                'Cambio Cantidad': r.quantityChange,
+                'Saldo Acumulado (Stock)': r.runningBalance,
+                'Costo Unitario ($)': r.unitCost || 0,
+                'Valor Total Saldo ($)': r.runningValue,
+                'Referencia / Folio': r.referenceId || 'N/A',
+                'Detalle / Notas': r.notes || '-'
+            }));
+
+            const sku = this.product?.sku || 'SKU';
+            const dateStr = new Date().toISOString().split('T')[0];
+            await this.excelService.exportToExcel(dataToExport, `Kardex_Movimientos_${sku}_${dateStr}`, `Kardex_${sku}`);
+            this.toast.success(`Se exportaron ${rows.length} movimientos Kardex a Excel.`);
+        } catch (err) {
+            console.error('Export Kardex error:', err);
+            this.toast.error('Error exportando Kardex a Excel.');
+        } finally {
+            this.isExporting.set(false);
+        }
+    }
 
     async ngOnChanges(changes: SimpleChanges) {
         console.log('[Kardex] ngOnChanges triggered:', changes);

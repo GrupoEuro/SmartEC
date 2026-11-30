@@ -96,7 +96,7 @@
                         <p class="text-xs text-slate-400 mt-1">Busca un cliente registrado en la plataforma o crea un cliente prospecto/mostrador al instante.</p>
                     </div>
 
-                    <div *ngIf="!customer()" class="flex gap-1 bg-slate-800 p-1 rounded-xl border border-white/10">
+                    <div *ngIf="!customer()" class="flex gap-1.5 bg-slate-800 p-1 rounded-xl border border-white/10">
                         <button (click)="showGuestForm.set(false)"
                             class="text-xs px-3 py-1.5 rounded-lg font-bold transition-all"
                             [class]="!showGuestForm() ? 'bg-indigo-600 text-white shadow' : 'text-slate-400 hover:text-white'">
@@ -106,6 +106,10 @@
                             class="text-xs px-3 py-1.5 rounded-lg font-bold transition-all"
                             [class]="showGuestForm() ? 'bg-emerald-600 text-white shadow' : 'text-slate-400 hover:text-white'">
                             + Cliente Mostrador
+                        </button>
+                        <button (click)="isCreateCustomerModalOpen = true"
+                            class="text-xs px-3 py-1.5 rounded-lg font-bold bg-purple-600 hover:bg-purple-500 text-white shadow transition-all flex items-center gap-1">
+                            ✨ + Crear Nuevo Cliente
                         </button>
                     </div>
                 </div>
@@ -691,12 +695,37 @@
                         <h4 class="text-sm font-bold text-white">Generando enlace seguro con MercadoPago...</h4>
                     </div>
 
+                    <!-- Estado de Error + Botón Reintentar -->
+                    <div *ngIf="!isGeneratingLink() && !generatedLinkData()" class="p-5 bg-rose-950/30 border border-rose-500/40 rounded-xl space-y-3 text-center">
+                        <div class="flex flex-col items-center gap-2">
+                            <div class="w-10 h-10 rounded-full bg-rose-500/20 text-rose-400 flex items-center justify-center">
+                                <app-icon name="alert-triangle" [size]="20"></app-icon>
+                            </div>
+                            <div class="text-sm font-bold text-rose-300">No se pudo generar el Link de Pago en el primer intento</div>
+                            <p class="text-xs text-slate-300 max-w-md">
+                                {{ linkGenerationError() || 'El pedido ya quedó registrado correctamente. Haz clic abajo para volver a generar el enlace de MercadoPago.' }}
+                            </p>
+                        </div>
+                        <button type="button" (click)="generateOrRetryPaymentLink()"
+                            class="inline-flex items-center justify-center gap-2 px-5 py-2.5 bg-emerald-600 hover:bg-emerald-500 text-white font-bold rounded-xl text-xs transition-all shadow-lg shadow-emerald-600/20">
+                            <app-icon name="refresh-cw" [size]="15"></app-icon>
+                            <span>Reintentar Generar Link de Pago</span>
+                        </button>
+                    </div>
+
                     <!-- Contenido Enlace + WhatsApp + QR + Radar Status -->
                     <div *ngIf="!isGeneratingLink() && generatedLinkData()" class="space-y-5">
                         
                         <!-- Caja URL + Copiar + WhatsApp -->
                         <div class="bg-slate-950 p-4 rounded-xl border border-white/10 space-y-3">
-                            <label class="text-xs text-slate-400 font-bold block uppercase tracking-wider">URL de Pago Directo:</label>
+                            <div class="flex items-center justify-between">
+                                <label class="text-xs text-slate-400 font-bold block uppercase tracking-wider">URL de Pago Directo:</label>
+                                <button type="button" (click)="generateOrRetryPaymentLink()"
+                                    class="text-[11px] text-slate-400 hover:text-emerald-400 inline-flex items-center gap-1 font-semibold transition-colors">
+                                    <app-icon name="refresh-cw" [size]="12"></app-icon>
+                                    Regenerar Link
+                                </button>
+                            </div>
                             <div class="flex gap-2">
                                 <input type="text" readonly [value]="generatedLinkData()?.paymentUrl"
                                     class="flex-1 bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-emerald-300 font-mono focus:outline-none">
@@ -730,6 +759,11 @@
                                     </div>
                                     <h5 class="text-sm font-bold text-white">Monitoreando Pago en Tiempo Real...</h5>
                                     <p class="text-[11px] text-slate-400 mt-1">El sistema actualizará el pedido automáticamente cuando el cliente pague en MercadoPago.</p>
+                                    <button type="button" (click)="verifyPaymentNow()" [disabled]="isVerifyingLivePayment()"
+                                        class="mt-3 inline-flex items-center gap-1.5 px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-emerald-300 border border-emerald-500/30 rounded-lg text-[11px] font-semibold transition-all disabled:opacity-50">
+                                        <app-icon [name]="isVerifyingLivePayment() ? 'loader' : 'refresh-cw'" [size]="12" [class.animate-spin]="isVerifyingLivePayment()"></app-icon>
+                                        <span>{{ isVerifyingLivePayment() ? 'Verificando en MP...' : 'Re-verificar en MercadoPago' }}</span>
+                                    </button>
                                 </div>
 
                                 <div *ngIf="['approved', 'paid'].includes(realTimePaymentStatus())" class="flex flex-col items-center">
@@ -842,3 +876,5 @@
     </div>
 
 </div>
+
+<app-create-customer-modal [isOpen]="isCreateCustomerModalOpen" (close)="isCreateCustomerModalOpen = false" (customerCreated)="setCustomer($event)"></app-create-customer-modal>

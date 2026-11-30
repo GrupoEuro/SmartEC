@@ -182,6 +182,18 @@ export class AttributionService {
             this.attribution.set(stored);
             this.saveToStorage(stored);
 
+            // Ensure returning visitors starting a new browser session ALSO write session_start
+            if (this.sessionSvc.isNewSession) {
+                const freshRef = this.captureReferrer();
+                this.writeSessionStart({
+                    ...stored,
+                    referrer:       freshRef.full || stored.referrer,
+                    referrerDomain: freshRef.domain || stored.referrerDomain,
+                    landingPath:    window.location.pathname,
+                    landingUrl:     window.location.href,
+                }).catch(e => console.warn('[Attribution] returning session_start write failed:', e));
+            }
+
             // ── AI Visit: detect THIS page load's AI source (returning visitors) ──
             // Referrer is read fresh every page load. UTM fallback catches ChatGPT
             // which strips referrer headers on outbound links.
@@ -265,6 +277,32 @@ export class AttributionService {
     /** Return attribution snapshot for embedding in Firestore docs */
     get(): Attribution | null {
         return this._attribution;
+    }
+
+    /**
+     * Persist a first-party Storefront funnel event (product_view, add_to_cart,
+     * checkout_started, search, purchase, etc.) to `sessionEvents` with full
+     * session + attribution metadata so `/marketing/attribution` captures the
+     * complete storefront customer journey even when 3rd-party ad pixels are blocked.
+     */
+    async logStorefrontEvent(eventType: string, payload: Record<string, any> = {}): Promise<void> {
+        if (!isPlatformBrowser(this.platformId)) return;
+        const attr = this._attribution ?? this.loadFromStorage();
+        try {
+            const eventsRef = collection(this.fs, 'sessionEvents');
+            await addDoc(eventsRef, stripUndefined({
+                event:       eventType,
+                sessionId:   this.sessionSvc.sessionId,
+                pagePath:    window.location.pathname,
+                pageUrl:     window.location.href,
+                ...payload,
+                attribution: attr ? {
+                    ...attr,
+                    capturedAt: Timestamp.fromMillis(attr.capturedAt || Date.now()),
+                } : undefined,
+                timestamp:   Timestamp.now(),
+            }));
+        } catch { /* non-critical */ }
     }
 
     /**

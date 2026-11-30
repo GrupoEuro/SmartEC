@@ -46,13 +46,16 @@ const BQ_ITEMS_SCHEMA = [
 
 /** Resolves sourceChannel+fulfillmentType into the canonical BQ channel key. */
 function resolveChannelBQ(order: any): string {
-    const sc = order.sourceChannel;
-    const ft = order.fulfillmentType;
-    if (!sc || sc === 'storefront') return 'WEB';
+    const sc = order.sourceChannel || order.channel;
+    const ft = order.fulfillmentType || order.fulfillment_type;
     if (sc === 'pos') return 'POS';
     if (sc === 'on_behalf') return 'ON_BEHALF';
-    if (sc === 'amazon') return ft === 'platform' ? 'AMAZON_FBA' : 'AMAZON_MFN';
-    if (sc === 'mercadolibre') return ft === 'platform' ? 'MELI_FULL' : 'MELI_CLASSIC';
+    if (sc === 'amazon') return (ft === 'platform' || ft === 'fba') ? 'AMAZON_FBA' : 'AMAZON_MFN';
+    if (sc === 'mercadolibre' || sc === 'meli' || sc === 'MELI_CLASSIC' || sc === 'MELI_FULL') {
+        if (sc === 'MELI_FULL' || ft === 'platform' || ft === 'fulfillment') return 'MELI_FULL';
+        return 'MELI_CLASSIC';
+    }
+    if (!sc || sc === 'storefront' || sc === 'WEB') return 'WEB';
     return 'WEB';
 }
 

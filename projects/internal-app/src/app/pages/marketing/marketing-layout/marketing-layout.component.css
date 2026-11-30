@@ -296,6 +296,25 @@
 .mh-topbar-spacer { flex: 1; }
 .mh-topbar-actions { display: flex; align-items: center; gap: .75rem; }
 
+/* Quick Hub Switcher */
+.mh-hub-switcher {
+    display: flex; align-items: center; gap: 2px;
+    background: rgba(255,255,255,.04); border: 1px solid var(--mh-border);
+    border-radius: 9px; padding: 3px;
+}
+.mh-hub-pill {
+    display: inline-flex; align-items: center; gap: 5px;
+    padding: 4px 10px; border-radius: 6px;
+    font-size: .73rem; font-weight: 600; color: var(--mh-text-dim);
+    text-decoration: none; transition: all .15s; white-space: nowrap;
+}
+.mh-hub-pill:hover {
+    color: var(--mh-text); background: rgba(99,102,241,.14);
+}
+.mh-hub-pill-portal {
+    padding: 4px 7px; border-left: 1px solid var(--mh-border); border-radius: 0 6px 6px 0;
+}
+
 /* Language switcher */
 .lang-wrap { position: relative; }
 .lang-btn {

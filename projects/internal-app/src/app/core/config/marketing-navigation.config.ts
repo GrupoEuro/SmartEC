@@ -65,10 +65,10 @@ export const MARKETING_NAVIGATION_CONFIG: NavItem[] = [
             },
             {
                 id: 'mh_busquedas',
-                title: 'Búsquedas',
+                title: 'MARKETING.SIDEBAR.SEARCH',
                 icon: 'search',
                 route: '/marketing/busquedas',
-                badge: { text: 'NUEVO', color: 'bg-violet-600' }
+                badge: { text: 'NEW', color: 'bg-violet-600' }
             },
         ]
     },

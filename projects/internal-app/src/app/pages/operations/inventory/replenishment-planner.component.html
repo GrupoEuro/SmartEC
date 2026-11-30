@@ -17,6 +17,10 @@
             </div>
         </div>
         <div class="rp-header-actions">
+            <button class="btn-outline flex items-center gap-1.5" (click)="exportReplenishmentToExcel()" [disabled]="isExporting()" title="Exportar reporte de reabasto a Excel">
+                <app-icon name="download" [size]="14"></app-icon>
+                {{ isExporting() ? 'Exportando...' : 'Exportar Excel' }}
+            </button>
             <button class="btn-compute" (click)="computeSkuStats()" [disabled]="isComputing() || isLoading()"
                 title="Calcular velocidad real desde historial de órdenes">
                 <app-icon [name]="isComputing() ? 'loader' : 'bar-chart-2'" [size]="14" [class.spin]="isComputing()"></app-icon>

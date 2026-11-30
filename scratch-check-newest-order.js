@@ -23,30 +23,25 @@ const db = new Firestore({
 });
 
 async function run() {
-    console.log('Testing Firestore connection via @google-cloud/firestore...');
-    const snap = await db.collection('orders').limit(5).get();
-    console.log(`Successfully fetched ${snap.size} orders!`);
+    console.log('Fetching all orders for numma94@gmail.com...');
+    const snap = await db.collection('orders').get();
+    console.log(`Fetched ${snap.size} total orders from Firestore.`);
     snap.forEach(doc => {
         const d = doc.data();
-        console.log(`Doc ID: ${doc.id} | OrderNo: ${d.orderNumber || d.orderId} | Status: ${d.status} | Source: ${d.sourceChannel} | Total: $${d.total}`);
+        const customer = d.customer || {};
+        const email = customer.email || d.customerEmail || d.email || '';
+        const uid = customer.id || d.userId || d.uid || '';
+
+        if (email.includes('numma') || uid.includes('numma') || (customer.name && customer.name.includes('Alberto'))) {
+            console.log(`\n========================================`);
+            console.log(`Order ID: ${doc.id}`);
+            console.log(`Order Number: ${d.orderNumber || d.orderId}`);
+            console.log(`Status: ${d.status} | PaymentStatus: ${d.paymentStatus} | Source: ${d.sourceChannel}`);
+            console.log(`Total: $${d.total} | CreatedAt: ${d.createdAt?.toDate ? d.createdAt.toDate() : d.createdAt}`);
+            console.log(`Customer Data:`, JSON.stringify(customer, null, 2));
+            console.log(`UserId: ${d.userId} | CustomerEmail: ${d.customerEmail}`);
+        }
     });
-
-    console.log('\nSearching for ot-mrv8pr24 in orders collection...');
-    const targetDoc = await db.collection('orders').doc('ot-mrv8pr24').get();
-    if (targetDoc.exists) {
-        console.log('Found doc by ID ot-mrv8pr24:');
-        console.log(JSON.stringify(targetDoc.data(), null, 2));
-    } else {
-        console.log('Doc with ID ot-mrv8pr24 does not exist in orders collection.');
-    }
-
-    const q1 = await db.collection('orders').where('orderId', '==', 'ot-mrv8pr24').get();
-    console.log(`Found ${q1.size} docs matching orderId == ot-mrv8pr24`);
-    q1.forEach(d => console.log(d.id, d.data()));
-
-    const q2 = await db.collection('orders').where('orderNumber', '==', 'ot-mrv8pr24').get();
-    console.log(`Found ${q2.size} docs matching orderNumber == ot-mrv8pr24`);
-    q2.forEach(d => console.log(d.id, d.data()));
 }
 
 run().catch(console.error);

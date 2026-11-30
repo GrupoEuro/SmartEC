@@ -1,4 +1,4 @@
-import { Component, OnInit, OnDestroy, inject, signal, computed } from '@angular/core';
+import { Component, OnInit, OnDestroy, inject, signal, computed, NgZone, ChangeDetectorRef } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router } from '@angular/router';
@@ -53,6 +53,8 @@ export class CheckoutComponent implements OnInit, OnDestroy {
     router          = inject(Router);
     functions       = inject(Functions);
     firestore       = inject(Firestore);
+    private ngZone  = inject(NgZone);
+    private cdr     = inject(ChangeDetectorRef);
     couponService   = inject(CouponService);
     locationService = inject(LocationService);
     accountService  = inject(AccountService);
@@ -166,7 +168,7 @@ export class CheckoutComponent implements OnInit, OnDestroy {
         const r = this.shippingConfig.rules();
         if (r.freeShipping.enabled && this.cartService.cartSubtotal() >= r.freeShipping.threshold) {
             const lang = this.translate.currentLang || 'es';
-            return lang === 'es' ? 'Gratis 🎉' : 'Free 🎉';
+            return lang === 'es' ? 'Gratis' : 'Free';
         }
         return null;
     }
@@ -177,6 +179,9 @@ export class CheckoutComponent implements OnInit, OnDestroy {
     }
 
     async ngOnInit() {
+        // Preload Mercado Pago SDK and config in the background so Step 4 renders instantly
+        this.mpService.preload();
+
         // Mark cart as checkout_started for abandoned-cart analytics
         this.cartService.markCheckoutStarted();
 
@@ -272,10 +277,11 @@ export class CheckoutComponent implements OnInit, OnDestroy {
     goToStep(step: number) {
         this.currentStep.set(step);
         if (step === 4) {
-            // Mount the Bricks CardPayment form after the DOM is ready
+            // Mount the Bricks CardPayment form after the DOM container is rendered
             this.brickLoading.set(true);
             this.brickMounted.set(false);
-            setTimeout(() => this.mountBrick(), 300);
+            window.dispatchEvent(new Event('resize'));
+            setTimeout(() => this.mountBrick(), 20);
         }
     }
 
@@ -517,27 +523,40 @@ export class CheckoutComponent implements OnInit, OnDestroy {
                 (err) => {
                     clearTimeout(brickTimeout);
                     console.error('[Brick] Error:', err);
-                    this.paymentError.set('Error al cargar el formulario de pago. Haz clic en "Reintentar".');
-                    this.brickLoading.set(false);
+                    this.ngZone.run(() => {
+                        this.paymentError.set('Error al cargar el formulario de pago. Haz clic en "Reintentar".');
+                        this.brickLoading.set(false);
+                        this.cdr.detectChanges();
+                    });
                 },
                 () => {
                     clearTimeout(brickTimeout);
-                    this.brickLoading.set(false);
-                    this.brickMounted.set(true);
+                    this.ngZone.run(() => {
+                        this.brickLoading.set(false);
+                        this.brickMounted.set(true);
+                        this.cdr.detectChanges();
+                    });
+                    // Force browser reflow so iframe content paints instantly without waiting for mousemove
+                    setTimeout(() => window.dispatchEvent(new Event('resize')), 50);
                 }
             );
         } catch (e: any) {
             clearTimeout(brickTimeout);
-            this.brickLoading.set(false);
-            this.paymentError.set(e?.message ?? 'No se pudo inicializar el pago.');
+            this.ngZone.run(() => {
+                this.brickLoading.set(false);
+                this.paymentError.set(e?.message ?? 'No se pudo inicializar el pago.');
+                this.cdr.detectChanges();
+            });
         }
     }
 
 
-    /** Called by the Brick's onSubmit — receives fully tokenized payment data */
     private async onBrickSubmit(formData: { token: string; payment_method_id: string; issuer_id: string | number; installments: number; payer: { email: string } }) {
-        this.paymentProcessing.set(true);
-        this.paymentError.set(null);
+        this.ngZone.run(() => {
+            this.paymentProcessing.set(true);
+            this.paymentError.set(null);
+            this.cdr.detectChanges();
+        });
 
         const email = formData.payer?.email || this.emailControl.value || 'guest@importadoraeuro.com';
         const shipping = this.shippingForm.value;
@@ -577,7 +596,7 @@ export class CheckoutComponent implements OnInit, OnDestroy {
                 },
                 items: this.cartService.cartItems().map(i => ({
                     productId:    i.product.id,
-                    productName:  i.product.name.es || i.product.name.en,
+                    productName:  (typeof i.product.name === 'object' ? (i.product.name?.es || i.product.name?.en) : i.product.name) || i.product.sku || 'Producto',
                     productImage: i.product.images?.main ?? '',
                     sku:          i.product.sku ?? '',
                     price:        i.product.price,
@@ -671,7 +690,14 @@ export class CheckoutComponent implements OnInit, OnDestroy {
                 this.saveAddressToAccount(),  // Phase A: persists address if checkbox checked
             ]);
             this.router.navigate(['/order-confirmation'], {
-                state: { orderId, orderNumber, email, shipping: this.selectedRate() }
+                state: {
+                    orderId,
+                    orderNumber,
+                    email,
+                    shipping: this.selectedRate(),
+                    customerName: `${shipping.firstName || ''} ${shipping.lastName || ''}`.trim(),
+                    phone: shipping.phone || null
+                }
             });
 
         } catch (err: any) {
@@ -715,8 +741,16 @@ export class CheckoutComponent implements OnInit, OnDestroy {
                     }
                     this.cartService.clearCart();
                     await this.cartService.completeCart(orderId);
+                    const ship = this.shippingForm.value;
                     this.router.navigate(['/order-confirmation'], {
-                        state: { orderId, orderNumber, email, shipping: rate }
+                        state: {
+                            orderId,
+                            orderNumber,
+                            email,
+                            shipping: rate,
+                            customerName: `${ship.firstName || ''} ${ship.lastName || ''}`.trim(),
+                            phone: ship.phone || null
+                        }
                     });
                 } else if (status === 'rejected' || status === 'cancelled') {
                     clearInterval(poll);

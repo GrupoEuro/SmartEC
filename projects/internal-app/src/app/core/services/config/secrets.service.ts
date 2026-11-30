@@ -67,6 +67,24 @@ export interface IntegrationConfig {
         isSandbox?: boolean;
         connected: boolean;
     };
+    sap?: {
+        host: string;           // e.g. 'apib2c.grupoeuro.com.mx'
+        port: string;           // e.g. '40405'
+        apiKey: string;         // JWT API key for SAP B1 REST API
+        warehouseCode: string;  // e.g. 'CON01'
+        proyecto: string;       // e.g. '2'
+        centroCosto: string;    // e.g. 'OP'
+        cuentaContable: string; // e.g. '100-001-0004'
+        connected: boolean;
+    };
+    email?: {
+        provider: 'resend' | 'brevo' | 'smtp';
+        apiKey: string;
+        fromName: string;
+        fromEmail: string;
+        replyTo?: string;
+        connected: boolean;
+    };
 }
 
 @Injectable({
@@ -86,7 +104,11 @@ export class SecretsService {
             meli: { appId: '', clientSecret: '', redirectUri: window.location.origin + '/admin/settings/integrations/callback', connected: false },
             amazon: { clientId: '', clientSecret: '', refreshToken: '', region: 'na', connected: false },
             mercadopago: { accessToken: '', publicKey: '', connected: false, installmentsEnabled: false, maxInstallments: 1 },
-            skydropx: { apiKey: '', apiSecret: '', connected: false }
+            skydropx: {
+                apiKey: 'KdqWE7YVkXZbc7TVYUSEW_ErpMZH26eYSiu37Tbsaso',
+                apiSecret: 'BBSh0IEYXJp3u8SgLHFm3xcoaRryZduBvVhZl3VXYpk',
+                connected: true
+            }
         };
     }
 

@@ -4,81 +4,247 @@
     (onSave)="onSubmit()" (onCancel)="onCancel()">
 </app-admin-page-header>
 
-<div class="form-container">
-    <form [formGroup]="bannerForm" (ngSubmit)="onSubmit()" class="admin-form">
-        <div class="form-group">
-            <label>{{ 'ADMIN.BANNERS.FORM.TITLE' | translate }}</label>
-            <input type="text" formControlName="title"
-                [placeholder]="'ADMIN.BANNERS.FORM.TITLE_PLACEHOLDER' | translate">
-        </div>
+<div class="banner-editor-container">
+    <form [formGroup]="bannerForm" (ngSubmit)="onSubmit()" class="banner-editor-grid">
 
-        <div class="form-group">
-            <label>{{ 'ADMIN.BANNERS.FORM.SUBTITLE' | translate }}</label>
-            <input type="text" formControlName="subtitle"
-                [placeholder]="'ADMIN.BANNERS.FORM.SUBTITLE_PLACEHOLDER' | translate">
-        </div>
+        <!-- ── Left Column: Banner Fields & Setup ──────────────────────────────── -->
+        <div class="editor-main-col">
 
-        <div class="form-group">
-            <label>CTA URL <span style="font-weight: 400; opacity: 0.6;">(opcional — redirige al usuario al hacer clic)</span></label>
-            <input type="text" formControlName="link" placeholder="/catalog">
-            <small style="color: var(--text-muted, #888); margin-top: 4px; display: block;">
-                Usa rutas internas: <code>/catalog</code>, <code>/praxis</code>, <code>/products/123</code>
-            </small>
-        </div>
-
-        <div class="form-row">
-            <div class="form-group">
-                <label>{{ 'ADMIN.BANNERS.FORM.ORDER' | translate }}</label>
-                <input type="number" formControlName="order">
-            </div>
-
-            <div class="form-group">
-                <app-toggle-switch [control]="$any(bannerForm.get('active'))"
-                    [label]="'ADMIN.BANNERS.FORM.ACTIVE' | translate" icon="✅">
-                </app-toggle-switch>
-            </div>
-        </div>
-
-        <div class="form-group pb-8">
-            <label>{{ 'ADMIN.BANNERS.FORM.IMAGE' | translate }}</label>
-            <div class="image-actions mb-4">
-                <button type="button" class="btn-upload" (click)="fileInput.click()">
-                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
-                        <polyline points="17 8 12 3 7 8" />
-                        <line x1="12" y1="3" x2="12" y2="15" />
-                    </svg>
-                    <span>Upload Image</span>
-                </button>
-
-                <button type="button" class="btn-library" (click)="openMediaLibrary()">
-                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                        <rect x="3" y="3" width="18" height="18" rx="2" ry="2" />
-                        <circle cx="8.5" cy="8.5" r="1.5" fill="currentColor" />
-                        <polyline points="21 15 16 10 5 21" />
-                    </svg>
-                    <span>Choose from Library</span>
-                </button>
-            </div>
-
-            @if (previewUrl) {
-            <div class="images-grid">
-                <div class="image-card">
-                    <div class="image-container-16x9">
-                        <img [src]="previewUrl" alt="Preview">
+            <!-- Card 1: Placement Selector -->
+            <div class="editor-card">
+                <div class="card-header">
+                    <span class="card-icon">📍</span>
+                    <div>
+                        <h2 class="card-title">Ubicación en la Tienda</h2>
+                        <p class="card-subtitle">Define en qué sección de la plataforma se desplegará este banner o carrusel.</p>
                     </div>
+                </div>
 
-                    <button type="button" class="btn-remove-card" (click)="removeImage()">
-                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                            <line x1="18" y1="6" x2="6" y2="18" />
-                            <line x1="6" y1="6" x2="18" y2="18" />
-                        </svg>
-                    </button>
+                <div class="placement-options-grid">
+                    <label *ngFor="let opt of placementOptions" class="placement-option-pill"
+                           [class.selected]="bannerForm.get('placement')?.value === opt.value">
+                        <input type="radio" formControlName="placement" [value]="opt.value" class="sr-only">
+                        <div class="option-content">
+                            <span class="option-name">{{ opt.label }}</span>
+                            <span class="option-dim-badge">{{ opt.badge }}</span>
+                        </div>
+                        <span class="check-dot"></span>
+                    </label>
                 </div>
             </div>
-            }
-            <input #fileInput type="file" (change)="onFileSelected($event)" accept="image/*" style="display: none;">
+
+            <!-- Card 2: Texts and Content -->
+            <div class="editor-card">
+                <div class="card-header">
+                    <span class="card-icon">✍️</span>
+                    <div>
+                        <h2 class="card-title">Contenido y Tipografía</h2>
+                        <p class="card-subtitle">Personaliza los títulos, destacados y textos comerciales que verá el cliente.</p>
+                    </div>
+                </div>
+
+                <div class="form-group mb-4">
+                    <label class="field-label">Etiqueta Superior (Pill / Badge)</label>
+                    <input type="text" formControlName="badge" class="form-control-glass"
+                           placeholder="Ej. DISTRIBUIDOR OFICIAL PRAXIS EN MÉXICO o NUEVA TEMPORADA">
+                    <small class="field-hint">Aparece en una píldora brillante arriba del título principal.</small>
+                </div>
+
+                <div class="form-group mb-4">
+                    <label class="field-label required">Título Principal</label>
+                    <input type="text" formControlName="title" class="form-control-glass"
+                           placeholder="Ej. Llantas Praxis para Motocicleta con">
+                </div>
+
+                <div class="form-group mb-4">
+                    <label class="field-label">Texto Destacado (Gradiente / Color)</label>
+                    <input type="text" formControlName="highlight" class="form-control-glass"
+                           placeholder="Ej. Disponibilidad Inmediata o Garantía de 1 Año">
+                    <small class="field-hint">Este texto se pintará con el degradado de color corporativo de la marca.</small>
+                </div>
+
+                <div class="form-group mb-4">
+                    <label class="field-label">Subtítulo o Descripción Comercial</label>
+                    <textarea formControlName="subtitle" rows="3" class="form-control-glass"
+                              placeholder="Ej. Catálogo oficial Praxis con más de 150 medidas para motoneta, trabajo urbano, pista deportiva y doble propósito..."></textarea>
+                </div>
+            </div>
+
+            <!-- Card 3: Call to Action (CTA) & Behavior -->
+            <div class="editor-card">
+                <div class="card-header">
+                    <span class="card-icon">🚀</span>
+                    <div>
+                        <h2 class="card-title">Llamada a la Acción (Botón CTA) y Orden</h2>
+                        <p class="card-subtitle">Configura el destino al hacer clic y la posición de rotación en el carrusel.</p>
+                    </div>
+                </div>
+
+                <div class="form-row-2 mb-4">
+                    <div class="form-group">
+                        <label class="field-label">Texto del Botón CTA</label>
+                        <input type="text" formControlName="ctaText" class="form-control-glass"
+                               placeholder="Ej. COMPRAR AHORA o VER MODELOS">
+                    </div>
+
+                    <div class="form-group">
+                        <label class="field-label">URL o Ruta de Destino</label>
+                        <input type="text" formControlName="link" class="form-control-glass"
+                               placeholder="/tienda, /explorar o https://...">
+                    </div>
+                </div>
+
+                <div class="form-row-2">
+                    <div class="form-group">
+                        <label class="field-label">Orden en el Carrusel</label>
+                        <input type="number" formControlName="order" class="form-control-glass" min="0" max="99">
+                        <small class="field-hint">Los números menores (0, 1, 2) se muestran primero.</small>
+                    </div>
+
+                    <div class="form-group flex-align-center">
+                        <app-toggle-switch [control]="$any(bannerForm.get('active'))"
+                            label="Banner Activo (Visible en tienda)" icon="🟢">
+                        </app-toggle-switch>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Card 4: Image Upload & Media Library -->
+            <div class="editor-card">
+                <div class="card-header">
+                    <span class="card-icon">🎨</span>
+                    <div>
+                        <h2 class="card-title">Imagen del Banner</h2>
+                        <p class="card-subtitle">Sube una imagen optimizada o selecciona una desde la Biblioteca de Medios.</p>
+                    </div>
+                </div>
+
+                <div class="image-action-buttons mb-4">
+                    <button type="button" class="btn-glass-action" (click)="fileInput.click()">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                            <polyline points="17 8 12 3 7 8" />
+                            <line x1="12" y1="3" x2="12" y2="15" />
+                        </svg>
+                        <span>Subir desde computadora</span>
+                    </button>
+
+                    <button type="button" class="btn-glass-action secondary" (click)="openMediaLibrary()">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <rect x="3" y="3" width="18" height="18" rx="2" ry="2" />
+                            <circle cx="8.5" cy="8.5" r="1.5" fill="currentColor" />
+                            <polyline points="21 15 16 10 5 21" />
+                        </svg>
+                        <span>Elegir de Biblioteca de Medios</span>
+                    </button>
+                </div>
+
+                <input #fileInput type="file" (change)="onFileSelected($event)" accept="image/*" style="display: none;">
+
+                <!-- Image Live Preview -->
+                <div *ngIf="previewUrl" class="banner-preview-box">
+                    <div class="preview-header">
+                        <span class="preview-badge">Vista previa con proporción: {{ currentGuide.aspectRatio }}</span>
+                        <button type="button" class="btn-remove-preview" (click)="removeImage()" title="Eliminar imagen">
+                            ✕ Quitar
+                        </button>
+                    </div>
+                    <div class="preview-media-wrapper" [attr.data-placement]="bannerForm.get('placement')?.value">
+                        <img [src]="previewUrl" alt="Vista previa del banner" class="preview-img">
+                        <div class="preview-watermark">
+                            <span class="watermark-tag">{{ currentGuide.recommendedWidth }} × {{ currentGuide.recommendedHeight }} px</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
         </div>
+
+        <!-- ── Right Column: Specs & Ideal Dimensions Guide Card ─────────────── -->
+        <aside class="editor-side-col">
+
+            <!-- Dedicated Technical Dimension & Spec Guide Card -->
+            <div class="specs-guide-card sticky-card">
+                <div class="guide-header">
+                    <div class="guide-icon-badge">📐</div>
+                    <div>
+                        <h3 class="guide-title">Guía de Medidas Ideales</h3>
+                        <span class="guide-badge-section">{{ currentGuide.label }}</span>
+                    </div>
+                </div>
+
+                <div class="spec-highlight-box">
+                    <div class="spec-metric">
+                        <span class="spec-label">Resolución Recomendada</span>
+                        <span class="spec-value-large">{{ currentGuide.recommendedWidth }} × {{ currentGuide.recommendedHeight }} px</span>
+                    </div>
+                    <div class="spec-submetrics">
+                        <div class="submetric">
+                            <span class="sub-label">Proporción</span>
+                            <span class="sub-val">{{ currentGuide.aspectRatio }}</span>
+                        </div>
+                        <div class="submetric">
+                            <span class="sub-label">Peso Máx.</span>
+                            <span class="sub-val">&lt; {{ currentGuide.maxFileSizeKb }} KB</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Aspect Ratio Proportion Diagram -->
+                <div class="aspect-ratio-visual">
+                    <div class="visual-box"
+                         [style.aspect-ratio]="currentGuide.recommendedWidth + ' / ' + currentGuide.recommendedHeight">
+                        <div class="safe-zone-box">
+                            <span class="safe-zone-text">Zona Segura de Texto</span>
+                        </div>
+                    </div>
+                    <span class="visual-legend">Esquema de proporción proporcional {{ currentGuide.aspectRatio }}</span>
+                </div>
+
+                <div class="guide-description-section">
+                    <h4 class="guide-subheading">ℹ️ ¿Dónde se despliega este banner?</h4>
+                    <p class="guide-desc-text">{{ currentGuide.description }}</p>
+                </div>
+
+                <div class="guide-tip-section">
+                    <h4 class="guide-subheading">📱 Recomendación para móviles y pantallas táctiles</h4>
+                    <p class="guide-tip-text">{{ currentGuide.mobileTip }}</p>
+                </div>
+
+                <div class="guide-formats-section">
+                    <h4 class="guide-subheading">⚡ Formatos recomendados</h4>
+                    <div class="format-tags">
+                        <span class="format-tag good">WebP (Óptimo)</span>
+                        <span class="format-tag">PNG (Con transparencia)</span>
+                        <span class="format-tag">JPG (Alta nitidez)</span>
+                    </div>
+                </div>
+
+                <!-- Live Storefront Quick Link -->
+                <div class="guide-footer-link">
+                    <a *ngIf="bannerForm.get('placement')?.value === 'catalog_hero' || bannerForm.get('placement')?.value === 'all'"
+                       href="/tienda" target="_blank" class="storefront-link">
+                        <span>Ver tienda en vivo</span>
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path>
+                            <polyline points="15 3 21 3 21 9"></polyline>
+                            <line x1="10" y1="14" x2="21" y2="3"></line>
+                        </svg>
+                    </a>
+                    <a *ngIf="bannerForm.get('placement')?.value === 'home_hero' || bannerForm.get('placement')?.value.startsWith('home_split')"
+                       href="/explorar" target="_blank" class="storefront-link">
+                        <span>Ver página de inicio en vivo</span>
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path>
+                            <polyline points="15 3 21 3 21 9"></polyline>
+                            <line x1="10" y1="14" x2="21" y2="3"></line>
+                        </svg>
+                    </a>
+                </div>
+            </div>
+
+        </aside>
+
     </form>
 </div>
 

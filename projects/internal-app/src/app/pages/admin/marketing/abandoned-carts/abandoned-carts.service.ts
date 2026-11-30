@@ -23,6 +23,7 @@ export interface AbandonedCart {
     audience:      CartAudience;
     displayName:   string;
     email?:        string;
+    phone?:        string;
     items:         AbandonedCartItem[];
     cartValue:     number;
     stage:         CartStage;

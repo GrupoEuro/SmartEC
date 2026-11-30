@@ -4,6 +4,7 @@ import {
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ActivatedRoute, Router, RouterModule } from '@angular/router';
+import { TranslateModule } from '@ngx-translate/core';
 import { QrAnalyticsService, QrScan, QrFunnelStats, CartItem } from '../../../admin/coupons/coupon-analytics/qr-analytics.service';
 
 type SortCol  = 'scannedAt' | 'cartValue' | 'orderTotal' | 'cartStatus' | 'converted';
@@ -16,7 +17,7 @@ interface HeatmapBucket  { hour: number; label: string; count: number; }
 @Component({
     selector: 'app-qr-report',
     standalone: true,
-    imports: [CommonModule, RouterModule],
+    imports: [CommonModule, RouterModule, TranslateModule],
     templateUrl: './qr-report.component.html',
     styleUrls: ['./qr-report.component.css'],
 })
@@ -38,12 +39,12 @@ export class QrReportComponent implements OnInit {
     filter  = signal<ScanFilter>('all');
     search  = signal('');
 
-    readonly filterOptions: { id: ScanFilter; label: string; icon: string }[] = [
-        { id: 'all',        label: 'Todos',         icon: 'flash'    },
-        { id: 'converted',  label: 'Convertidos',   icon: 'check'    },
-        { id: 'cart_only',  label: 'Carrito',       icon: 'cart'     },
-        { id: 'wa_clicked', label: 'WhatsApp',      icon: 'wa'       },
-        { id: 'no_action',  label: 'Sin acción',    icon: 'ghost'    },
+    readonly filterOptions: { id: ScanFilter; labelKey: string; icon: string }[] = [
+        { id: 'all',        labelKey: 'MARKETING.COUPONS.SCAN_DETAIL.FILTER_ALL',       icon: 'flash'    },
+        { id: 'converted',  labelKey: 'MARKETING.COUPONS.SCAN_DETAIL.FILTER_CONVERTED', icon: 'check'    },
+        { id: 'cart_only',  labelKey: 'MARKETING.COUPONS.SCAN_DETAIL.FILTER_CART',      icon: 'cart'     },
+        { id: 'wa_clicked', labelKey: 'MARKETING.WHATSAPP.TITLE',                       icon: 'wa'       },
+        { id: 'no_action',  labelKey: 'MARKETING.COUPONS.SCAN_DETAIL.FILTER_BOUNCED',   icon: 'ghost'    },
     ];
 
     filteredScans = computed(() => {
@@ -161,10 +162,10 @@ export class QrReportComponent implements OnInit {
     funnelSteps(s: QrFunnelStats) {
         const base = s.totalScans || 1;
         return [
-            { label: 'Escaneos',   value: s.totalScans,    pct: 100,                                   color: '#6366f1', dropPct: null },
-            { label: 'Carrito',    value: s.cartAdds,       pct: (s.cartAdds / base) * 100,             color: '#3b82f6', dropPct: base > 0 ? (1 - s.cartAdds / base) * 100 : 0 },
-            { label: 'Checkout',   value: s.checkoutStarts, pct: (s.checkoutStarts / base) * 100,       color: '#f59e0b', dropPct: s.cartAdds > 0 ? (1 - s.checkoutStarts / s.cartAdds) * 100 : 0 },
-            { label: 'Orden',      value: s.orders,         pct: (s.orders / base) * 100,               color: '#22c55e', dropPct: s.checkoutStarts > 0 ? (1 - s.orders / s.checkoutStarts) * 100 : 0 },
+            { label: 'MARKETING.COUPONS.QR_REPORT.STEP_SCANS',    value: s.totalScans,    pct: 100,                                   color: '#6366f1', dropPct: null },
+            { label: 'MARKETING.COUPONS.QR_REPORT.STEP_CART',     value: s.cartAdds,       pct: (s.cartAdds / base) * 100,             color: '#3b82f6', dropPct: base > 0 ? (1 - s.cartAdds / base) * 100 : 0 },
+            { label: 'MARKETING.COUPONS.QR_REPORT.STEP_CHECKOUT', value: s.checkoutStarts, pct: (s.checkoutStarts / base) * 100,       color: '#f59e0b', dropPct: s.cartAdds > 0 ? (1 - s.checkoutStarts / s.cartAdds) * 100 : 0 },
+            { label: 'MARKETING.COUPONS.QR_REPORT.STEP_ORDERS',   value: s.orders,         pct: (s.orders / base) * 100,               color: '#22c55e', dropPct: s.checkoutStarts > 0 ? (1 - s.orders / s.checkoutStarts) * 100 : 0 },
         ];
     }
 
@@ -208,12 +209,12 @@ export class QrReportComponent implements OnInit {
         this.expandedScanId.update(cur => cur === scanId ? null : scanId);
     }
 
-    scanStatus(scan: QrScan): { label: string; css: string; key: string } {
-        if (scan.orderId)                                    return { label: 'Orden',     css: 'pill-success', key: 'ORDER'     };
-        if (scan.cartStatus === 'checkout_started')          return { label: 'Checkout',  css: 'pill-info',    key: 'CHECKOUT'  };
-        if ((scan.cartValue ?? 0) > 0)                       return { label: 'Carrito',   css: 'pill-warn',    key: 'CART'      };
-        if (scan.waClicked)                                  return { label: 'WhatsApp',  css: 'pill-wa',      key: 'WA'        };
-        return                                                      { label: 'Solo scan', css: 'pill-dim',     key: 'SCAN'      };
+    scanStatus(scan: QrScan): { labelKey: string; css: string; key: string } {
+        if (scan.orderId)                           return { labelKey: 'MARKETING.COUPONS.SCAN_DETAIL.STATUS_ORDER',    css: 'pill-success', key: 'ORDER'    };
+        if (scan.cartStatus === 'checkout_started') return { labelKey: 'MARKETING.COUPONS.SCAN_DETAIL.STATUS_CHECKOUT', css: 'pill-info',    key: 'CHECKOUT' };
+        if ((scan.cartValue ?? 0) > 0)              return { labelKey: 'MARKETING.COUPONS.SCAN_DETAIL.STATUS_CART',     css: 'pill-warn',    key: 'CART'     };
+        if (scan.waClicked)                         return { labelKey: 'MARKETING.WHATSAPP.TITLE',                      css: 'pill-wa',      key: 'WA'       };
+        return                                             { labelKey: 'MARKETING.COUPONS.SCAN_DETAIL.STATUS_SCAN',     css: 'pill-dim',     key: 'SCAN'     };
     }
 
     // ── Formatters ────────────────────────────────────────────────────────────
@@ -277,7 +278,7 @@ export class QrReportComponent implements OnInit {
             s.waClicked ? 'Sí' : 'No',
             s.orderId ?? '',
             s.orderTotal ?? '',
-            this.scanStatus(s).label,
+            this.scanStatus(s).key,
         ].map(v => `"${String(v).replace(/"/g, '""')}"`).join(','));
 
         const csv  = [header.join(','), ...lines].join('\n');

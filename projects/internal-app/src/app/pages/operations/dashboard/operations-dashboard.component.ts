@@ -18,6 +18,7 @@ import { ToastService } from '../../../core/services/toast.service';
 import { GoogleMapsModule, MapMarker, MapInfoWindow } from '@angular/google-maps';
 import { ViewChild, ElementRef } from '@angular/core';
 import { MetricsBigqueryService } from '../metrics/services/metrics-bigquery.service';
+import { getOrderItemTireCount } from '../../../core/utils/tire-counter.util';
 
 // Register Chart.js components
 Chart.register(...registerables);
@@ -127,6 +128,13 @@ const MEXICO_STATES_COORDS: Record<string, { lat: number, lng: number }> = {
     'ZACATECAS': { lat: 22.7709, lng: -102.5832 }
 };
 
+function formatDateInput(d: Date): string {
+    const year = d.getFullYear();
+    const month = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
+    return `${year}-${month}-${day}`;
+}
+
 @Component({
     selector: 'app-operations-dashboard',
     standalone: true,
@@ -147,9 +155,76 @@ export class OperationsDashboardComponent implements OnInit, AfterViewInit, OnDe
 
     euromindReport = signal<any>(null);
 
-    timeframe = signal<'MTD' | 'PM' | 'YTD'>('MTD');
+    timeframe = signal<'MTD' | 'PM' | 'YTD' | 'CUSTOM'>('MTD');
+    customStartDate = signal<string>(formatDateInput(new Date(new Date().getFullYear(), new Date().getMonth(), 1)));
+    customEndDate = signal<string>(formatDateInput(new Date()));
+
+    timeframeDisplay = computed(() => {
+        const tf = this.timeframe();
+        if (tf === 'MTD') return 'MTD';
+        if (tf === 'PM') return 'PM';
+        if (tf === 'YTD') return 'YTD';
+        return `${this.customStartDate()} al ${this.customEndDate()}`;
+    });
+
     channelFilter = signal<'ALL' | 'mercadolibre' | 'web' | 'pos' | 'amazon' | 'on_behalf'>('ALL');
     showProjection = signal<boolean>(true);
+
+    // ── Real-Time Order Alerts (Web & All Channels) ──────────────────────────
+    private knownOrderIds = new Set<string>();
+    newWebOrderAlert = signal<Order | null>(null);
+    soundAlertsEnabled = signal<boolean>(true);
+
+    playNewOrderSound() {
+        if (!this.soundAlertsEnabled()) return;
+        try {
+            const AudioCtx = window.AudioContext || (window as any).webkitAudioContext;
+            if (!AudioCtx) return;
+            const ctx = new AudioCtx();
+            const now = ctx.currentTime;
+            
+            // Tone 1: 587.33 Hz (D5)
+            const osc1 = ctx.createOscillator();
+            const gain1 = ctx.createGain();
+            osc1.type = 'sine';
+            osc1.frequency.setValueAtTime(587.33, now);
+            gain1.gain.setValueAtTime(0.3, now);
+            gain1.gain.exponentialRampToValueAtTime(0.001, now + 0.35);
+            osc1.connect(gain1);
+            gain1.connect(ctx.destination);
+            osc1.start(now);
+            osc1.stop(now + 0.35);
+
+            // Tone 2: 880 Hz (A5)
+            const osc2 = ctx.createOscillator();
+            const gain2 = ctx.createGain();
+            osc2.type = 'sine';
+            osc2.frequency.setValueAtTime(880, now + 0.15);
+            gain2.gain.setValueAtTime(0.35, now + 0.15);
+            gain2.gain.exponentialRampToValueAtTime(0.001, now + 0.7);
+            osc2.connect(gain2);
+            gain2.connect(ctx.destination);
+            osc2.start(now + 0.15);
+            osc2.stop(now + 0.7);
+        } catch {
+            // Audio context restriction before gesture
+        }
+    }
+
+    toggleSoundAlerts() {
+        this.soundAlertsEnabled.set(!this.soundAlertsEnabled());
+        if (this.soundAlertsEnabled()) {
+            this.playNewOrderSound();
+            this.toast.info('🔔 Alertas de audio para nuevas órdenes activadas');
+        } else {
+            this.toast.info('🔕 Alertas de audio silenciadas');
+        }
+    }
+
+    dismissWebOrderAlert() {
+        this.newWebOrderAlert.set(null);
+    }
+
     /**
      * IMPORTANT — Signal Contract:
      * This plain array is NOT an Angular signal, but `salesVelocity` and
@@ -170,6 +245,9 @@ export class OperationsDashboardComponent implements OnInit, AfterViewInit, OnDe
 
     // Yesterday Snapshot State
     showYesterdaySnapshot = signal<boolean>(false);
+
+    // Pending Web Orders Alert Signal
+    pendingWebOrders = signal<Order[]>([]);
 
     // Channel breakdown — always computed on ALL orders regardless of active filter
     channelBreakdown = signal<{
@@ -195,6 +273,17 @@ export class OperationsDashboardComponent implements OnInit, AfterViewInit, OnDe
 
     /** True when the current partial month uses a full-month aggregate fallback (no days/ subcollection yet). */
     lyUsingApprox = signal<boolean>(false);
+
+    /** MAPE Explanatory Modal State */
+    isMapeModalOpen = signal<boolean>(false);
+
+    openMapeModal(): void {
+        this.isMapeModalOpen.set(true);
+    }
+
+    closeMapeModal(): void {
+        this.isMapeModalOpen.set(false);
+    }
 
     /** Per-day sales array for same-month LY (MTD overlay line). Index 0 = day 1. */
     lyDailyData = signal<number[]>([]);
@@ -261,6 +350,15 @@ export class OperationsDashboardComponent implements OnInit, AfterViewInit, OnDe
         const bestDow  = dowAvg.reduce((best, d) => !best || d.avg! > best.avg! ? d : best, dowAvg[0]);
         const worstDow = dowAvg.reduce((worst, d) => !worst || d.avg! < worst.avg! ? d : worst, dowAvg[0]);
 
+        // Calculate Signed Bias (Mean Percentage Error - MPE)
+        // Differentiates Overperformance (+% selling MORE than projected) vs Deficit (-% selling LESS)
+        const totalSignedBias = withAccuracy.reduce((sum, r) => {
+            return sum + ((r.forecastAccuracy! - 1) * 100);
+        }, 0) / withAccuracy.length;
+
+        const biasPct = parseFloat(totalSignedBias.toFixed(1));
+        const isPositiveSurprise = biasPct > 0;
+
         // Last 7 days trend
         const last7 = withAccuracy.slice(-7);
         const last7Mape = last7.length > 0
@@ -268,13 +366,15 @@ export class OperationsDashboardComponent implements OnInit, AfterViewInit, OnDe
             : null;
 
         return {
-            mape:       parseFloat(mape.toFixed(1)),
+            mape:               parseFloat(mape.toFixed(1)),
+            biasPct,
+            isPositiveSurprise,
             beatDays,
-            totalDays:  withAccuracy.length,
-            bestDow:    bestDow  ? { name: bestDow.name,  pct: parseFloat(((bestDow.avg!  - 1) * 100).toFixed(1)) } : null,
-            worstDow:   worstDow ? { name: worstDow.name, pct: parseFloat(((worstDow.avg! - 1) * 100).toFixed(1)) } : null,
-            last7Mape:  last7Mape !== null ? parseFloat(last7Mape.toFixed(1)) : null,
-            improving:  last7Mape !== null && last7Mape < mape,
+            totalDays:          withAccuracy.length,
+            bestDow:            bestDow  ? { name: bestDow.name,  pct: parseFloat(((bestDow.avg!  - 1) * 100).toFixed(1)) } : null,
+            worstDow:           worstDow ? { name: worstDow.name, pct: parseFloat(((worstDow.avg! - 1) * 100).toFixed(1)) } : null,
+            last7Mape:          last7Mape !== null ? parseFloat(last7Mape.toFixed(1)) : null,
+            improving:          last7Mape !== null && last7Mape < mape,
         };
     });
 
@@ -298,10 +398,16 @@ export class OperationsDashboardComponent implements OnInit, AfterViewInit, OnDe
             const lastDay   = new Date(prevYear, prevMonth + 1, 0).getDate();
             const monthName = new Date(prevYear, prevMonth, 1).toLocaleDateString('es-MX', { month: 'short' });
             return `${approx}${monthName} 1–${lastDay}, ${prevYear}`;
-        } else {
+        } else if (this.timeframe() === 'YTD') {
             const start = new Date(lyYear, 0, 1).toLocaleDateString('es-MX', { month: 'short' });
             const curMonthName = new Date(lyYear, now.getMonth(), 1).toLocaleDateString('es-MX', { month: 'short' });
             return `${approx}${start}–${curMonthName} ${now.getDate()}, ${lyYear}`;
+        } else {
+            const [sY, sM, sD] = (this.customStartDate() || '').split('-').map(Number);
+            const [eY, eM, eD] = (this.customEndDate() || '').split('-').map(Number);
+            const sLy = (sY && sM && sD) ? new Date(sY - 1, sM - 1, sD).toLocaleDateString('es-MX', { month: 'short', day: 'numeric', year: 'numeric' }) : '';
+            const eLy = (eY && eM && eD) ? new Date(eY - 1, eM - 1, eD).toLocaleDateString('es-MX', { month: 'short', day: 'numeric', year: 'numeric' }) : '';
+            return `${approx}${sLy} – ${eLy}`;
         }
     });
 
@@ -365,37 +471,13 @@ export class OperationsDashboardComponent implements OnInit, AfterViewInit, OnDe
         const mtdSales = this.stats().monthlySales;
         if (mtdSales <= 0) return null;
 
+        const { day: todayDay, hours, minutes } = this.getMxDateParts();
         const now = new Date();
-        const todayDay = now.getDate();
         const totalDays = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
-        const fractionalDayPart = (now.getHours() / 24) + (now.getMinutes() / 1440);
+        const fractionalDayPart = (hours / 24) + (minutes / 1440);
 
-        // ── Strategy 1: Stored forecast line from nightly ensemble ─────────────
-        // dailyForecastData[i] = forecasted revenue for day (i+1) of the month.
-        // Sum remaining days' forecasts and add to current MTD actuals.
-        const storedForecast = this.dailyForecastData();
-        if (storedForecast.length === totalDays) {
-            let forecastedRemainder = 0;
-            let hasValues = false;
-            // Rest of today (partial)
-            const todayForecast = storedForecast[todayDay - 1] || 0;
-            if (todayForecast > 0) {
-                forecastedRemainder += todayForecast * (1 - fractionalDayPart);
-                hasValues = true;
-            }
-            // All future days
-            for (let i = todayDay; i < totalDays; i++) {
-                if (storedForecast[i] > 0) {
-                    forecastedRemainder += storedForecast[i];
-                    hasValues = true;
-                }
-            }
-            if (hasValues && forecastedRemainder > 0) {
-                return mtdSales + forecastedRemainder;
-            }
-        }
-
-        // ── Strategy 2: Velocity Multiplier using LY daily data ────────────────
+        // ── Strategy A: Velocity Multiplier using LY daily data ────────────────
+        // Primary strategy when LY data exists (as displayed on UI card: "Fórmula: velocidad × AA")
         const lyData = this.lyDailyData();
         if (lyData && lyData.length === totalDays && todayDay > 1) {
             let lyPriorDays = 0;
@@ -412,7 +494,30 @@ export class OperationsDashboardComponent implements OnInit, AfterViewInit, OnDe
             }
         }
 
-        // ── Strategy 3: Straight-line run-rate (no LY data / day 1) ──────────
+        // ── Strategy B: Stored forecast line from nightly ensemble ─────────────
+        // Fallback when LY data is absent. Requires complete forecast coverage.
+        const storedForecast = this.dailyForecastData();
+        const remainingDaysCount = totalDays - todayDay + 1;
+        if (storedForecast.length === totalDays) {
+            let forecastedRemainder = 0;
+            let validDaysCount = 0;
+            const todayForecast = storedForecast[todayDay - 1] || 0;
+            if (todayForecast > 0) {
+                forecastedRemainder += todayForecast * (1 - fractionalDayPart);
+                validDaysCount++;
+            }
+            for (let i = todayDay; i < totalDays; i++) {
+                if (storedForecast[i] > 0) {
+                    forecastedRemainder += storedForecast[i];
+                    validDaysCount++;
+                }
+            }
+            if (validDaysCount >= remainingDaysCount * 0.8 && forecastedRemainder > 0) {
+                return mtdSales + forecastedRemainder;
+            }
+        }
+
+        // ── Strategy C: Straight-line run-rate (no LY data / day 1) ──────────
         const fractionalDay = (todayDay - 1) + fractionalDayPart;
         if (fractionalDay <= 0.1) return null;
         return (mtdSales / fractionalDay) * totalDays;
@@ -441,8 +546,7 @@ export class OperationsDashboardComponent implements OnInit, AfterViewInit, OnDe
     todayProjection = computed<number | null>(() => {
         if (this.timeframe() !== 'MTD') return null;
         const todaySales = this.todaySalesActual();
-        const now = new Date();
-        const hoursElapsed = now.getHours() + now.getMinutes() / 60;
+        const { hoursElapsed, hours, minutes, day: todayDay } = this.getMxDateParts();
         if (hoursElapsed < 0.5) return null; // too early, no meaningful data
 
         // ── Strategy A: LY same day × velocity multiplier ─────────────────────
@@ -451,10 +555,10 @@ export class OperationsDashboardComponent implements OnInit, AfterViewInit, OnDe
         // was divided by lySalesMTD that included only a small partial-hour fraction of LY today,
         // making the multiplier unrealistically large and blowing up the projection.
         const lyData = this.lyDailyData();
+        const now = new Date();
         const totalDays = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
         if (lyData && lyData.length === totalDays) {
-            const todayDay = now.getDate();
-            const fractionalDayPart = now.getHours() / 24 + now.getMinutes() / 1440;
+            const fractionalDayPart = hours / 24 + minutes / 1440;
             const lyToday = lyData[todayDay - 1]; // LY full-day sales on this calendar day
 
             if (lyToday > 0 && todayDay > 1) {
@@ -493,7 +597,7 @@ export class OperationsDashboardComponent implements OnInit, AfterViewInit, OnDe
         }
         
         // Strategy B: Straight-line hourly
-        const hoursElapsed = new Date().getHours() + new Date().getMinutes() / 60;
+        const { hoursElapsed } = this.getMxDateParts();
         if (hoursElapsed < 0.5) return null;
         return Math.round((todayOrders / hoursElapsed) * 24);
     });
@@ -509,7 +613,7 @@ export class OperationsDashboardComponent implements OnInit, AfterViewInit, OnDe
             return Math.round(todayPieces * ratio);
         }
         
-        const hoursElapsed = new Date().getHours() + new Date().getMinutes() / 60;
+        const { hoursElapsed } = this.getMxDateParts();
         if (hoursElapsed < 0.5) return null;
         return Math.round((todayPieces / hoursElapsed) * 24);
     });
@@ -527,9 +631,10 @@ export class OperationsDashboardComponent implements OnInit, AfterViewInit, OnDe
             return Math.round(mtdPieces * ratio);
         }
 
-        const now = new Date();
-        const fractionalDay = now.getDate() - 1 + (now.getHours() / 24) + (now.getMinutes() / 1440);
+        const { day: todayDay, hours, minutes } = this.getMxDateParts();
+        const fractionalDay = (todayDay - 1) + (hours / 24) + (minutes / 1440);
         if (fractionalDay <= 0.1) return null;
+        const now = new Date();
         const totalDays = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
         return Math.round((mtdPieces / fractionalDay) * totalDays);
     });
@@ -546,9 +651,10 @@ export class OperationsDashboardComponent implements OnInit, AfterViewInit, OnDe
             return Math.round(mtdOrders * ratio);
         }
 
-        const now = new Date();
-        const fractionalDay = now.getDate() - 1 + (now.getHours() / 24) + (now.getMinutes() / 1440);
+        const { day: todayDay, hours, minutes } = this.getMxDateParts();
+        const fractionalDay = (todayDay - 1) + (hours / 24) + (minutes / 1440);
         if (fractionalDay <= 0.1) return null;
+        const now = new Date();
         const totalDays = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
         return Math.round((mtdOrders / fractionalDay) * totalDays);
     });
@@ -569,7 +675,8 @@ export class OperationsDashboardComponent implements OnInit, AfterViewInit, OnDe
 
         if (tf === 'MTD') {
             // Include today's partial day so the number updates in real-time
-            const fractionalDay = now.getDate() - 1 + (now.getHours() / 24) + (now.getMinutes() / 1440);
+            const { day: todayDay, hours, minutes } = this.getMxDateParts();
+            const fractionalDay = (todayDay - 1) + (hours / 24) + (minutes / 1440);
             if (fractionalDay < 0.1) return null;
             return sales / fractionalDay;
         }
@@ -588,6 +695,17 @@ export class OperationsDashboardComponent implements OnInit, AfterViewInit, OnDe
             const daysElapsed = msElapsed / (1000 * 60 * 60 * 24);
             if (daysElapsed < 0.1) return null;
             return sales / daysElapsed;
+        }
+
+        if (tf === 'CUSTOM') {
+            const [sY, sM, sD] = (this.customStartDate() || '').split('-').map(Number);
+            const [eY, eM, eD] = (this.customEndDate() || '').split('-').map(Number);
+            if (!sY || !sM || !sD || !eY || !eM || !eD) return null;
+            const sDate = new Date(sY, sM - 1, sD, 0, 0, 0);
+            const eDate = new Date(eY, eM - 1, eD, 23, 59, 59);
+            const ms = eDate.getTime() - sDate.getTime();
+            const days = Math.max(1, Math.round(ms / (1000 * 60 * 60 * 24)));
+            return sales / days;
         }
 
         return null;
@@ -656,22 +774,15 @@ export class OperationsDashboardComponent implements OnInit, AfterViewInit, OnDe
     } | null>(() => {
         this.todaySalesTotalSignal();
 
-        const now          = new Date();
-        const hoursElapsed = now.getHours() + now.getMinutes() / 60;
-        // Show a meaningful early-morning state instead of null
+        const { year: todayY, month: todayM, day: todayD, hoursElapsed } = this.getMxDateParts();
         const tooEarly = hoursElapsed < 0.25;
 
         const NON_REVENUE = ['cancelled', 'refunded', 'returned', 'pending_payment', 'refund_pending', 'payment_failed'];
 
-        const todayY = now.getFullYear();
-        const todayM = now.getMonth();
-        const todayD = now.getDate();
-
+        const now = new Date();
         const yest = new Date(now);
         yest.setDate(yest.getDate() - 1);
-        const yestY = yest.getFullYear();
-        const yestM = yest.getMonth();
-        const yestD = yest.getDate();
+        const { year: yestY, month: yestM, day: yestD } = this.getMxDateParts(yest);
 
         let todaySales          = 0;
         let todayOrderCount     = 0;
@@ -685,22 +796,23 @@ export class OperationsDashboardComponent implements OnInit, AfterViewInit, OnDe
         this.allFetchedOrders.forEach(o => {
             if (NON_REVENUE.includes(o.status as string)) return;
             const d          = this.getJsDate(o.createdAt);
-            const isToday    = d.getFullYear() === todayY && d.getMonth() === todayM && d.getDate() === todayD;
-            const isYesterday = d.getFullYear() === yestY  && d.getMonth() === yestM  && d.getDate() === yestD;
+            const { year: oY, month: oM, day: oD, hours: oH, hoursElapsed: oElapsed } = this.getMxDateParts(d);
+            const isToday    = oY === todayY && oM === todayM && oD === todayD;
+            const isYesterday = oY === yestY  && oM === yestM  && oD === yestD;
             const amt        = o.total || 0;
 
             if (isToday) {
                 todaySales += amt;
                 todayOrderCount++;
-                hourlyBuckets[d.getHours()] += amt;
+                hourlyBuckets[oH] += amt;
                 const ch = (o as any).sourceChannel || 'other';
                 channelBreakdown[ch] = (channelBreakdown[ch] || 0) + amt;
             }
             if (isYesterday) {
                 yesterdayFull += amt;
                 yesterdayOrderCount++;
-                yesterdayHourlyBuckets[d.getHours()] += amt;
-                if ((d.getHours() + d.getMinutes() / 60) <= hoursElapsed) {
+                yesterdayHourlyBuckets[oH] += amt;
+                if (oElapsed <= hoursElapsed) {
                     yesterdayAtSameHour += amt;
                 }
             }
@@ -1248,6 +1360,35 @@ export class OperationsDashboardComponent implements OnInit, AfterViewInit, OnDe
         return timestamp.toDate ? timestamp.toDate() : new Date(timestamp);
     }
 
+    private getMxDateParts(date: Date = new Date()) {
+        const formatter = new Intl.DateTimeFormat('en-US', {
+            timeZone: 'America/Mexico_City',
+            year: 'numeric',
+            month: 'numeric',
+            day: 'numeric',
+            hour: 'numeric',
+            minute: 'numeric',
+            hour12: false
+        });
+        const parts = formatter.formatToParts(date);
+        let year = date.getFullYear();
+        let month = date.getMonth();
+        let day = date.getDate();
+        let hours = date.getHours();
+        let minutes = date.getMinutes();
+
+        for (const part of parts) {
+            if (part.type === 'year') year = parseInt(part.value, 10);
+            if (part.type === 'month') month = parseInt(part.value, 10) - 1;
+            if (part.type === 'day') day = parseInt(part.value, 10);
+            if (part.type === 'hour') hours = parseInt(part.value, 10);
+            if (part.type === 'minute') minutes = parseInt(part.value, 10);
+        }
+        if (hours === 24) hours = 0;
+        const hoursElapsed = hours + minutes / 60;
+        return { year, month, day, hours, minutes, hoursElapsed };
+    }
+
     private getTimestampMillis(timestamp: any): number {
         if (!timestamp) return Date.now();
         // Firestore Timestamp object
@@ -1263,11 +1404,91 @@ export class OperationsDashboardComponent implements OnInit, AfterViewInit, OnDe
         return isNaN(parsed) ? Date.now() : parsed;
     }
 
-    setTimeframe(tf: 'MTD' | 'PM' | 'YTD') {
-        if (this.timeframe() !== tf) {
+    setTimeframe(tf: 'MTD' | 'PM' | 'YTD' | 'CUSTOM') {
+        const today = new Date();
+        if (tf === 'MTD') {
+            const start = new Date(today.getFullYear(), today.getMonth(), 1);
+            this.customStartDate.set(formatDateInput(start));
+            this.customEndDate.set(formatDateInput(today));
+        } else if (tf === 'PM') {
+            const prevMonth = today.getMonth() === 0 ? 11 : today.getMonth() - 1;
+            const prevYear  = today.getMonth() === 0 ? today.getFullYear() - 1 : today.getFullYear();
+            const start = new Date(prevYear, prevMonth, 1);
+            const end = new Date(prevYear, prevMonth + 1, 0);
+            this.customStartDate.set(formatDateInput(start));
+            this.customEndDate.set(formatDateInput(end));
+        } else if (tf === 'YTD') {
+            const start = new Date(today.getFullYear(), 0, 1);
+            this.customStartDate.set(formatDateInput(start));
+            this.customEndDate.set(formatDateInput(today));
+        }
+
+        if (this.timeframe() !== tf || tf === 'CUSTOM') {
             this.timeframe.set(tf);
             this.loadDashboardData();
         }
+    }
+
+    onCustomDateChange(type: 'start' | 'end', value: string) {
+        if (!value) return;
+        if (type === 'start') {
+            this.customStartDate.set(value);
+            if (this.customEndDate() && value > this.customEndDate()) {
+                this.customEndDate.set(value);
+            }
+        } else {
+            this.customEndDate.set(value);
+            if (this.customStartDate() && value < this.customStartDate()) {
+                this.customStartDate.set(value);
+            }
+        }
+        this.timeframe.set('CUSTOM');
+        this.loadDashboardData();
+    }
+
+    exportDashboardReport() {
+        const orders = this.lastFilteredOrders && this.lastFilteredOrders.length > 0
+            ? this.lastFilteredOrders
+            : this.allFetchedOrders;
+
+        if (!orders || orders.length === 0) {
+            this.toast.info('No hay órdenes para exportar en este período.');
+            return;
+        }
+
+        const headers = ['Folio', 'Fecha', 'Canal', 'Cliente', 'Estado', 'Items (Pzs)', 'Total ($)', 'Ciudad', 'Estado'];
+        const rows = orders.map(o => {
+            const date = this.getJsDate(o.createdAt || o.updatedAt);
+            const dateStr = !isNaN(date.getTime()) ? date.toISOString().split('T')[0] : '';
+            const itemsCount = (o.items || []).reduce((acc: number, item: any) => acc + getOrderItemTireCount(item), 0);
+            const customer = (o.customer?.name || (o.customer as any)?.displayName || 'Cliente').replace(/,/g, ' ').replace(/"/g, '');
+            const channel = o.sourceChannel || (o as any).channel || 'web';
+            const city = (o.shippingAddress?.city || '').replace(/,/g, ' ').replace(/"/g, '');
+            const state = (o.shippingAddress?.state || '').replace(/,/g, ' ').replace(/"/g, '');
+            return [
+                o.orderNumber || o.id || '',
+                dateStr,
+                channel,
+                `"${customer}"`,
+                o.status,
+                itemsCount,
+                (o.total || 0).toFixed(2),
+                `"${city}"`,
+                `"${state}"`
+            ].join(',');
+        });
+
+        const csvContent = '\uFEFF' + [headers.join(','), ...rows].join('\r\n');
+        const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.setAttribute('href', url);
+        link.setAttribute('download', `reporte_operaciones_${this.timeframe()}_${this.customStartDate()}_${this.customEndDate()}.csv`);
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        URL.revokeObjectURL(url);
+        this.toast.success('Reporte exportado exitosamente');
     }
 
     setChannelFilter(filter: 'ALL' | 'mercadolibre' | 'web' | 'pos' | 'amazon' | 'on_behalf') {
@@ -1279,6 +1500,7 @@ export class OperationsDashboardComponent implements OnInit, AfterViewInit, OnDe
 
     loadDashboardData() {
         this.isLoading.set(true);
+        this.knownOrderIds.clear();
 
         const today = new Date();
         let endDate = new Date(today);
@@ -1293,8 +1515,14 @@ export class OperationsDashboardComponent implements OnInit, AfterViewInit, OnDe
             const prevYear  = today.getMonth() === 0 ? today.getFullYear() - 1 : today.getFullYear();
             startDate = new Date(prevYear, prevMonth, 1);
             endDate = new Date(prevYear, prevMonth + 1, 0, 23, 59, 59, 999);
-        } else {
+        } else if (this.timeframe() === 'YTD') {
             startDate = new Date(today.getFullYear(), 0, 1);
+        } else {
+            // CUSTOM
+            const [sYear, sMonth, sDay] = (this.customStartDate() || '').split('-').map(Number);
+            const [eYear, eMonth, eDay] = (this.customEndDate() || '').split('-').map(Number);
+            startDate = (sYear && sMonth && sDay) ? new Date(sYear, sMonth - 1, sDay, 0, 0, 0, 0) : new Date(today.getFullYear(), today.getMonth(), 1);
+            endDate = (eYear && eMonth && eDay) ? new Date(eYear, eMonth - 1, eDay, 23, 59, 59, 999) : new Date(today.getFullYear(), today.getMonth(), today.getDate(), 23, 59, 59, 999);
         }
 
         // ── Pulso de Ventas guard ────────────────────────────────────────────
@@ -1310,10 +1538,12 @@ export class OperationsDashboardComponent implements OnInit, AfterViewInit, OnDe
         // This pulled an entire prior month of orders into the MTD window,
         // inflating MTD sales by ~75 k. Guard is only safe when yesterday is
         // in the same calendar month as the period start.
-        const yesterday = new Date(today);
-        yesterday.setDate(yesterday.getDate() - 1);
-        if (startDate > yesterday && yesterday.getMonth() === startDate.getMonth()) {
-            startDate = new Date(yesterday.getFullYear(), yesterday.getMonth(), yesterday.getDate());
+        if (this.timeframe() !== 'CUSTOM') {
+            const yesterday = new Date(today);
+            yesterday.setDate(yesterday.getDate() - 1);
+            if (startDate > yesterday && yesterday.getMonth() === startDate.getMonth()) {
+                startDate = new Date(yesterday.getFullYear(), yesterday.getMonth(), yesterday.getDate());
+            }
         }
 
         // Reset LY daily overlay + forecast data
@@ -1345,6 +1575,37 @@ export class OperationsDashboardComponent implements OnInit, AfterViewInit, OnDe
             .getHybrid(startDate, endDate)
             .subscribe({
                 next: (orders) => {
+                    // ── Real-Time Order Alerts (Web & Channels) ───────────────
+                    if (this.knownOrderIds.size > 0) {
+                        const newOrders = orders.filter(
+                            o => o.id && !this.knownOrderIds.has(o.id) &&
+                                 (o.status === 'paid' || o.status === 'pending' || o.status === 'processing')
+                        );
+                        for (const o of newOrders) {
+                            const rawChannel = o.sourceChannel || (o as any).channel || 'web';
+                            const isWeb = rawChannel === 'web' || rawChannel === 'storefront';
+                            
+                            this.playNewOrderSound();
+                            
+                            if (isWeb) {
+                                const customerName = o.customer?.name || (o.customer as any)?.displayName || 'Cliente';
+                                this.toast.success(
+                                    `🛒 ¡NUEVA ORDEN WEB! #${o.orderNumber || o.id} — ${this.formatCurrency(o.total || 0)} (${customerName})`,
+                                    10000
+                                );
+                                this.newWebOrderAlert.set(o);
+                            } else {
+                                this.toast.info(
+                                    `📦 ¡Nueva Orden ${rawChannel.toUpperCase()}! #${o.orderNumber || o.id} — ${this.formatCurrency(o.total || 0)}`,
+                                    7000
+                                );
+                            }
+                        }
+                    }
+
+                    // Update known IDs
+                    this.knownOrderIds = new Set(orders.filter(o => !!o.id).map(o => o.id!));
+
                     this.allFetchedOrders = orders;
                     this.isLoading.set(false);   // Make canvas visible FIRST
                     this.applyFilters();          // Then schedule chart render
@@ -1383,9 +1644,19 @@ export class OperationsDashboardComponent implements OnInit, AfterViewInit, OnDe
                 fromDateStr = `${lyYear}-${String(prevMonth + 1).padStart(2, '0')}-01`;
                 const lastDay = new Date(lyYear, prevMonth + 1, 0).getDate();
                 toDateStr = `${lyYear}-${String(prevMonth + 1).padStart(2, '0')}-${String(lastDay).padStart(2, '0')}`;
-            } else {
+            } else if (this.timeframe() === 'YTD') {
                 fromDateStr = `${now.getFullYear() - 1}-01-01`;
                 toDateStr = `${now.getFullYear() - 1}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+            } else {
+                const [sY, sM, sD] = (this.customStartDate() || '').split('-').map(Number);
+                const [eY, eM, eD] = (this.customEndDate() || '').split('-').map(Number);
+                if (sY && sM && sD && eY && eM && eD) {
+                    fromDateStr = `${sY - 1}-${String(sM).padStart(2, '0')}-${String(sD).padStart(2, '0')}`;
+                    toDateStr = `${eY - 1}-${String(eM).padStart(2, '0')}-${String(eD).padStart(2, '0')}`;
+                } else {
+                    fromDateStr = `${now.getFullYear() - 1}-01-01`;
+                    toDateStr = `${now.getFullYear() - 1}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+                }
             }
 
             // ── Try BigQuery for LY period KPIs ────────────────────────────────
@@ -1928,7 +2199,7 @@ export class OperationsDashboardComponent implements OnInit, AfterViewInit, OnDe
             
             if (coords) {
                 geoMapped++;
-                const totalPieces = (o.items || []).reduce((sum, item) => sum + (item.quantity || 1), 0);
+                const totalPieces = (o.items || []).reduce((sum, item) => sum + getOrderItemTireCount(item), 0);
                 const salesValue = o.total || 0;
                 
                 if (!stateCounts[normalizedState]) {
@@ -2072,7 +2343,7 @@ export class OperationsDashboardComponent implements OnInit, AfterViewInit, OnDe
                 sales += o.total || 0;
                 if (o.items && Array.isArray(o.items)) {
                     for (const item of o.items) {
-                        piecesSold += item.quantity || 0;
+                        piecesSold += getOrderItemTireCount(item);
                     }
                 }
             }
@@ -2085,12 +2356,19 @@ export class OperationsDashboardComponent implements OnInit, AfterViewInit, OnDe
                     todayOrdersCount++;
                     if (o.items && Array.isArray(o.items)) {
                         for (const item of o.items) {
-                            todayPiecesSum += item.quantity || 0;
+                            todayPiecesSum += getOrderItemTireCount(item);
                         }
                     }
                 }
             }
         }
+
+        // ── Pending Web Orders for operational alert banner ──
+        const pendingWeb = orders.filter(o =>
+            ((o.sourceChannel ?? 'storefront') === 'storefront' || (o as any).sourceChannel === 'web') &&
+            ['pending', 'processing', 'order_placed', 'confirmed'].includes(o.status as string)
+        );
+        this.pendingWebOrders.set(pendingWeb);
 
         const stats: DashboardStats = {
             totalOrders,
@@ -2166,8 +2444,11 @@ export class OperationsDashboardComponent implements OnInit, AfterViewInit, OnDe
                     const pmMonth = startDate.getMonth() === 0 ? 11 : startDate.getMonth() - 1;
                     const pmYear = startDate.getMonth() === 0 ? startDate.getFullYear() - 1 : startDate.getFullYear();
                     startDate = new Date(pmYear, pmMonth, 1);
-                } else {
+                } else if (this.timeframe() === 'YTD') {
                     startDate = new Date(startDate.getFullYear(), 0, 1);
+                } else {
+                    const [sYear, sMonth, sDay] = (this.customStartDate() || '').split('-').map(Number);
+                    startDate = (sYear && sMonth && sDay) ? new Date(sYear, sMonth - 1, sDay) : new Date(startDate.getFullYear(), 0, 1);
                 }
             }
 
@@ -2446,8 +2727,8 @@ export class OperationsDashboardComponent implements OnInit, AfterViewInit, OnDe
             if (['cancelled', 'refunded', 'returned', 'payment_failed', 'pending_payment'].includes(order.status as string)) return;
             (order.items || []).forEach((item: any) => {
                 const key = item.productName || item.name || item.sku || 'Producto sin nombre';
-                const units = item.quantity || 1;
-                const revenue = (item.price || item.unitPrice || 0) * units;
+                const units = getOrderItemTireCount(item);
+                const revenue = (item.price || item.unitPrice || 0) * (item.quantity || 1);
                 const existing = productMap.get(key);
                 if (existing) {
                     existing.units += units;
@@ -2685,7 +2966,7 @@ export class OperationsDashboardComponent implements OnInit, AfterViewInit, OnDe
                 }
                 return -1; // Out of bounds
             };
-        } else {
+        } else if (this.timeframe() === 'YTD') {
             // YTD Logic
             const currentMonthIndex = today.getMonth(); // 0 to today's month
             dataLength = currentMonthIndex + 1;
@@ -2701,6 +2982,43 @@ export class OperationsDashboardComponent implements OnInit, AfterViewInit, OnDe
                 }
                 return -1; // Out of bounds
             };
+        } else {
+            // CUSTOM Date Range
+            const [sY, sM, sD] = (this.customStartDate() || '').split('-').map(Number);
+            const [eY, eM, eD] = (this.customEndDate() || '').split('-').map(Number);
+            const startD = new Date(sY, sM - 1, sD, 0, 0, 0);
+            const endD = new Date(eY, eM - 1, eD, 23, 59, 59);
+            const diffDays = Math.max(1, Math.round((endD.getTime() - startD.getTime()) / (1000 * 60 * 60 * 24)));
+
+            if (diffDays <= 90) {
+                dataLength = diffDays;
+                for (let i = 0; i < diffDays; i++) {
+                    const d = new Date(sY, sM - 1, sD + i);
+                    labels.push(d.toLocaleDateString('es-MX', { month: 'short', day: 'numeric' }));
+                }
+                getIndexFn = (d: Date) => {
+                    const dayStart = new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+                    const baseStart = new Date(sY, sM - 1, sD).getTime();
+                    const idx = Math.floor((dayStart - baseStart) / (1000 * 60 * 60 * 24));
+                    return (idx >= 0 && idx < dataLength) ? idx : -1;
+                };
+            } else {
+                const startMonthIndex = sY * 12 + (sM - 1);
+                const endMonthIndex = eY * 12 + (eM - 1);
+                dataLength = Math.max(1, endMonthIndex - startMonthIndex + 1);
+
+                for (let m = 0; m < dataLength; m++) {
+                    const yr = Math.floor((startMonthIndex + m) / 12);
+                    const mo = (startMonthIndex + m) % 12;
+                    const d = new Date(yr, mo, 1);
+                    let mStr = d.toLocaleDateString('es-MX', { month: 'short', year: '2-digit' });
+                    labels.push(mStr.charAt(0).toUpperCase() + mStr.slice(1));
+                }
+                getIndexFn = (d: Date) => {
+                    const mIdx = (d.getFullYear() * 12 + d.getMonth()) - startMonthIndex;
+                    return (mIdx >= 0 && mIdx < dataLength) ? mIdx : -1;
+                };
+            }
         }
 
         const pendingData: number[] = new Array(dataLength).fill(0);
@@ -2739,7 +3057,15 @@ export class OperationsDashboardComponent implements OnInit, AfterViewInit, OnDe
 
         // Null out future days so the teal Net Sales line ends cleanly at today
         // instead of crashing to $0 for days that haven't happened yet.
-        const todayDayIdx = this.timeframe() === 'MTD' ? new Date().getDate() - 1 : dataLength - 1;
+        let todayDayIdx = dataLength - 1;
+        if (this.timeframe() === 'MTD') {
+            todayDayIdx = new Date().getDate() - 1;
+        } else if (this.timeframe() === 'CUSTOM') {
+            const todayIdx = getIndexFn(new Date());
+            if (todayIdx >= 0 && todayIdx < dataLength) {
+                todayDayIdx = todayIdx;
+            }
+        }
         const chartSalesData: (number | null)[] = safeSalesData.map((v, i) => i <= todayDayIdx ? v : null);
 
         const datasets: any[] = [
@@ -2815,10 +3141,10 @@ export class OperationsDashboardComponent implements OnInit, AfterViewInit, OnDe
         ];
 
         if (this.timeframe() === 'MTD' && this.showProjection()) {
-            const now = new Date();
-            const todayIdx = now.getDate() - 1; // 0-based index of today
+            const { year: todayYear, month: todayMonth, day: todayDay, hours, minutes } = this.getMxDateParts();
+            const todayIdx = todayDay - 1; // 0-based index of today
             const projData = new Array(dataLength).fill(null);
-            const fractionalDayPart = (now.getHours() / 24) + (now.getMinutes() / 1440);
+            const fractionalDayPart = (hours / 24) + (minutes / 1440);
 
             // Anchor projection line at yesterday's actual complete sales so the line connects visually.
             // ── Stored historical forecast (from analytics_daily.forecastRevenue) ──
@@ -2861,12 +3187,12 @@ export class OperationsDashboardComponent implements OnInit, AfterViewInit, OnDe
                 for (let i = todayIdx + 1; i < dataLength; i++) {
                     // Day-of-week projection: average the last 2 CY occurrences of the
                     // same day-of-week to capture recent weekly patterns.
-                    const targetDate = new Date(now.getFullYear(), now.getMonth(), i + 1);
+                    const targetDate = new Date(todayYear, todayMonth, i + 1);
                     const targetDow  = targetDate.getDay(); // 0=Sun … 6=Sat
                     let dowSum = 0, dowCount = 0;
                     if (useDowBlend) {
                         for (let d = todayIdx; d >= 0 && dowCount < 2; d--) {
-                            const candidateDate = new Date(now.getFullYear(), now.getMonth(), d + 1);
+                            const candidateDate = new Date(todayYear, todayMonth, d + 1);
                             if (candidateDate.getDay() === targetDow && safeSalesData[d] > 0) {
                                 dowSum += safeSalesData[d];
                                 dowCount++;
@@ -2896,16 +3222,18 @@ export class OperationsDashboardComponent implements OnInit, AfterViewInit, OnDe
                     // DOW fallback when no LY data available
                     let dowSum = 0, dowCount = 0;
                     if (useDowNoLY) {
-                        const targetDate = new Date(now.getFullYear(), now.getMonth(), i + 1);
+                        const targetDate = new Date(todayYear, todayMonth, i + 1);
                         const targetDow  = targetDate.getDay();
                         for (let d = todayIdx; d >= 0 && dowCount < 2; d--) {
-                            const candidateDate = new Date(now.getFullYear(), now.getMonth(), d + 1);
+                            const candidateDate = new Date(todayYear, todayMonth, d + 1);
                             if (candidateDate.getDay() === targetDow && safeSalesData[d] > 0) {
                                 dowSum += safeSalesData[d];
                                 dowCount++;
                             }
                         }
                     }
+                    projData[i] = dowCount > 0 ? dowSum / dowCount
+                        : ((hasStoredForecast && storedForecast[i] > 0) ? storedForecast[i] : averageDaily);
                     projData[i] = dowCount > 0 ? dowSum / dowCount
                         : ((hasStoredForecast && storedForecast[i] > 0) ? storedForecast[i] : averageDaily);
                 }

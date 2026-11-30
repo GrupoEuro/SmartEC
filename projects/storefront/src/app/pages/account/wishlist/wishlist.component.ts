@@ -32,7 +32,7 @@ import { CartService } from '../../../core/services/cart.service';
             </div>
             <h3>{{ 'ACCOUNT.WISHLIST.EMPTY_TITLE' | translate }}</h3>
             <p>{{ 'ACCOUNT.WISHLIST.EMPTY_MSG' | translate }}</p>
-            <a routerLink="/catalog" class="btn-browse">
+            <a routerLink="/comprar" class="btn-browse">
                 {{ 'ACCOUNT.WISHLIST.BROWSE_CATALOG' | translate }}
             </a>
         </div>
@@ -53,7 +53,7 @@ import { CartService } from '../../../core/services/cart.service';
                     <!-- Product Image -->
                     <a [routerLink]="['/product', item.product.slug]" class="wish-img-link">
                         <img
-                            [src]="item.product.images?.main || 'assets/images/euro-logo-new.png'"
+                            [src]="item.product.images?.main || 'assets/images/euro-logo-new.webp'"
                             [alt]="item.product.name.es || item.product.name.en"
                             class="wish-img"
                             loading="lazy"

@@ -13,7 +13,7 @@ interface StatItem {
     description?: string;
 }
 
-type PerspectiveId = 'all' | 'storefront' | 'commerce' | 'logistics' | 'operations';
+type PerspectiveId = 'all' | 'storefront' | 'commerce' | 'marketing' | 'logistics' | 'operations';
 
 interface PerspectiveDef {
     id: PerspectiveId;
@@ -114,7 +114,7 @@ interface DomainGroup {
         </div>
         
         <div class="diagram-wrapper">
-            <svg width="100%" height="800" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 800">
+            <svg width="100%" height="1060" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 1060">
                 <defs>
                     <marker id="arrow" markerWidth="10" markerHeight="10" refX="28" refY="3" orient="auto" markerUnits="strokeWidth">
                         <path d="M0,0 L0,6 L9,3 z" fill="#475569" />
@@ -143,8 +143,12 @@ interface DomainGroup {
                 <text x="40" y="385" fill="#f97316" opacity="0.5" font-size="10" font-weight="bold">LOGISTICS & INVENTORY</text>
 
                 <!-- System Zone -->
-                <rect x="20" y="620" width="1160" height="150" rx="10" fill="rgba(148, 163, 184, 0.03)" stroke="rgba(148, 163, 184, 0.1)" stroke-dasharray="5,5" />
+                <rect x="20" y="620" width="1160" height="220" rx="10" fill="rgba(148, 163, 184, 0.03)" stroke="rgba(148, 163, 184, 0.1)" stroke-dasharray="5,5" />
                 <text x="40" y="645" fill="#94a3b8" opacity="0.5" font-size="10" font-weight="bold">SYSTEM & OPS</text>
+
+                <!-- Marketing Zone -->
+                <rect x="20" y="860" width="1160" height="190" rx="10" fill="rgba(236, 72, 153, 0.03)" stroke="rgba(236, 72, 153, 0.12)" stroke-dasharray="5,5" />
+                <text x="40" y="885" fill="#ec4899" opacity="0.6" font-size="10" font-weight="bold">MARKETING & GROWTH TELEMETRY</text>
 
                 <!-- Links (Edges) -->
                 <g *ngFor="let link of links">
@@ -188,6 +192,7 @@ interface DomainGroup {
             <div class="legend">
                 <div class="legend-item"><span class="dot blue"></span> Storefront</div>
                 <div class="legend-item"><span class="dot green"></span> E-Commerce</div>
+                <div class="legend-item"><span class="dot" style="background:#ec4899"></span> Marketing</div>
                 <div class="legend-item"><span class="dot orange"></span> Logistics</div>
                 <div class="legend-item"><span class="dot slate"></span> System</div>
                 <div class="divider"></div>
@@ -218,6 +223,11 @@ export class DatabaseOutlookComponent implements OnInit {
             id: 'commerce', label: 'Commerce', icon: 'credit-card',
             core: ['orders', 'customers', 'users', 'expenses', 'coupons', 'notifications', 'inbound'],
             deps: ['products', 'ledger', 'assignments'] // What did they buy? Cost basis? Who packed it?
+        },
+        {
+            id: 'marketing', label: 'Marketing', icon: 'trending-up',
+            core: ['campaigns', 'coupons', 'qrScans', 'sessionEvents', 'cartSnapshots', 'whatsappClicks', 'adSpendDaily', 'webChatConversations'],
+            deps: ['orders', 'customers', 'products']
         },
         {
             id: 'logistics', label: 'Logistics', icon: 'box',
@@ -271,6 +281,15 @@ export class DatabaseOutlookComponent implements OnInit {
         { id: 'config', label: 'Global Config', x: 1050, y: 700, type: 'sys', highlight: false },
         { id: 'priorities', label: 'Order Priorities', x: 850, y: 780, type: 'sys', highlight: false },
         { id: 'scale_markers', label: 'Scale Markers', x: 1050, y: 740, type: 'logistics', highlight: false },
+
+        // --- 5. MARKETING & GROWTH (Pink) ---
+        { id: 'campaigns', label: 'Campaigns', x: 50, y: 900, type: 'mkt', highlight: true },
+        { id: 'qrScans', label: 'QR Scans', x: 250, y: 900, type: 'mkt', highlight: false },
+        { id: 'sessionEvents', label: 'Session Events', x: 450, y: 900, type: 'mkt', highlight: true },
+        { id: 'cartSnapshots', label: 'Cart Snapshots', x: 650, y: 900, type: 'mkt', highlight: true },
+        { id: 'whatsappClicks', label: 'WhatsApp Clicks', x: 850, y: 900, type: 'mkt', highlight: false },
+        { id: 'adSpendDaily', label: 'Ad Spend Daily', x: 1050, y: 900, type: 'mkt', highlight: false },
+        { id: 'webChatConversations', label: 'AI Web Chat', x: 450, y: 980, type: 'mkt', highlight: false },
     ];
 
     links = [
@@ -307,6 +326,15 @@ export class DatabaseOutlookComponent implements OnInit {
         { source: 'staff', target: 'approvals', type: 'strong' },
         { source: 'approvals', target: 'orders', type: 'weak' },
         { source: 'staff', target: 'logs', type: 'weak' },
+
+        // Marketing & Growth
+        { source: 'campaigns', target: 'coupons', type: 'weak' },
+        { source: 'campaigns', target: 'adSpendDaily', type: 'strong' },
+        { source: 'coupons', target: 'qrScans', type: 'strong' },
+        { source: 'sessionEvents', target: 'cartSnapshots', type: 'weak' },
+        { source: 'sessionEvents', target: 'whatsappClicks', type: 'weak' },
+        { source: 'cartSnapshots', target: 'orders', type: 'weak' },
+        { source: 'webChatConversations', target: 'orders', type: 'weak' },
     ];
 
     groups = signal<DomainGroup[]>([
@@ -343,6 +371,22 @@ export class DatabaseOutlookComponent implements OnInit {
             ]
         },
         {
+            id: 'marketing',
+            title: 'Marketing & Growth',
+            description: 'Full-funnel telemetry, attribution, QR scans, cart recovery, and ad spend.',
+            color: 'rose',
+            isExpanded: true,
+            items: [
+                { name: 'Campaigns', count: null, color: 'rose', icon: 'megaphone', collection: 'campaigns', description: 'Marketing campaigns & budgets' },
+                { name: 'Session Events', count: null, color: 'rose', icon: 'activity', collection: 'sessionEvents', description: 'Storefront funnel & search telemetry' },
+                { name: 'Cart Snapshots', count: null, color: 'amber', icon: 'shopping-cart', collection: 'cartSnapshots', description: 'Live & abandoned shopping carts' },
+                { name: 'WhatsApp Clicks', count: null, color: 'emerald', icon: 'message-circle', collection: 'whatsappClicks', description: 'Floating button click attribution' },
+                { name: 'QR Scans', count: null, color: 'violet', icon: 'maximize', collection: 'qrScans', description: 'Physical QR poster/sticker scans' },
+                { name: 'Ad Spend Daily', count: null, color: 'blue', icon: 'dollar-sign', collection: 'adSpendDaily', description: 'Daily ad spend for ROAS calculation' },
+                { name: 'AI Web Chat', count: null, color: 'cyan', icon: 'cpu', collection: 'webChatConversations', description: 'Storefront AI assistant threads' },
+            ]
+        },
+        {
             id: 'logistics',
             title: 'Warehouse & Inventory',
             description: 'Physical warehouse constraints, bins, and stock ledger.',
@@ -374,7 +418,7 @@ export class DatabaseOutlookComponent implements OnInit {
                 { name: 'Priorities', count: null, color: 'teal', icon: 'list', collection: 'orderPriorities' },
                 { name: 'Approvals', count: null, color: 'violet', icon: 'check-circle', collection: 'approvals' },
                 { name: 'Admin Logs', count: null, color: 'slate', icon: 'activity', collection: 'admin_logs' },
-                { name: 'Global Config', count: null, color: 'slate', icon: 'settings', collection: 'full_settings' },
+                { name: 'Global Config', count: null, color: 'slate', icon: 'settings', collection: 'config', description: 'config/website settings & WhatsApp templates' },
                 { name: 'Backlog', count: null, color: 'slate', icon: 'list', collection: 'project_backlog' },
             ]
         }
@@ -423,6 +467,7 @@ export class DatabaseOutlookComponent implements OnInit {
         switch (id) {
             case 'storefront': return 'shopping-bag';
             case 'commerce': return 'credit-card';
+            case 'marketing': return 'trending-up';
             case 'logistics': return 'box';
             case 'operations': return 'settings';
             default: return 'database';
@@ -433,6 +478,7 @@ export class DatabaseOutlookComponent implements OnInit {
         switch (id) {
             case 'storefront': return 'Products are the core entity. Categories and Brands allow filtering. Pricing Rules apply dynamic discounts on top of base Price.';
             case 'commerce': return 'Expenses are tracked here for P&L analysis. Orders drive revenue, while Expenses drive costs.';
+            case 'marketing': return 'sessionEvents, cartSnapshots, whatsappClicks, and qrScans power full-funnel attribution, tire size demand matrices, and abandoned cart recovery.';
             case 'logistics': return 'The Inventory Ledger is capable of rebuilding the state of any Bin at any point in time. Balances are just a cached projection.';
             case 'operations': return 'Allocations (Order Assignments) link Staff to Orders for picking/packing. Staff Profiles allow granular access control.';
             default: return 'Keep collections small and focused.';
@@ -487,8 +533,10 @@ export class DatabaseOutlookComponent implements OnInit {
 
     getNodeColor(type: string): string {
         switch (type) {
-            case 'storefront': return '#3b82f6'; // Blue
+            case 'storefront':
+            case 'store': return '#3b82f6'; // Blue
             case 'ecom': return '#10b981'; // Green
+            case 'mkt': return '#ec4899'; // Pink
             case 'logistics': return '#f97316'; // Orange
             case 'sys': return '#94a3b8'; // Slate
             default: return '#cbd5e1';

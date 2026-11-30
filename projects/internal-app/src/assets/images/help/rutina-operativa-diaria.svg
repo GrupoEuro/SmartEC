@@ -1,0 +1,86 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 320" width="100%" height="100%">
+  <defs>
+    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0f172a" />
+      <stop offset="100%" stop-color="#1e293b" />
+    </linearGradient>
+    <linearGradient id="cardGrad1" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#1e3a8a" stop-opacity="0.4" />
+      <stop offset="100%" stop-color="#0f172a" stop-opacity="0.8" />
+    </linearGradient>
+    <linearGradient id="cardGrad2" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#0f766e" stop-opacity="0.4" />
+      <stop offset="100%" stop-color="#0f172a" stop-opacity="0.8" />
+    </linearGradient>
+    <linearGradient id="cardGrad3" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#7c3aed" stop-opacity="0.4" />
+      <stop offset="100%" stop-color="#0f172a" stop-opacity="0.8" />
+    </linearGradient>
+  </defs>
+
+  <!-- Background Canvas -->
+  <rect width="900" height="320" rx="16" fill="url(#bgGrad)" stroke="#334155" stroke-width="1.5" />
+
+  <!-- Header Banner -->
+  <text x="40" y="42" fill="#38bdf8" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-weight="700" font-size="12" letter-spacing="1.5">CIRCUITO DIARIO DE OPERACIONES • GRUPO EURO</text>
+  <text x="40" y="68" fill="#f8fafc" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-weight="800" font-size="20">Checklist Secuencial del Turno de Almacén y Ventas</text>
+
+  <!-- Block 1: Mañana -->
+  <g transform="translate(40, 95)">
+    <rect width="250" height="195" rx="12" fill="url(#cardGrad1)" stroke="#3b82f6" stroke-width="1.5" />
+    <circle cx="28" cy="30" r="14" fill="#2563eb" />
+    <text x="28" y="35" fill="#fff" font-family="sans-serif" font-size="12" font-weight="bold" text-anchor="middle">1</text>
+    <text x="52" y="27" fill="#60a5fa" font-family="sans-serif" font-size="11" font-weight="700">08:30 - 10:30 HRS</text>
+    <text x="52" y="42" fill="#f8fafc" font-family="sans-serif" font-size="14" font-weight="700">Arranque y Picking</text>
+    
+    <line x1="20" y1="62" x2="230" y2="62" stroke="#334155" stroke-width="1" />
+    
+    <text x="20" y="85" fill="#cbd5e1" font-family="sans-serif" font-size="11">• Revisar campana de alertas</text>
+    <text x="20" y="105" fill="#cbd5e1" font-family="sans-serif" font-size="11">• Atender WhatsApp y MeLi</text>
+    <text x="20" y="125" fill="#cbd5e1" font-family="sans-serif" font-size="11">• Imprimir listas de surtido</text>
+    <text x="20" y="145" fill="#cbd5e1" font-family="sans-serif" font-size="11">• Recolección física en racks</text>
+    <text x="20" y="165" fill="#cbd5e1" font-family="sans-serif" font-size="11">• Verificación de códigos DOT</text>
+  </g>
+
+  <!-- Arrow 1 -> 2 -->
+  <path d="M 302 192 L 318 192" stroke="#38bdf8" stroke-width="2" stroke-dasharray="4" />
+  <polygon points="318,188 326,192 318,196" fill="#38bdf8" />
+
+  <!-- Block 2: Mediodía -->
+  <g transform="translate(325, 95)">
+    <rect width="250" height="195" rx="12" fill="url(#cardGrad2)" stroke="#14b8a6" stroke-width="1.5" />
+    <circle cx="28" cy="30" r="14" fill="#0d9488" />
+    <text x="28" y="35" fill="#fff" font-family="sans-serif" font-size="12" font-weight="bold" text-anchor="middle">2</text>
+    <text x="52" y="27" fill="#2dd4bf" font-family="sans-serif" font-size="11" font-weight="700">11:00 - 14:00 HRS</text>
+    <text x="52" y="42" fill="#f8fafc" font-family="sans-serif" font-size="14" font-weight="700">Empaque y Guías</text>
+    
+    <line x1="20" y1="62" x2="230" y2="62" stroke="#334155" stroke-width="1" />
+    
+    <text x="20" y="85" fill="#cbd5e1" font-family="sans-serif" font-size="11">• Flejado en pares de llantas</text>
+    <text x="20" y="105" fill="#cbd5e1" font-family="sans-serif" font-size="11">• Cinta de seguridad Grupo Euro</text>
+    <text x="20" y="125" fill="#cbd5e1" font-family="sans-serif" font-size="11">• Generar guía en Skydropx</text>
+    <text x="20" y="145" fill="#cbd5e1" font-family="sans-serif" font-size="11">• Adherir etiqueta térmica 4x6</text>
+    <text x="20" y="165" fill="#cbd5e1" font-family="sans-serif" font-size="11">• Timbrado fiscal CFDI 4.0</text>
+  </g>
+
+  <!-- Arrow 2 -> 3 -->
+  <path d="M 587 192 L 603 192" stroke="#14b8a6" stroke-width="2" stroke-dasharray="4" />
+  <polygon points="603,188 611,192 603,196" fill="#14b8a6" />
+
+  <!-- Block 3: Tarde -->
+  <g transform="translate(610, 95)">
+    <rect width="250" height="195" rx="12" fill="url(#cardGrad3)" stroke="#a855f7" stroke-width="1.5" />
+    <circle cx="28" cy="30" r="14" fill="#9333ea" />
+    <text x="28" y="35" fill="#fff" font-family="sans-serif" font-size="12" font-weight="bold" text-anchor="middle">3</text>
+    <text x="52" y="27" fill="#c084fc" font-family="sans-serif" font-size="11" font-weight="700">15:00 - 18:30 HRS</text>
+    <text x="52" y="42" fill="#f8fafc" font-family="sans-serif" font-size="14" font-weight="700">Despacho y Cierre</text>
+    
+    <line x1="20" y1="62" x2="230" y2="62" stroke="#334155" stroke-width="1" />
+    
+    <text x="20" y="85" fill="#cbd5e1" font-family="sans-serif" font-size="11">• Entrega a FedEx / Estafeta</text>
+    <text x="20" y="105" fill="#cbd5e1" font-family="sans-serif" font-size="11">• Confirmar estatus SHIPPED</text>
+    <text x="20" y="125" fill="#cbd5e1" font-family="sans-serif" font-size="11">• Recepción y Kardex (GRN)</text>
+    <text x="20" y="145" fill="#cbd5e1" font-family="sans-serif" font-size="11">• Monitoreo de stock crítico</text>
+    <text x="20" y="165" fill="#cbd5e1" font-family="sans-serif" font-size="11">• Cierre contable del día</text>
+  </g>
+</svg>

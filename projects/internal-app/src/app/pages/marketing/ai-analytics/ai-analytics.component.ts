@@ -1,10 +1,12 @@
 import { Component, OnInit, inject, signal, computed } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { RouterModule } from '@angular/router';
+import { TranslateModule } from '@ngx-translate/core';
 import {
     Firestore, collection, query, where,
     orderBy, getDocs, Timestamp, limit,
 } from '@angular/fire/firestore';
+import { isRevenueOrder } from '../../../core/models/order.model';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -39,6 +41,9 @@ export interface AiSession {
     // meta
     timestamp:    Date;
     converted:    boolean;
+    hasCart?:     boolean;
+    cartValue?:   number;
+    hasOrder?:    boolean;
 }
 
 interface DayBucket {
@@ -120,7 +125,7 @@ function detectAiFromUtm(utm: any): string | undefined {
 @Component({
     selector: 'app-ai-analytics',
     standalone: true,
-    imports: [CommonModule, RouterModule],
+    imports: [CommonModule, RouterModule, TranslateModule],
     templateUrl: './ai-analytics.component.html',
     styleUrls: ['./ai-analytics.component.css'],
 })
@@ -133,10 +138,14 @@ export class AiAnalyticsComponent implements OnInit {
     timeframe   = signal<AiTimeframe>('MTD');
 
     // KPI signals
-    totalSessions  = signal(0);
+    totalSessions   = signal(0);
     totalStorefront = signal(0);  // all session_starts in period (for % calc)
     conversionCount = signal(0);
-    topSource      = signal('—');
+    aiCartCount     = signal(0);
+    aiCartValue     = signal(0);
+    aiOrderCount    = signal(0);
+    aiRevenue       = signal(0);
+    topSource       = signal('—');
 
     // Chart data
     days       = signal<DayBucket[]>([]);
@@ -185,10 +194,10 @@ export class AiAnalyticsComponent implements OnInit {
         return rows.filter(r => r.count > 0).map(r => r.source);
     });
 
-    readonly timeframes: { value: AiTimeframe; label: string }[] = [
-        { value: 'MTD',        label: 'This Month' },
-        { value: 'PAST_MONTH', label: 'Last Month' },
-        { value: 'YTD',        label: 'Year to Date' },
+    readonly timeframes: { value: AiTimeframe; labelKey: string }[] = [
+        { value: 'MTD',        labelKey: 'MARKETING.AI_ANALYTICS.TF.MTD' },
+        { value: 'PAST_MONTH', labelKey: 'MARKETING.AI_ANALYTICS.TF.PAST_MONTH' },
+        { value: 'YTD',        labelKey: 'MARKETING.AI_ANALYTICS.TF.YTD' },
     ];
 
     ngOnInit() { this.load(); }
@@ -239,57 +248,51 @@ export class AiAnalyticsComponent implements OnInit {
         const prevToTs   = Timestamp.fromDate(prevTo);
 
         try {
-            const [curSnap, prevSnap, idSnap, curAiSnap, prevAiSnap] = await Promise.all([
-                // Current period session_starts (legacy + new with aiSource)
+            const emptySnap = { docs: [] as any[] };
+            const [curEventsSnap, prevEventsSnap, cartSnap, orderSnap] = await Promise.all([
+                // Current period sessionEvents — single-field timestamp index (no composite index required)
                 getDocs(query(
                     collection(this.fs, 'sessionEvents'),
-                    where('event', '==', 'session_start'),
                     where('timestamp', '>=', fromTs),
                     where('timestamp', '<=', toTs),
                     orderBy('timestamp', 'desc'),
-                    limit(2000),
-                )),
-                // Prev period session_starts (for deltas)
+                    limit(1000),
+                )).catch(() => emptySnap),
+                // Prev period sessionEvents (for deltas)
                 getDocs(query(
                     collection(this.fs, 'sessionEvents'),
-                    where('event', '==', 'session_start'),
                     where('timestamp', '>=', prevFromTs),
                     where('timestamp', '<=', prevToTs),
                     orderBy('timestamp', 'desc'),
-                    limit(2000),
-                )),
-                // user_identified events in current period (for conversion)
+                    limit(1000),
+                )).catch(() => emptySnap),
+                // Cart snapshots in period (for AI cart adds)
                 getDocs(query(
-                    collection(this.fs, 'sessionEvents'),
-                    where('event', '==', 'user_identified'),
-                    where('timestamp', '>=', fromTs),
-                    where('timestamp', '<=', toTs),
-                    orderBy('timestamp', 'desc'),
-                    limit(2000),
-                )),
-                // Current period ai_visit events (new — catches returning visitors + ChatGPT UTM)
+                    collection(this.fs, 'cartSnapshots'),
+                    where('createdAt', '>=', fromTs),
+                    where('createdAt', '<=', toTs),
+                    orderBy('createdAt', 'desc'),
+                    limit(800),
+                )).catch(() => emptySnap),
+                // Orders in period (for AI attributed revenue)
                 getDocs(query(
-                    collection(this.fs, 'sessionEvents'),
-                    where('event', '==', 'ai_visit'),
-                    where('timestamp', '>=', fromTs),
-                    where('timestamp', '<=', toTs),
-                    orderBy('timestamp', 'desc'),
-                    limit(2000),
-                )),
-                // Prev period ai_visit events (for deltas)
-                getDocs(query(
-                    collection(this.fs, 'sessionEvents'),
-                    where('event', '==', 'ai_visit'),
-                    where('timestamp', '>=', prevFromTs),
-                    where('timestamp', '<=', prevToTs),
-                    orderBy('timestamp', 'desc'),
-                    limit(2000),
-                )),
+                    collection(this.fs, 'orders'),
+                    where('createdAt', '>=', fromTs),
+                    where('createdAt', '<=', toTs),
+                    orderBy('createdAt', 'desc'),
+                    limit(800),
+                )).catch(() => emptySnap),
             ]);
+
+            const curSnapDocs   = curEventsSnap.docs.filter((d: any) => d.data()?.event === 'session_start');
+            const idSnapDocs    = curEventsSnap.docs.filter((d: any) => d.data()?.event === 'user_identified');
+            const curAiSnapDocs = curEventsSnap.docs.filter((d: any) => d.data()?.event === 'ai_visit');
+            const prevSnapDocs   = prevEventsSnap.docs.filter((d: any) => d.data()?.event === 'session_start');
+            const prevAiSnapDocs = prevEventsSnap.docs.filter((d: any) => d.data()?.event === 'ai_visit');
 
             // Build set of sessionIds that converted
             const convertedSessions = new Set<string>();
-            for (const doc of idSnap.docs) {
+            for (const doc of idSnapDocs) {
                 const d = doc.data() as any;
                 if (d.sessionId) convertedSessions.add(d.sessionId);
             }
@@ -297,6 +300,7 @@ export class AiAnalyticsComponent implements OnInit {
             // ── Process current period ──────────────────────────────────────────
             // Build unified session map: ai_visit takes precedence over session_start
             let storeFrontTotal = 0;
+            const storefrontSessIds = new Set<string>();
             const aiDocs: AiSession[] = [];
             const sourceMap        = new Map<string, number>();
             const landingMap       = new Map<string, { count: number; sources: Set<string> }>();
@@ -308,26 +312,73 @@ export class AiAnalyticsComponent implements OnInit {
             const sessionDocMap = new Map<string, { d: any; ts: Date; isAiVisit: boolean }>();
 
             // Pass 1: session_starts (legacy — lower priority)
-            for (const snap of curSnap.docs) {
+            for (const snap of curSnapDocs) {
                 const d = snap.data() as any;
                 storeFrontTotal++;
+                if (d.sessionId) storefrontSessIds.add(d.sessionId);
                 const src = (d.attribution?.aiSource as string | undefined)
                     ?? detectAiFromUtm(d.attribution?.utm);
                 if (!src) continue;
                 const sessionId = d.sessionId ?? snap.id;
-                const ts = (d.timestamp as Timestamp).toDate();
+                const ts = d.timestamp?.toDate ? d.timestamp.toDate() : new Date();
                 if (!sessionDocMap.has(sessionId)) {
                     sessionDocMap.set(sessionId, { d, ts, isAiVisit: false });
                 }
             }
 
             // Pass 2: ai_visit events (new — override session_start for same sessionId)
-            for (const snap of curAiSnap.docs) {
+            for (const snap of curAiSnapDocs) {
                 const d = snap.data() as any;
                 const sessionId = d.sessionId ?? snap.id;
-                const ts = (d.timestamp as Timestamp).toDate();
+                if (d.sessionId) storefrontSessIds.add(d.sessionId);
+                const ts = d.timestamp?.toDate ? d.timestamp.toDate() : new Date();
                 sessionDocMap.set(sessionId, { d, ts, isAiVisit: true });
             }
+
+            // Pass 3: Fallback — also extract storefront sessions & AI attribution from cartSnapshots & orders
+            for (const snap of cartSnap.docs) {
+                const d = snap.data() as any;
+                if (d.sessionId) storefrontSessIds.add(d.sessionId);
+                const refDom = (d.attribution?.referrerDomain ?? '').toLowerCase();
+                const src = (d.attribution?.aiSource as string | undefined)
+                    ?? detectAiFromUtm(d.attribution?.utm)
+                    ?? UTM_AI_DOMAIN_MAP[refDom];
+                if (!src) continue;
+                const sessionId = d.sessionId ?? snap.id;
+                const ts = d.createdAt?.toDate ? d.createdAt.toDate() : new Date();
+                if (!sessionDocMap.has(sessionId)) {
+                    sessionDocMap.set(sessionId, {
+                        d: { ...d, attribution: { ...d.attribution, aiSource: src } },
+                        ts,
+                        isAiVisit: false,
+                    });
+                }
+            }
+
+            for (const snap of orderSnap.docs) {
+                const d = snap.data() as any;
+                if (!isRevenueOrder(d.status)) continue;
+                const sid = d.sessionId || d.attribution?.sessionId || snap.id;
+                if (!d.sourceChannel || d.sourceChannel === 'storefront') {
+                    storefrontSessIds.add(sid);
+                }
+                const refDom = (d.attribution?.referrerDomain ?? '').toLowerCase();
+                const src = (d.attribution?.aiSource as string | undefined)
+                    ?? detectAiFromUtm(d.attribution?.utm)
+                    ?? UTM_AI_DOMAIN_MAP[refDom];
+                if (!src) continue;
+                const ts = d.createdAt?.toDate ? d.createdAt.toDate() : (d.createdAt instanceof Date ? d.createdAt : new Date());
+                convertedSessions.add(sid);
+                if (!sessionDocMap.has(sid)) {
+                    sessionDocMap.set(sid, {
+                        d: { ...d, attribution: { ...d.attribution, aiSource: src } },
+                        ts,
+                        isAiVisit: false,
+                    });
+                }
+            }
+
+            storeFrontTotal = Math.max(storeFrontTotal, storefrontSessIds.size);
 
             // ── Process unified map ────────────────────────────────────────────────
             for (const [sessionId, { d, ts, isAiVisit }] of sessionDocMap) {
@@ -390,14 +441,14 @@ export class AiAnalyticsComponent implements OnInit {
             // ── Process prev period for deltas (session_starts + ai_visits) ──────────────────
             const prevSourceMap = new Map<string, number>();
             const prevSeen = new Set<string>();
-            for (const snap of prevSnap.docs) {
+            for (const snap of prevSnapDocs) {
                 const d = snap.data() as any;
                 const src = (d.attribution?.aiSource as string | undefined)
                     ?? detectAiFromUtm(d.attribution?.utm);
                 const sid = d.sessionId ?? snap.id;
                 if (src && !prevSeen.has(sid)) { prevSeen.add(sid); prevSourceMap.set(src, (prevSourceMap.get(src) ?? 0) + 1); }
             }
-            for (const snap of prevAiSnap.docs) {
+            for (const snap of prevAiSnapDocs) {
                 const d = snap.data() as any;
                 const src = d.aiSource as string;
                 const sid = d.sessionId ?? snap.id;
@@ -460,13 +511,61 @@ export class AiAnalyticsComponent implements OnInit {
             // ── Top source ─────────────────────────────────────────────────────
             const topSrc = sRows[0]?.source ?? '—';
 
-            // ── Conversions ────────────────────────────────────────────────────
-            const convCount = aiDocs.filter(s => s.converted).length;
+            // ── Conversions & Cart / Order Attribution ─────────────────────────
+            const aiSessionIdSet = new Set(aiDocs.map(a => a.sessionId));
+            const aiCartSessionVal = new Map<string, number>();
+
+            for (const doc of cartSnap.docs) {
+                const d = doc.data() as any;
+                const sid = d.sessionId;
+                const isAiAttr = !!(d.attribution?.aiSource || detectAiFromUtm(d.attribution?.utm) || UTM_AI_DOMAIN_MAP[(d.attribution?.referrerDomain ?? '').toLowerCase()]);
+                if ((sid && aiSessionIdSet.has(sid)) || isAiAttr) {
+                    if (sid) {
+                        const prevVal = aiCartSessionVal.get(sid) ?? 0;
+                        aiCartSessionVal.set(sid, Math.max(prevVal, Number(d.cartValue ?? 0)));
+                    }
+                }
+            }
+
+            let aiOrdCount = 0;
+            let aiOrdRev   = 0;
+            const aiOrderSessionSet = new Set<string>();
+            for (const doc of orderSnap.docs) {
+                const d = doc.data() as any;
+                if (!isRevenueOrder(d.status)) continue;
+                const sid = d.sessionId || d.attribution?.sessionId;
+                const refDom = (d.attribution?.referrerDomain ?? '').toLowerCase();
+                const isAiAttr = !!(d.attribution?.aiSource || detectAiFromUtm(d.attribution?.utm) || UTM_AI_DOMAIN_MAP[refDom]);
+                if ((sid && aiSessionIdSet.has(sid)) || isAiAttr) {
+                    aiOrdCount++;
+                    aiOrdRev += Number(d.total ?? d.totalAmount ?? 0);
+                    if (sid) aiOrderSessionSet.add(sid);
+                }
+            }
+
+            for (const s of aiDocs) {
+                if (aiCartSessionVal.has(s.sessionId)) {
+                    s.hasCart   = true;
+                    s.cartValue = aiCartSessionVal.get(s.sessionId) ?? 0;
+                }
+                if (aiOrderSessionSet.has(s.sessionId)) {
+                    s.hasOrder  = true;
+                    s.converted = true;
+                }
+            }
+
+            const convCount   = aiDocs.filter(s => s.converted).length;
+            const cartCount   = aiCartSessionVal.size;
+            const cartValTotal = [...aiCartSessionVal.values()].reduce((sum, v) => sum + v, 0);
 
             // ── Commit ─────────────────────────────────────────────────────────
             this.totalStorefront.set(storeFrontTotal);
             this.totalSessions.set(aiTotal);
             this.conversionCount.set(convCount);
+            this.aiCartCount.set(cartCount);
+            this.aiCartValue.set(cartValTotal);
+            this.aiOrderCount.set(aiOrdCount);
+            this.aiRevenue.set(aiOrdRev);
             this.topSource.set(topSrc);
             this.sourceRows.set(sRows);
             this.days.set(sortedDays);

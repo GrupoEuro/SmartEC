@@ -22,7 +22,12 @@
             "tsConfig": "projects/internal-app/tsconfig.app.json",
             "assets": [
               "projects/internal-app/src/favicon.ico",
-              "projects/internal-app/src/assets"
+              "projects/internal-app/src/assets",
+              {
+                "glob": "**/*",
+                "input": "node_modules/ngx-extended-pdf-viewer/assets",
+                "output": "/assets/pdfjs"
+              }
             ],
             "styles": [
               "node_modules/ag-grid-community/styles/ag-theme-alpine.css",
@@ -226,8 +231,8 @@
                 },
                 {
                   "type": "anyComponentStyle",
-                  "maximumWarning": "10kb",
-                  "maximumError": "20kb"
+                  "maximumWarning": "20kb",
+                  "maximumError": "40kb"
                 }
               ],
               "outputHashing": "all",

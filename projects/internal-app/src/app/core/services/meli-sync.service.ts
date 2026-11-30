@@ -8,6 +8,14 @@ import { MeliItem, MeliSyncResult } from '../models/meli-item.model';
 import { ProductService } from './product.service';
 import { firstValueFrom, from, Observable } from 'rxjs';
 
+export interface MeliLabelResponse {
+    success: boolean;
+    format: 'pdf' | 'zpl2';
+    pdfBase64?: string;
+    zplText?: string;
+    fromCache?: boolean;
+}
+
 @Injectable({
     providedIn: 'root'
 })
@@ -138,18 +146,35 @@ export class MeliSyncService {
     }
 
     /**
-     * Call the meliGetShippingLabel Cloud Function and return a base64-encoded PDF.
-     * Used for MeLi Classic (merchant-fulfilled) orders.
+     * Call the meliGetShippingLabel Cloud Function for single or bulk shipping IDs.
+     * Supports PDF (base64) and ZPL2 (raw text) formats.
      */
-    getShippingLabel(shippingId: string): Observable<{ pdfBase64: string }> {
-        const fn = httpsCallable<{ shippingId: string }, { success: boolean; pdfBase64: string }>(
+    getShippingLabel(shippingIdOrIds: string | string[], responseType: 'pdf' | 'zpl2' = 'pdf'): Observable<MeliLabelResponse> {
+        const shippingIds = Array.isArray(shippingIdOrIds) ? shippingIdOrIds : [shippingIdOrIds];
+        const primaryShippingId = shippingIds[0] || '';
+        const fn = httpsCallable<{ shippingId: string; shippingIds: string[]; responseType: string }, MeliLabelResponse>(
             this.functions,
             'meliGetShippingLabel'
         );
         return from(
-            fn({ shippingId }).then(result => ({ pdfBase64: result.data.pdfBase64 }))
+            fn({ shippingId: primaryShippingId, shippingIds, responseType }).then(result => result.data)
         );
     }
+
+    /**
+     * Render ZPL2 code to a PNG image via the meliRenderZplPreview Cloud Function,
+     * which proxies to Labelary server-side (avoids browser CSP/CORS limits).
+     * Returns base64 PNG string.
+     */
+    async renderZplPreview(zplText: string): Promise<string> {
+        const fn = httpsCallable<{ zplText: string }, { success: boolean; base64Png: string }>(
+            this.functions,
+            'meliRenderZplPreview'
+        );
+        const result = await fn({ zplText });
+        return result.data.base64Png;
+    }
+
 
     /**
      * Internal acknowledge: stamps acknowledgedAt/By on the Firestore order doc
@@ -166,13 +191,23 @@ export class MeliSyncService {
 
     /**
      * Stamp labelDownloadedAt on the order document when staff downloads the MeLi label.
-     * Called from the UI after a successful label PDF fetch.
+     * Also appends an OrderStatusEvent to statusHistory[] so the activity timeline
+     * shows exactly when and who accessed the label from the internal app.
+     * Called from the UI after a successful label PDF/ZPL fetch.
      */
     async stampLabelDownloaded(orderId: string, staffUid: string): Promise<void> {
         const orderRef = doc(this.firestore, 'orders', orderId);
+        const event = {
+            ts: Timestamp.now(),
+            source: 'internal_app',
+            topic: 'label_download',
+            note: 'Etiqueta de envío descargada desde la app interna',
+            actor: staffUid,
+        };
         await updateDoc(orderRef, {
             labelDownloadedAt: Timestamp.now(),
             labelDownloadedBy: staffUid,
+            statusHistory: arrayUnion(event),
         });
     }
 }

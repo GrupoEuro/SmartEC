@@ -81,18 +81,18 @@
 
         <!-- Sidebar footer: user info + logout -->
         <div class="mh-sidebar-footer">
-            @if (user$ | async; as user) {
-                <div class="mh-user-row" [title]="(userProfile$ | async)?.displayName || user.email || ''">
+            @if ((userProfile$ | async) || authService.currentProfile(); as profile) {
+                <div class="mh-user-row" [title]="profile.displayName || authService.currentUser()?.email || profile.email || ''">
                     <div class="mh-avatar-sm">
-                        @if (user.photoURL) {
-                            <img [src]="user.photoURL" [alt]="user.displayName || ''">
+                        @if (profile.photoURL || authService.currentUser()?.photoURL) {
+                            <img [src]="profile.photoURL || authService.currentUser()?.photoURL" [alt]="profile.displayName || ''">
                         } @else {
                             <app-icon name="user" [size]="16"></app-icon>
                         }
                     </div>
                     <div class="mh-user-info" [class.hidden]="isSidebarCollapsed()">
-                        <span class="mh-user-name">{{ (userProfile$ | async)?.displayName || user.displayName || 'User' }}</span>
-                        <span class="mh-user-email">{{ user.email }}</span>
+                        <span class="mh-user-name">{{ profile.displayName || authService.currentUser()?.displayName || 'Admin' }}</span>
+                        <span class="mh-user-email">{{ profile.email || authService.currentUser()?.email }}</span>
                     </div>
                 </div>
             }
@@ -111,6 +111,25 @@
             <div class="mh-topbar-spacer"></div>
 
             <div class="mh-topbar-actions">
+                <!-- Quick Hub Switcher -->
+                <nav class="mh-hub-switcher" aria-label="Cambiar de Hub">
+                    <a routerLink="/operations/dashboard" class="mh-hub-pill" title="Ir a Operaciones">
+                        <app-icon name="package" [size]="13"></app-icon>
+                        <span>Operaciones</span>
+                    </a>
+                    <a routerLink="/customer-care/inbox" class="mh-hub-pill" title="Ir a Atención al Cliente">
+                        <app-icon name="message-circle" [size]="13"></app-icon>
+                        <span>Atención</span>
+                    </a>
+                    <a routerLink="/command-center/dashboard" class="mh-hub-pill" title="Ir a Command Center">
+                        <app-icon name="bar-chart-2" [size]="13"></app-icon>
+                        <span>Command</span>
+                    </a>
+                    <a routerLink="/portal" class="mh-hub-pill mh-hub-pill-portal" title="Portal Principal">
+                        <app-icon name="grid" [size]="13"></app-icon>
+                    </a>
+                </nav>
+
                 <!-- Language switcher -->
                 <div class="lang-wrap" [class.open]="isLangMenuOpen">
                     <button class="lang-btn" (click)="isLangMenuOpen = !isLangMenuOpen">
@@ -129,12 +148,12 @@
                 </div>
 
                 <!-- Avatar + user menu -->
-                @if (user$ | async; as user) {
+                @if ((userProfile$ | async) || authService.currentProfile(); as profile) {
                     <div class="user-menu-wrap">
                         <button class="mh-avatar-btn" (click)="toggleUserMenu()"
-                                [title]="(userProfile$ | async)?.displayName || user.email || ''">
-                            @if (user.photoURL) {
-                                <img [src]="user.photoURL" [alt]="user.displayName || ''">
+                                [title]="profile.displayName || authService.currentUser()?.email || profile.email || ''">
+                            @if (profile.photoURL || authService.currentUser()?.photoURL) {
+                                <img [src]="profile.photoURL || authService.currentUser()?.photoURL" [alt]="profile.displayName || ''">
                             } @else {
                                 <div class="mh-avatar-placeholder">
                                     <app-icon name="user" [size]="16"></app-icon>
@@ -145,22 +164,32 @@
                         @if (isUserMenuOpen) {
                             <div class="mh-user-dropdown">
                                 <div class="dd-header">
-                                    <span class="dd-name">{{ (userProfile$ | async)?.displayName || user.displayName || 'User' }}</span>
-                                    @if (userProfile$ | async; as profile) {
+                                    <span class="dd-name">{{ profile.displayName || authService.currentUser()?.displayName || 'Admin' }}</span>
+                                    @if (profile.role) {
                                         <span class="dd-role">{{ profile.role }}</span>
                                     }
-                                    <span class="dd-email">{{ user.email }}</span>
+                                    <span class="dd-email">{{ profile.email || authService.currentUser()?.email }}</span>
                                 </div>
                                 <div class="dd-divider"></div>
-                                <a href="https://www.importadoraeuro.com" target="_blank" rel="noopener" class="dd-item" (click)="closeUserMenu()">
-                                    <app-icon name="globe" [size]="15"></app-icon>
-                                    {{ 'ADMIN.GO_TO_WEBSITE' | translate }}
-                                    <span class="dd-ext">↗</span>
-                                </a>
+                                <button class="dd-item" (click)="isProfileModalOpen = true; closeUserMenu()">
+                                    <app-icon name="user" [size]="15"></app-icon>
+                                    {{ 'MARKETING.EDIT_PROFILE' | translate }}
+                                </button>
                                 <a routerLink="/portal" class="dd-item" (click)="closeUserMenu()">
                                     <app-icon name="layout-dashboard" [size]="15"></app-icon>
                                     {{ 'ADMIN.GO_TO_PORTAL' | translate }}
                                 </a>
+                                <a href="https://importadoraeuro.com" target="_blank" rel="noopener" class="dd-item" (click)="closeUserMenu()">
+                                    <app-icon name="globe" [size]="15"></app-icon>
+                                    {{ 'ADMIN.GO_TO_WEBSITE' | translate }}
+                                    <span class="dd-ext">↗</span>
+                                </a>
+                                @if (!authService.currentUser()) {
+                                    <a routerLink="/admin/login" class="dd-item" (click)="closeUserMenu()">
+                                        <app-icon name="key" [size]="15"></app-icon>
+                                        Iniciar Sesión Firebase
+                                    </a>
+                                }
                                 <div class="dd-divider"></div>
                                 <button class="dd-item dd-danger" (click)="logout()">
                                     <app-icon name="log-out" [size]="15"></app-icon>
@@ -179,3 +208,5 @@
     </main>
 
 </div>
+
+<app-user-profile-modal [isOpen]="isProfileModalOpen" (close)="isProfileModalOpen = false"></app-user-profile-modal>

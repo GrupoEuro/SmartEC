@@ -5,50 +5,50 @@
 
     <!-- Breadcrumb -->
     <div class="breadcrumb">
-      <a (click)="goBack()" style="cursor:pointer">Campaigns</a>
+      <a (click)="goBack()" style="cursor:pointer">{{ 'MARKETING.CAMPAIGNS.FORM.BREADCRUMB' | translate }}</a>
       <span>/</span>
-      <span>{{ isEditMode() ? 'Edit' : 'New' }} Campaign</span>
+      <span>{{ (isEditMode() ? 'MARKETING.CAMPAIGNS.FORM.EDIT_TITLE' : 'MARKETING.CAMPAIGNS.FORM.NEW_TITLE') | translate }}</span>
     </div>
 
     <form [formGroup]="form" (ngSubmit)="save()">
 
       <!-- Section: Basic Info -->
       <div class="form-section">
-        <h3 class="section-title">Campaign Info</h3>
+        <h3 class="section-title">{{ 'MARKETING.CAMPAIGNS.FORM.INFO_SECTION' | translate }}</h3>
         <div class="field-grid">
           <div class="field-group full-width">
-            <label>Campaign Name *</label>
-            <input formControlName="name" type="text" placeholder="e.g., Black Friday 2025" class="input">
+            <label>{{ 'MARKETING.CAMPAIGNS.FORM.NAME_LABEL' | translate }}</label>
+            <input formControlName="name" type="text" [placeholder]="'MARKETING.CAMPAIGNS.FORM.NAME_PLACEHOLDER' | translate" class="input">
           </div>
           <div class="field-group">
-            <label>Priority (1–10)</label>
+            <label>{{ 'MARKETING.CAMPAIGNS.FORM.PRIORITY_LABEL' | translate }}</label>
             <input formControlName="priority" type="number" min="1" max="10" class="input">
-            <p class="hint">10 = Highest. Overrides lower-priority active campaigns.</p>
+            <p class="hint">{{ 'MARKETING.CAMPAIGNS.FORM.PRIORITY_HINT' | translate }}</p>
           </div>
           <div class="field-group">
-            <label>Status</label>
+            <label>{{ 'MARKETING.CAMPAIGNS.FORM.STATUS_LABEL' | translate }}</label>
             <label class="toggle-row">
               <input type="checkbox" formControlName="isActive">
-              <span>Campaign is Active</span>
+              <span>{{ 'MARKETING.CAMPAIGNS.FORM.ACTIVE_TOGGLE' | translate }}</span>
             </label>
           </div>
           <div class="field-group full-width">
-            <label>Description (internal)</label>
-            <textarea formControlName="description" rows="2" class="input"></textarea>
+            <label>{{ 'MARKETING.CAMPAIGNS.FORM.DESC_LABEL' | translate }}</label>
+            <textarea formControlName="description" rows="2" [placeholder]="'MARKETING.CAMPAIGNS.FORM.DESC_PLACEHOLDER' | translate" class="input"></textarea>
           </div>
         </div>
       </div>
 
       <!-- Section: Schedule -->
       <div class="form-section">
-        <h3 class="section-title">Schedule</h3>
+        <h3 class="section-title">{{ 'MARKETING.CAMPAIGNS.FORM.SCHEDULE_SECTION' | translate }}</h3>
         <div class="field-grid">
           <div class="field-group">
-            <label>Start Date & Time *</label>
+            <label>{{ 'MARKETING.CAMPAIGNS.FORM.START_LABEL' | translate }}</label>
             <input formControlName="startDate" type="datetime-local" class="input">
           </div>
           <div class="field-group">
-            <label>End Date & Time *</label>
+            <label>{{ 'MARKETING.CAMPAIGNS.FORM.END_LABEL' | translate }}</label>
             <input formControlName="endDate" type="datetime-local" class="input">
           </div>
         </div>
@@ -57,18 +57,18 @@
       <!-- Section: Hero Carousel Slides -->
       <div class="form-section">
         <div class="section-header-row">
-          <h3 class="section-title">Hero Carousel Slides</h3>
+          <h3 class="section-title">{{ 'MARKETING.CAMPAIGNS.FORM.SLIDES_SECTION' | translate }}</h3>
           <button type="button" class="btn-add-slide" (click)="openMediaPickerForNew()">
             <span class="material-icons">add_photo_alternate</span>
-            Add Slide
+            {{ 'MARKETING.CAMPAIGNS.FORM.ADD_SLIDE' | translate }}
           </button>
         </div>
-        <p class="hint">Slides are shown in the hero carousel when this campaign is active. At least one slide required to display the carousel.</p>
+        <p class="hint">{{ 'MARKETING.CAMPAIGNS.FORM.SLIDES_SUB' | translate }}</p>
 
         @if (slides().length === 0) {
           <div class="empty-slides">
             <span class="material-icons">image_not_supported</span>
-            <p>No slides yet. Click "Add Slide" to pick an image from the Media Library.</p>
+            <p>{{ 'MARKETING.CAMPAIGNS.FORM.NO_SLIDES' | translate }}</p>
           </div>
         }
 
@@ -77,7 +77,7 @@
             <!-- Slide Image Thumbnail -->
             <div class="slide-thumb">
               <img [src]="slide.imageUrl" [alt]="'Slide ' + (i + 1)">
-              <button type="button" class="thumb-replace" (click)="openMediaPickerForEdit(i)" title="Replace image">
+              <button type="button" class="thumb-replace" (click)="openMediaPickerForEdit(i)" [title]="'MARKETING.CAMPAIGNS.FORM.REPLACE_IMG' | translate">
                 <span class="material-icons">swap_horiz</span>
               </button>
             </div>
@@ -86,19 +86,19 @@
             <div class="slide-fields">
               <div class="slide-row">
                 <div class="field-group">
-                  <label>CTA URL <span class="optional">optional</span></label>
+                  <label>{{ 'MARKETING.CAMPAIGNS.FORM.CTA_URL_LABEL' | translate }}</label>
                   <input type="text"
                     [value]="slide.ctaUrl || ''"
                     (input)="updateSlideField(i, 'ctaUrl', $any($event.target).value)"
-                    placeholder="/catalog or /product/llantas-205"
+                    [placeholder]="'MARKETING.CAMPAIGNS.FORM.CTA_URL_PLACEHOLDER' | translate"
                     class="input input-sm">
                 </div>
                 <div class="field-group">
-                  <label>CTA Label <span class="optional">optional</span></label>
+                  <label>{{ 'MARKETING.CAMPAIGNS.FORM.CTA_LABEL' | translate }}</label>
                   <input type="text"
                     [value]="slide.ctaLabel || ''"
                     (input)="updateSlideField(i, 'ctaLabel', $any($event.target).value)"
-                    placeholder="Ver más"
+                    [placeholder]="'MARKETING.CAMPAIGNS.FORM.CTA_PLACEHOLDER' | translate"
                     class="input input-sm">
                 </div>
               </div>
@@ -107,24 +107,24 @@
                   <input type="checkbox"
                     [checked]="slide.active"
                     (change)="updateSlideField(i, 'active', $any($event.target).checked)">
-                  <span>Active</span>
+                  <span>{{ 'MARKETING.CAMPAIGNS.FORM.SLIDE_ACTIVE' | translate }}</span>
                 </label>
                 <span class="click-count">
                   <span class="material-icons">touch_app</span>
-                  {{ slide.clickCount || 0 }} clicks
+                  {{ slide.clickCount || 0 }} {{ 'MARKETING.CAMPAIGNS.FORM.CLICKS_COUNT' | translate }}
                 </span>
               </div>
             </div>
 
             <!-- Slide Actions -->
             <div class="slide-actions">
-              <button type="button" class="slide-action-btn" (click)="moveSlide(i, 'up')" [disabled]="i === 0" title="Move up">
+              <button type="button" class="slide-action-btn" (click)="moveSlide(i, 'up')" [disabled]="i === 0" [title]="'MARKETING.CAMPAIGNS.FORM.MOVE_UP' | translate">
                 <span class="material-icons">arrow_upward</span>
               </button>
-              <button type="button" class="slide-action-btn" (click)="moveSlide(i, 'down')" [disabled]="i === slides().length - 1" title="Move down">
+              <button type="button" class="slide-action-btn" (click)="moveSlide(i, 'down')" [disabled]="i === slides().length - 1" [title]="'MARKETING.CAMPAIGNS.FORM.MOVE_DOWN' | translate">
                 <span class="material-icons">arrow_downward</span>
               </button>
-              <button type="button" class="slide-action-btn danger" (click)="removeSlide(i)" title="Remove slide">
+              <button type="button" class="slide-action-btn danger" (click)="removeSlide(i)" [title]="'MARKETING.CAMPAIGNS.FORM.REMOVE_SLIDE' | translate">
                 <span class="material-icons">delete</span>
               </button>
             </div>
@@ -134,7 +134,7 @@
 
       <!-- Section: Website Theme -->
       <div class="form-section">
-        <h3 class="section-title">Website Theme</h3>
+        <h3 class="section-title">{{ 'MARKETING.CAMPAIGNS.FORM.THEME_SECTION' | translate }}</h3>
         <div class="theme-grid">
           @for (theme of themes; track theme.id) {
             <label class="theme-option">
@@ -153,23 +153,22 @@
 
       <!-- Section: Promo & Coupon -->
       <div class="form-section">
-        <h3 class="section-title">Promo &amp; Discount</h3>
+        <h3 class="section-title">{{ 'MARKETING.CAMPAIGNS.FORM.PROMO_SECTION' | translate }}</h3>
 
         <!-- Promo Strip Text -->
         <div class="field-group full-width" style="margin-bottom:20px">
-          <label>Promo Strip Text</label>
-          <input formControlName="promoStripText" type="text" placeholder="📦 Envío gratis en compras +$1,500" class="input">
-          <p class="hint">Shown in the top announcement bar while this campaign is active.</p>
+          <label>{{ 'MARKETING.CAMPAIGNS.FORM.PROMO_TEXT_LABEL' | translate }}</label>
+          <input formControlName="promoStripText" type="text" [placeholder]="'MARKETING.CAMPAIGNS.FORM.PROMO_TEXT_PLACEHOLDER' | translate" class="input">
+          <p class="hint">{{ 'MARKETING.CAMPAIGNS.FORM.PROMO_TEXT_HINT' | translate }}</p>
         </div>
 
         <!-- Coupon Picker -->
         <div class="field-group full-width">
           <label class="coupon-label-row">
             <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="14" height="14"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>
-            Linked Coupon / Discount
-            <span class="optional">opcional</span>
+            {{ 'MARKETING.CAMPAIGNS.FORM.LINKED_COUPON_LABEL' | translate }}
           </label>
-          <p class="hint" style="margin-bottom:10px">When this campaign is active, the storefront will surface this coupon code to the customer. Customers can copy and apply it at checkout.</p>
+          <p class="hint" style="margin-bottom:10px">{{ 'MARKETING.CAMPAIGNS.FORM.COUPON_HINT' | translate }}</p>
 
           <!-- Selected coupon preview pill -->
           @if (selectedCoupon) {
@@ -177,15 +176,15 @@
               <span class="coupon-pill-code">{{ selectedCoupon.code }}</span>
               <span class="coupon-pill-disc">
                 @if (selectedCoupon.type === 'percentage') {
-                  {{ selectedCoupon.value }}% descuento
+                  {{ selectedCoupon.value }}%
                 } @else {
-                  ${{ selectedCoupon.value }} MXN descuento
+                  ${{ selectedCoupon.value }} MXN
                 }
               </span>
               @if (selectedCoupon.description) {
                 <span class="coupon-pill-desc">{{ selectedCoupon.description }}</span>
               }
-              <button type="button" class="coupon-clear-btn" (click)="clearCoupon()" title="Quitar cupón">
+              <button type="button" class="coupon-clear-btn" (click)="clearCoupon()" [title]="'MARKETING.CAMPAIGNS.FORM.CLEAR_COUPON' | translate">
                 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" width="13" height="13"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
               </button>
             </div>
@@ -196,18 +195,18 @@
             @if (couponsLoading()) {
               <div class="coupon-loading">
                 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="16" height="16" class="spin"><path d="M21 12a9 9 0 1 1-6.219-8.56"/></svg>
-                Cargando cupones…
+                {{ 'MARKETING.CAMPAIGNS.FORM.LOADING_COUPONS' | translate }}
               </div>
             } @else if (availableCoupons().length === 0) {
               <div class="coupon-empty-msg">
-                No hay cupones activos disponibles.
-                <a [routerLink]="['/marketing/coupons']" class="coupon-link">Crear cupón →</a>
+                {{ 'MARKETING.COUPONS.EMPTY' | translate }}
+                <a [routerLink]="['/marketing/coupons']" class="coupon-link">{{ 'MARKETING.COUPONS.NEW' | translate }} →</a>
               </div>
             } @else {
               <input
                 type="text"
                 class="input input-sm"
-                placeholder="Buscar por código o descripción…"
+                [placeholder]="'MARKETING.CAMPAIGNS.FORM.SEARCH_COUPON' | translate"
                 [ngModel]="couponSearch()"
                 (ngModelChange)="couponSearch.set($event)"
                 [ngModelOptions]="{standalone: true}">
@@ -217,7 +216,7 @@
                 <div class="coupon-option coupon-none"
                      [class.coupon-option--active]="!form.get('activeCouponId')?.value"
                      (click)="clearCoupon()">
-                  <span>— Ninguno</span>
+                  <span>{{ 'MARKETING.CAMPAIGNS.FORM.NO_COUPON_OPTION' | translate }}</span>
                 </div>
                 @for (c of filteredCoupons; track c.id) {
                   <div class="coupon-option"
@@ -234,7 +233,7 @@
                   </div>
                 }
                 @if (filteredCoupons.length === 0) {
-                  <div class="coupon-option" style="color:#475569;cursor:default">Sin resultados para "{{ couponSearch() }}"</div>
+                  <div class="coupon-option" style="color:#475569;cursor:default">{{ 'MARKETING.CAMPAIGNS.FORM.NO_COUPONS_MATCH' | translate }} "{{ couponSearch() }}"</div>
                 }
               </div>
             }
@@ -242,14 +241,30 @@
         </div>
       </div>
 
+      <!-- Section: Paid Media Integration -->
+      <div class="form-section">
+        <h3 class="section-title">{{ 'MARKETING.CAMPAIGNS.FORM.ADS_SECTION' | translate }}</h3>
+        <p class="hint" style="margin-bottom:12px">{{ 'MARKETING.CAMPAIGNS.FORM.ADS_SUB' | translate }}</p>
+        <div class="field-grid">
+          <div class="field-group">
+            <label>{{ 'MARKETING.CAMPAIGNS.FORM.META_ID_LABEL' | translate }}</label>
+            <input formControlName="metaCampaignId" type="text" [placeholder]="'MARKETING.CAMPAIGNS.FORM.META_ID_PLACEHOLDER' | translate" class="input">
+          </div>
+          <div class="field-group">
+            <label>{{ 'MARKETING.CAMPAIGNS.FORM.GOOGLE_ID_LABEL' | translate }}</label>
+            <input formControlName="googleCampaignId" type="text" [placeholder]="'MARKETING.CAMPAIGNS.FORM.GOOGLE_ID_PLACEHOLDER' | translate" class="input">
+          </div>
+        </div>
+      </div>
+
       <!-- Actions -->
       <div class="form-actions">
-        <button type="button" (click)="goBack()" class="btn-cancel">Cancel</button>
+        <button type="button" (click)="goBack()" class="btn-cancel">{{ 'MARKETING.CAMPAIGNS.FORM.CANCEL' | translate }}</button>
         <button type="submit" [disabled]="form.invalid || loading()" class="btn-save">
           @if (loading()) {
-            <span class="material-icons spin">autorenew</span> Saving...
+            <span class="material-icons spin">autorenew</span> {{ 'MARKETING.CAMPAIGNS.FORM.SAVING' | translate }}
           } @else {
-            <span class="material-icons">save</span> Save Campaign
+            <span class="material-icons">save</span> {{ (isEditMode() ? 'MARKETING.CAMPAIGNS.FORM.UPDATE_BTN' : 'MARKETING.CAMPAIGNS.FORM.SAVE_BTN') | translate }}
           }
         </button>
       </div>
@@ -262,21 +277,21 @@
     <div class="preview-sticky">
       <h4 class="preview-title">
         <span class="material-icons">preview</span>
-        Carousel Preview
+        {{ 'MARKETING.CAMPAIGNS.FORM.PREVIEW_SECTION' | translate }}
       </h4>
 
       <div class="preview-hero">
         @if (activePreviewSlides.length === 0) {
           <div class="preview-empty">
             <span class="material-icons">panorama</span>
-            <p>No active slides.<br>Hero will be hidden.</p>
+            <p>{{ 'MARKETING.CAMPAIGNS.FORM.NO_ACTIVE_SLIDES' | translate }}<br>{{ 'MARKETING.CAMPAIGNS.FORM.NO_ACTIVE_SLIDES_SUB' | translate }}</p>
           </div>
         } @else {
           <div class="preview-slide">
             <img [src]="activePreviewSlides[previewIndex()].imageUrl" class="preview-img" alt="Slide preview">
             @if (activePreviewSlides[previewIndex()].ctaUrl) {
               <div class="preview-cta">
-                <span>{{ activePreviewSlides[previewIndex()].ctaLabel || 'Ver más →' }}</span>
+                <span>{{ activePreviewSlides[previewIndex()].ctaLabel || 'Ver →' }}</span>
               </div>
             }
             @if (activePreviewSlides.length > 1) {
@@ -296,7 +311,7 @@
       </div>
 
       <div class="preview-info">
-        <p><strong>Active slides:</strong> {{ activePreviewSlides.length }} / {{ slides().length }}</p>
+        <p><strong>{{ 'MARKETING.CAMPAIGNS.FORM.SLIDES_ACTIVE_COUNT' | translate }}:</strong> {{ activePreviewSlides.length }} / {{ slides().length }}</p>
         @if (form.get('promoStripText')?.value) {
           <div class="preview-strip">{{ form.get('promoStripText')?.value }}</div>
         }

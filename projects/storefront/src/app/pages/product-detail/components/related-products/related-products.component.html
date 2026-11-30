@@ -2,10 +2,10 @@
     <h2 class="section-title">{{ 'PRODUCT_DETAIL.RELATED_PRODUCTS' | translate }}</h2>
 
     <div class="products-grid">
-        <a *ngFor="let product of products" [routerLink]="['/product', product.id]" class="product-card">
+        <a *ngFor="let product of products" [routerLink]="['/product', product.slug || product.id]" class="product-card">
             <div class="product-image">
-                <img [src]="product.images.main || 'assets/images/euro-logo-new.png'"
-                    (error)="product.images.main = 'assets/images/euro-logo-new.png'" [alt]="product.name[activeLang] || product.name.es" />
+                <img [src]="product.images.main || 'assets/images/euro-logo-new.webp'"
+                    (error)="product.images.main = (product.brand === 'Michelin' ? 'assets/images/products/bicicleta/michelin-placeholder.jpg' : 'assets/images/euro-logo-new.webp')" [alt]="product.name[activeLang] || product.name.es" />
 
                 <div class="product-badges">
                     <span *ngIf="product.newArrival" class="badge badge-new">New</span>
@@ -15,9 +15,8 @@
             <div class="product-info">
                 <span class="product-brand">{{ product.brand }}</span>
                 <h3 class="product-name">{{ product.name[activeLang] || product.name.es }}</h3>
-                <p class="product-size">
-                    {{ product.specifications['width'] }}/{{ product.specifications['aspectRatio'] }}R{{
-                    product.specifications['diameter'] }}
+                <p class="product-size" *ngIf="product.specifications['width'] || product.specifications['diameter']">
+                    {{ product.specifications['aspectRatio'] ? (product.specifications['width'] + '/' + product.specifications['aspectRatio'] + 'R' + product.specifications['diameter']) : ((product.specifications['diameter'] ? product.specifications['diameter'] + ' · ' : '') + product.specifications['width']) }}
                 </p>
                 <div class="product-price">
                     <span class="current-price">${{ product.price }}</span>

@@ -81,7 +81,7 @@ export class GlobalOrderCacheService {
                 where('createdAt', '>=', Timestamp.fromDate(this.startOfDay(startDate))),
                 where('createdAt', '<=', Timestamp.fromDate(this.endOfDay(endDate))),
                 orderBy('createdAt', 'desc'),
-                limit(1200)
+                limit(20000)
             );
 
             const shared$ = fromPromise(getDocs(q)).pipe(
@@ -118,7 +118,7 @@ export class GlobalOrderCacheService {
                 where('createdAt', '>=', Timestamp.fromDate(this.startOfDay(startDate))),
                 where('createdAt', '<=', Timestamp.fromDate(this.endOfDay(endDate))),
                 orderBy('createdAt', 'desc'),
-                limit(1200)
+                limit(20000)
             );
 
             getDocs(fullQ).then((snap: any) => {
